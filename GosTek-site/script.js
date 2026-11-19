@@ -13,11 +13,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initDownloadHandlers();
   initCopyChecksum();
   initScrollAnimations();
+  initGalleryTabs();
 });
 
 /* 1. Хедер при прокрутке */
 function initHeaderScroll() {
   const header = document.querySelector('.site-header');
+  if (!header) return;
   window.addEventListener('scroll', () => {
     if (window.scrollY > 20) {
       header.classList.add('scrolled');
@@ -66,12 +68,14 @@ function initOsDetection() {
   if (detectedOs === 'android') {
     if (heroCtaPrimary && heroCtaSecondary) {
       heroCtaPrimary.href = 'downloads/GosTek.apk';
+      heroCtaPrimary.setAttribute('download', 'GosTek.apk');
       heroCtaPrimary.innerHTML = `
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8.5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2Z"/><path d="M12 18h.01"/></svg>
         <span>Скачать для Android (.apk)</span>
       `;
       heroCtaSecondary.href = '#download';
-      heroCtaSecondary.innerHTML = `<span>Версия для Windows</span>`;
+      heroCtaSecondary.removeAttribute('download');
+      heroCtaSecondary.innerHTML = `<span>Версия для Windows (x64)</span>`;
     }
     if (cardAndroid) cardAndroid.classList.add('highlight');
     if (cardWindows) cardWindows.classList.remove('highlight');
@@ -84,23 +88,23 @@ function initOsDetection() {
 /* 4. Интерактивный симулятор шаблонов */
 const TEMPLATE_DATA = {
   academic: {
-    header: `Ректору ФГБОУ ВО «Технический университет»<br>д.т.н., профессору Иванову И. И.<br>студента гр. ИВТ-401<br><strong class="student-name-target">Перова Владислава Сергеевича</strong>`,
+    header: `Ректору БГУИР<br>д.т.н., профессору Богушу В. А.<br>студента гр. 102401<br><strong class="student-name-target">Перова Владислава Сергеевича</strong>`,
     title: 'ЗАЯВЛЕНИЕ',
-    text: `Прошу предоставить мне академический отпуск по семейным обстоятельствам сроком на один календарный год с 01 декабря 2026 года по 30 ноября 2027 года. К заявлению прилагаю подтверждающие документы и справку установленного образца.`,
+    text: `Прошу предоставить мне академический отпуск по медицинским показаниям в соответствии со ст. 75 Кодекса Республики Беларусь об образовании сроком на один учебный год. К заявлению прилагаю заключение врачебно-консультационной комиссии установленного образца.`,
     signLeft: '19 ноября 2026 г.',
     signRight: `_________ / <span class="student-sign-target">В. С. Перов</span>`
   },
   explanation: {
-    header: `Декану факультета компьютерных наук<br>к.т.н., доценту Смирнову А. В.<br>студента гр. ПИ-302<br><strong class="student-name-target">Перова Владислава Сергеевича</strong>`,
+    header: `Декану факультета компьютерных систем и сетей<br>к.т.н., доценту Смирнову А. В.<br>студента гр. 102401<br><strong class="student-name-target">Перова Владислава Сергеевича</strong>`,
     title: 'ОБЪЯСНИТЕЛЬНАЯ ЗАПИСКА',
-    text: `Я, студент группы ПИ-302, отсутствовал на практических занятиях по дисциплине «Проектирование информационных систем» 17 и 18 ноября 2026 года по причине внезапного обострения ОРВИ. Медицинская справка из поликлиники №4 прилагается.`,
+    text: `Я, студент группы 102401, отсутствовал на лабораторных занятиях по дисциплине «Проектирование информационных систем» 17 и 18 ноября 2026 года по причине прохождения амбулаторного медицинского обследования в 33-й городской студенческой поликлинике г. Минска. Справка прилагается.`,
     signLeft: '19 ноября 2026 г.',
     signRight: `_________ / <span class="student-sign-target">В. С. Перов</span>`
   },
   contract: {
-    header: `ДОГОВОР № 26/11-ГТ<br>на оказание консультационных услуг<br>г. Москва`,
+    header: `ДОГОВОР № 26/11-ГТ<br>на оказание консультационных услуг<br>г. Минск`,
     title: 'ПРЕДМЕТ ДОГОВОРА',
-    text: `Исполнитель <strong class="student-name-target">Перов Владислав Сергеевич</strong> обязуется по заданию Заказчика оказать комплекс услуг по проверке и приведению нормативно-технической документации в строгое соответствие с требованиями ГОСТ Р 7.0.97-2016, а Заказчик обязуется принять и оплатить данные услуги.`,
+    text: `Исполнитель <strong class="student-name-target">Перов Владислав Сергеевич</strong> обязуется по заданию Заказчика оказать комплекс услуг по проверке и приведению организационно-распорядительной документации в строгое соответствие с требованиями стандартов СТБ 6.38-2016 и ГОСТ 7.32, а Заказчик обязуется принять и оплатить данные услуги.`,
     signLeft: 'Исполнитель: В. С. Перов',
     signRight: 'Заказчик: ООО «Инновации»'
   }
@@ -163,20 +167,20 @@ function initMockupTabs() {
 
   const states = {
     templates: {
-      title: 'ЗАЯВЛЕНИЕ НА ОТПУСК',
-      text: 'Прошу предоставить очередной оплачиваемый отпуск на 14 календарных дней...'
+      title: 'ЗАЯВЛЕНИЕ НА АКАДЕМИЧЕСКИЙ ОТПУСК',
+      text: 'Прошу предоставить мне академический отпуск в соответствии со ст. 75 Кодекса РБ об образовании... Документы и справка прилагаются.'
     },
     scan: {
       title: 'РЕЗУЛЬТАТ ОЦИФРОВКИ (OCR)',
-      text: '[Распознано с бумажного бланка]: Приказ №14-ОД о назначении ответственных лиц...'
+      text: '[Распознано со скана документа]: Распознавание Tesseract 5 rus+eng (Android) и Windows.Media.Ocr (ПК). Мгновенное извлечение полей и MRZ.'
     },
     rules: {
-      title: 'ПРОВЕРКА ПО ГОСТ Р 7.0.97',
-      text: 'Шрифт: Times New Roman 14 ✓ | Поля: 30/15/20/20 ✓ | Отступ: 1.25 см ✓'
+      title: 'ПРОВЕРКА СТБ 6.38-2016',
+      text: 'Шрифт: Times New Roman 14 пт ✓ | Поля: 30/15/20/20 мм ✓ | Отступ: 1.25 см ✓ | Межстрочный: 1.5 ✓'
     },
     profile: {
-      title: 'КАРТОЧКА СОТРУДНИКА / СТУДЕНТА',
-      text: 'Реквизиты сохранены локально. Автоподстановка включена во всех документах.'
+      title: 'ПРОФИЛЬ (ZERO-TEXT LOGGING)',
+      text: 'Реквизиты сохранены в зашифрованном хранилище KeyStore/DPAPI. Закон РБ № 99-З соблюден: 0 байт внешних логов.'
     }
   };
 
@@ -218,30 +222,57 @@ function initFaqAccordion() {
 function initDownloadHandlers() {
   const downloadLinks = document.querySelectorAll('a[download]');
   downloadLinks.forEach(link => {
-    link.addEventListener('click', (e) => {
+    link.addEventListener('click', () => {
       const filename = link.getAttribute('download') || 'GosTek';
       showToast(`Началась загрузка: ${filename}`);
     });
   });
 }
 
-/* 8. Копирование контрольной суммы */
+/* 8. Копирование контрольных сумм SHA-256 */
 function initCopyChecksum() {
-  const copyBtn = document.getElementById('copy-hash-btn');
-  const hashText = document.getElementById('sha-hash-text');
-  if (!copyBtn || !hashText) return;
-
-  copyBtn.addEventListener('click', () => {
-    const hash = hashText.innerText.trim();
-    navigator.clipboard.writeText(hash).then(() => {
-      showToast('Хеш SHA-256 скопирован в буфер!');
-      const orig = copyBtn.innerHTML;
-      copyBtn.textContent = 'Скопировано ✓';
-      setTimeout(() => {
-        copyBtn.innerHTML = orig;
-      }, 2000);
+  const copyWinBtn = document.getElementById('copy-hash-win-btn');
+  const hashWinText = document.getElementById('sha-hash-win-text');
+  if (copyWinBtn && hashWinText) {
+    copyWinBtn.addEventListener('click', () => {
+      const hash = hashWinText.innerText.trim();
+      navigator.clipboard.writeText(hash).then(() => {
+        showToast('SHA-256 для Windows скопирован!');
+        const orig = copyWinBtn.innerHTML;
+        copyWinBtn.textContent = 'Скопировано ✓';
+        setTimeout(() => { copyWinBtn.innerHTML = orig; }, 2000);
+      });
     });
-  });
+  }
+
+  const copyApkBtn = document.getElementById('copy-hash-apk-btn');
+  const hashApkText = document.getElementById('sha-hash-apk-text');
+  if (copyApkBtn && hashApkText) {
+    copyApkBtn.addEventListener('click', () => {
+      const hash = hashApkText.innerText.trim();
+      navigator.clipboard.writeText(hash).then(() => {
+        showToast('SHA-256 для Android скопирован!');
+        const orig = copyApkBtn.innerHTML;
+        copyApkBtn.textContent = 'Скопировано ✓';
+        setTimeout(() => { copyApkBtn.innerHTML = orig; }, 2000);
+      });
+    });
+  }
+
+  // Общий резервный обработчик
+  const legacyCopyBtn = document.getElementById('copy-hash-btn');
+  const legacyHashText = document.getElementById('sha-hash-text');
+  if (legacyCopyBtn && legacyHashText) {
+    legacyCopyBtn.addEventListener('click', () => {
+      const hash = legacyHashText.innerText.trim();
+      navigator.clipboard.writeText(hash).then(() => {
+        showToast('Хеш SHA-256 скопирован!');
+        const orig = legacyCopyBtn.innerHTML;
+        legacyCopyBtn.textContent = 'Скопировано ✓';
+        setTimeout(() => { legacyCopyBtn.innerHTML = orig; }, 2000);
+      });
+    });
+  }
 }
 
 /* Вспомогательный тост */
@@ -268,7 +299,7 @@ function showToast(message) {
 
 /* 9. Анимация появления при скролле */
 function initScrollAnimations() {
-  const cards = document.querySelectorAll('.feature-card, .download-card, .trust-card, .gost-item');
+  const cards = document.querySelectorAll('.feature-card, .download-card, .trust-card, .gost-item, .team-card');
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
@@ -310,4 +341,3 @@ function initGalleryTabs() {
     });
   });
 }
-document.addEventListener('DOMContentLoaded', initGalleryTabs);
