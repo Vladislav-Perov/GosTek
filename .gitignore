@@ -6,6 +6,7 @@ obj/
 *.slnx
 *.zip
 *.rar
+~$*
 
 # Cloudflare Workers local state and secrets
 .wrangler/
