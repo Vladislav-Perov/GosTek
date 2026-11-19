@@ -1,17 +1,17 @@
 /**
  * GosTek — Официальный сайт
  * ==============================================================================
- * НАСТРОЙКИ ССЫЛОК НА СКАЧИВАНИЕ (EdgeOne / GitHub Releases / pomf.lain.la)
+ * НАСТРОЙКИ ССЫЛОК НА СКАЧИВАНИЕ (MediaFire / EdgeOne / GitHub Releases / pomf)
  * Поменяйте эти ссылки в одной строке при переносе файлов на внешний хостинг или CDN:
  * ==============================================================================
  */
 
 const DOWNLOAD_CONFIG = {
-  // Прямая ссылка на ZIP-архив для Windows (x64)
-  windows: 'https://github.com/Vladislav-Perov/GosTek/releases/download/v0.45/GosTek-Windows-x64.zip',
+  // Ссылка на установщик для Windows (MSI, x64)
+  windows: 'https://www.mediafire.com/file/8vnutwtf5bp2mxa/GosTek-0.45.3-Windows-x64-e368f21.msi/file',
 
-  // Прямая ссылка на APK-файл для Android
-  android: 'https://github.com/Vladislav-Perov/GosTek/releases/download/v0.45/GosTek.apk'
+  // Ссылка на APK-файл для Android
+  android: 'https://www.mediafire.com/file/awthx9pcfh8l5dw/GosTek.apk/file'
 };
 
 /* Инициализация логики после загрузки страницы */
@@ -31,11 +31,27 @@ function applyDownloadLinks() {
   const dlWinBtn = document.getElementById('btn-dl-windows');
   const dlApkBtn = document.getElementById('btn-dl-android');
 
-  if (heroWinBtn) heroWinBtn.href = DOWNLOAD_CONFIG.windows;
-  if (dlWinBtn) dlWinBtn.href = DOWNLOAD_CONFIG.windows;
+  if (heroWinBtn) {
+    heroWinBtn.href = DOWNLOAD_CONFIG.windows;
+    heroWinBtn.target = '_blank';
+    heroWinBtn.rel = 'noopener';
+  }
+  if (dlWinBtn) {
+    dlWinBtn.href = DOWNLOAD_CONFIG.windows;
+    dlWinBtn.target = '_blank';
+    dlWinBtn.rel = 'noopener';
+  }
 
-  if (heroApkBtn) heroApkBtn.href = DOWNLOAD_CONFIG.android;
-  if (dlApkBtn) dlApkBtn.href = DOWNLOAD_CONFIG.android;
+  if (heroApkBtn) {
+    heroApkBtn.href = DOWNLOAD_CONFIG.android;
+    heroApkBtn.target = '_blank';
+    heroApkBtn.rel = 'noopener';
+  }
+  if (dlApkBtn) {
+    dlApkBtn.href = DOWNLOAD_CONFIG.android;
+    dlApkBtn.target = '_blank';
+    dlApkBtn.rel = 'noopener';
+  }
 }
 
 /**
