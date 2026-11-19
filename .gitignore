@@ -5,6 +5,7 @@ obj/
 *.suo
 *.slnx
 *.zip
+*.rar
 
 # Cloudflare Workers local state and secrets
 .wrangler/
@@ -14,4 +15,6 @@ obj/
 # Large site distribution files
 GosTek-site/downloads/
 GT-site/downloads/
+GT-site (2)/**/downloads/
+GT-site (2)/downloads/
 
