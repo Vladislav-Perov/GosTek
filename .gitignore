@@ -10,3 +10,7 @@ obj/
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# Large site distribution files
+GosTek-site/downloads/
+

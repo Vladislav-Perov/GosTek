@@ -3,817 +3,329 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GosTek — Генерация, оцифровка и аудит документов по ГОСТ и СТБ</title>
-  <meta name="description" content="Официальный сайт GosTek: кроссплатформенное приложение для Windows и Android. Создание заявлений, договоров и документов по СТБ 6.38-2016, ГОСТ 7.32 и ГОСТ 2.105 с автозаполнением, OCR и ИИ.">
+  <title>GosTek — Простое оформление документов на Windows и Android</title>
+  <meta name="description" content="GosTek — быстрое и правильное заполнение заявлений, договоров и документов на компьютере и телефоне. 70 готовых шаблонов, автозаполнение, сканер и экспорт в DOCX и PDF.">
   <link rel="icon" type="image/png" href="assets/appicon.png">
-  
+
   <!-- Шрифты -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  
+
   <!-- Стили -->
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="bg-grid"></div>
-
   <!-- ХЕДЕР -->
   <header class="site-header">
     <div class="container header-inner">
       <a href="#" class="logo-link">
         <div class="logo-icon-box">
-          <img src="assets/appicon.png" alt="GosTek Logo">
+          <img src="assets/appicon.png" alt="GosTek">
         </div>
         <div class="logo-text-group">
           <span class="logo-title">GosTek</span>
-          <span class="logo-tag">Документы по ГОСТ и СТБ</span>
+          <span class="logo-tag">Документы без рутины</span>
         </div>
       </a>
 
       <nav class="nav-menu">
-        <a href="#features" class="nav-link">Возможности</a>
+        <a href="#features" class="nav-link">Что умеет</a>
         <a href="#screenshots" class="nav-link">Скриншоты</a>
-        <a href="#playground" class="nav-link">Шаблоны</a>
-        <a href="#standards" class="nav-link">Стандарты</a>
-        <a href="#team" class="nav-link">Команда</a>
-        <a href="#faq" class="nav-link">FAQ</a>
         <a href="#download" class="nav-link">Скачать</a>
+        <a href="#faq" class="nav-link">Вопросы и ответы</a>
       </nav>
 
       <div class="header-actions">
-        <a href="#download" class="btn btn-primary btn-sm">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Скачать</span>
-        </a>
+        <a href="#download" class="btn btn-primary btn-sm">Скачать</a>
         <button class="mobile-toggle" aria-label="Открыть меню">☰</button>
       </div>
     </div>
   </header>
 
-  <!-- HERO SECTION -->
+  <!-- ПЕРВЫЙ ЭКРАН (HERO) -->
   <section class="hero-section">
-    <div class="hero-glow-sphere"></div>
-    <div class="container">
-      
-      <div class="hero-badge-wrap">
-        <span class="status-beacon"></span>
-        <span class="hero-badge-text">Версия 0.45 · Сборка 3 · Стандарты РБ (СТБ 6.38-2016, ГОСТ 7.32, ГОСТ 2.105)</span>
+    <div class="container hero-container">
+      <div class="hero-badge">
+        <span class="badge-dot"></span>
+        <span>Версия 0.45 · Работает офлайн · Бесплатно</span>
       </div>
 
       <h1 class="hero-title">
-        Генерация, оцифровка и аудит документов <span class="gradient-text">по ГОСТ и СТБ</span>
+        Оформляйте документы <span class="gradient-text">без ручной возни</span>
       </h1>
 
       <p class="hero-subtitle">
-        Единое кроссплатформенное приложение для Windows и Android. Создавайте юридически выверенные заявления, договоры и акты за 30 секунд с автозаполнением реквизитов, OCR-распознаванием и встроенным ИИ.
+        GosTek помогает быстро заполнять заявления, договоры и служебные записки на компьютере и телефоне. Больше никаких съехавших отступов, неправильных шрифтов и опечаток в реквизитах.
       </p>
 
       <div class="hero-cta-group">
-        <a id="hero-cta-primary" href="downloads/GosTek-Windows-x64.zip" class="btn btn-primary btn-lg" download="GosTek-Windows-x64.zip">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-          <span>Скачать для Windows (x64)</span>
+        <a id="btn-hero-windows" href="https://github.com/Vladislav-Perov/GosTek/releases/download/v0.45/GosTek-Windows-x64.zip" class="btn btn-primary btn-lg" download="GosTek-Windows-x64.zip">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.949-1.801"/>
+          </svg>
+          <div class="btn-text-block">
+            <span class="btn-label-main">Скачать для Windows</span>
+            <span class="btn-label-sub">Windows 10 / 11 · 64-bit · 113.5 МБ</span>
+          </div>
         </a>
 
-        <a id="hero-cta-secondary" href="downloads/GosTek.apk" class="btn btn-secondary btn-lg" download="GosTek.apk">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8.5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2Z"/><path d="M12 18h.01"/></svg>
-          <span>Скачать для Android (.apk)</span>
+        <a id="btn-hero-android" href="https://github.com/Vladislav-Perov/GosTek/releases/download/v0.45/GosTek.apk" class="btn btn-secondary btn-lg" download="GosTek.apk">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4128 13.8563 8.0833 12 8.0833s-3.5902.3295-5.1368.8664L4.8409 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/>
+          </svg>
+          <div class="btn-text-block">
+            <span class="btn-label-main">Скачать для Android</span>
+            <span class="btn-label-sub">Android 10.0+ · APK · 95.4 МБ</span>
+          </div>
         </a>
       </div>
 
-      <div class="hero-meta-badges">
-        <div class="meta-badge-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          <span>100% Офлайн и приватность (Zero-Text Logging, Закон РБ № 99-З)</span>
-        </div>
-        <div class="meta-badge-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          <span>Экспорт в .DOCX и нативный .PDF</span>
-        </div>
-        <div class="meta-badge-item">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          <span>370 автоматических тестов (xUnit 100% Pass)</span>
-        </div>
-      </div>
-
-      <!-- ИНТЕРАКТИВНЫЙ МАКЕТ УСТРОЙСТВ -->
-      <div class="showcase-wrapper">
-        <div class="mockup-container">
-          
-          <!-- ДЕСКТОП ОКНО (WINDOWS) -->
-          <div class="desktop-window">
-            <div class="window-titlebar">
-              <div class="window-dots">
-                <span class="dot dot-red"></span>
-                <span class="dot dot-yellow"></span>
-                <span class="dot dot-green"></span>
-              </div>
-              <div class="window-tab">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
-                <span>GosTek · Генератор документов</span>
-              </div>
-              <div class="window-actions">
-                <span>—</span>
-                <span>□</span>
-                <span>✕</span>
-              </div>
-            </div>
-
-            <div class="window-body">
-              <!-- Сайдбар макета -->
-              <div class="mock-sidebar">
-                <div class="mock-side-item active" data-tab="templates">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                  <span>Шаблоны</span>
-                </div>
-                <div class="mock-side-item" data-tab="scan">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                  <span>Оцифровка</span>
-                </div>
-                <div class="mock-side-item" data-tab="rules">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                  <span>Проверка ГОСТ</span>
-                </div>
-                <div class="mock-side-item" data-tab="profile">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  <span>Мой профиль</span>
-                </div>
-              </div>
-
-              <!-- Контент макета -->
-              <div class="mock-content-area">
-                <div class="mock-doc-sheet">
-                  <div class="mock-doc-header">
-                    Декану факультета компьютерных систем и сетей<br>
-                    к.т.н., доценту Смирнову А. В.<br>
-                    студента гр. 102401<br>
-                    Перова Владислава Сергеевича
-                  </div>
-                  <div class="mock-doc-title">ЗАЯВЛЕНИЕ</div>
-                  <div class="mock-doc-body">
-                    Прошу предоставить академический отпуск в соответствии со ст. 75 Кодекса Республики Беларусь об образовании... Заключение ВКК и справка установленного образца прилагаются.
-                  </div>
-                  <div class="mock-doc-footer">
-                    <span>19.11.2026 г.</span>
-                    <span>_________ / В. С. Перов</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- СМАРТФОН МАКЕТ (ANDROID) -->
-          <div class="phone-frame">
-            <div class="phone-island"></div>
-            <div class="phone-screen">
-              <div class="phone-header">
-                <span class="phone-app-title">GosTek Mobile</span>
-                <span style="color:#10B981; font-size:0.7rem; font-weight:700;">● ОФЛАЙН</span>
-              </div>
-              <div class="phone-card">
-                <span style="color:#60A5FA; font-weight:700; font-size:0.75rem;">БЫСТРЫЙ ВЫБОР</span>
-                <div style="margin-top:6px; font-weight:600; color:#fff;">Академический отпуск</div>
-                <div style="color:#94A3B8; font-size:0.7rem;">СТБ 6.38-2016 · 14 пт · ТНР</div>
-              </div>
-              <div class="phone-card" style="background:rgba(37,99,235,0.15); border-color:#2563EB;">
-                <span style="color:#38BDF8; font-weight:700; font-size:0.75rem;">ПРОФИЛЬ: 100%</span>
-                <div style="margin-top:4px; color:#fff; font-size:0.72rem;">Перов В. С. (гр. 102401)</div>
-              </div>
-              <div class="phone-btn">
-                Собрать документ (DOCX / PDF)
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- МЕТРИКИ И НАДЕЖНОСТЬ -->
-  <section class="trust-section">
-    <div class="container">
-      <div class="trust-grid">
-        <div class="trust-card">
-          <div class="trust-number">370</div>
-          <div class="trust-label">xUnit автотестов пройдено (100%)</div>
-        </div>
-        <div class="trust-card">
-          <div class="trust-number">70</div>
-          <div class="trust-label">Эталонных шаблонов в 19 категориях</div>
-        </div>
-        <div class="trust-card">
-          <div class="trust-number">0 байт</div>
-          <div class="trust-label">Утечек (Zero-Text Logging)</div>
-        </div>
-        <div class="trust-card">
-          <div class="trust-number">&lt; 30 сек</div>
-          <div class="trust-label">На оформление документа по ГОСТ</div>
-        </div>
+      <div class="hero-perks">
+        <span class="perk-item">✓ 70 готовых бланков</span>
+        <span class="perk-item">✓ Без интернета</span>
+        <span class="perk-item">✓ Экспорт в Word и PDF</span>
+        <span class="perk-item">✓ 100% приватно</span>
       </div>
     </div>
   </section>
 
-  <!-- СЕКЦИЯ ВОЗМОЖНОСТЕЙ -->
+  <!-- ЧТО УМЕЕТ ПРИЛОЖЕНИЕ (4 КАРТОЧКИ) -->
   <section id="features" class="section">
     <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Возможности платформы</span>
-        <h2 class="section-title">Все инструменты делопроизводства в одном окне</h2>
-        <p class="section-desc">Больше никаких съехавших отступов, неправильных шрифтов и ручного переписывания реквизитов.</p>
+      <div class="section-header">
+        <span class="section-tag">Возможности</span>
+        <h2 class="section-title">Всё необходимое в одном простом окне</h2>
+        <p class="section-desc">Вам больше не нужно вспоминать правила оформления или вручную настраивать красную строку в редакторе.</p>
       </div>
 
       <div class="features-grid">
-        <!-- Фича 1 -->
+        <!-- Карточка 1 -->
         <div class="feature-card">
-          <div class="feature-icon-box">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           </div>
-          <h3 class="feature-title">70 умных шаблонов в 19 категориях</h3>
-          <p class="feature-text">Встроенная библиотека официальных бланков: образование, кадры, договоры, акты, служебные записки и заявления. Поддержка импорта пользовательских .docx с разметкой <code>{ФИО}</code> и <code>[Поле-подсказка]</code>.</p>
-          <div class="feature-highlight">
-            <span>70 бланков в 19 категориях</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+          <h3 class="feature-title">70 готовых шаблонов</h3>
+          <p class="feature-text">
+            Заявления на отпуск, материальную помощь, договоры, акты, служебные записки и учебные бланки. Выберите нужный документ, заполните понятные поля — и текст готов.
+          </p>
+        </div>
+
+        <!-- Карточка 2 -->
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <h3 class="feature-title">Автозаполнение из профиля</h3>
+          <p class="feature-text">
+            Введите свои данные один раз (ФИО, должность, контакты). Дальше GosTek сам автоматически подставит их в шапку и подпись всех создаваемых документов без опечаток.
+          </p>
+        </div>
+
+        <!-- Карточка 3 -->
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <h3 class="feature-title">Сканер и фото документов</h3>
+          <p class="feature-text">
+            Сфотографируйте бумажный бланк на смартфон или выберите скан на компьютере. Встроенный сканер мгновенно распознает текст и вставит данные в нужные поля.
+          </p>
+        </div>
+
+        <!-- Карточка 4 -->
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </div>
+          <h3 class="feature-title">Готовый файл в один клик</h3>
+          <p class="feature-text">
+            Сохраняйте результат сразу в Microsoft Word (.docx) или PDF. Шрифт Times New Roman 14 пт, поля и абзацные отступы уже настроены точно по стандартам Беларуси.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- КАК ЭТО ВЫГЛЯДИТ (СКРИНШОТЫ) -->
+  <section id="screenshots" class="section section-alt">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Интерфейс</span>
+        <h2 class="section-title">Как это выглядит</h2>
+        <p class="section-desc">Строгий дизайн Office Blue, крупный текст и удобное управление одной рукой на телефоне и мышью на ПК.</p>
+      </div>
+
+      <div class="shots-grid">
+        <!-- Скриншот 1 -->
+        <div class="shot-card">
+          <div class="shot-image-box">
+            <img src="assets/slide_template.png" alt="Каталог 70 шаблонов" loading="lazy">
+          </div>
+          <div class="shot-caption">
+            Удобный каталог 70 шаблонов с быстрым поиском
           </div>
         </div>
 
-        <!-- Фича 2 -->
-        <div class="feature-card">
-          <div class="feature-icon-box">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <!-- Скриншот 2 -->
+        <div class="shot-card">
+          <div class="shot-image-box">
+            <img src="assets/slide_scan.png" alt="Оцифровка камерой" loading="lazy">
           </div>
-          <h3 class="feature-title">Оцифровка и OCR (Android + Windows)</h3>
-          <p class="feature-text">Мобильное распознавание камерой на Tesseract 5 (rus+eng) с извлечением реквизитов из машиночитаемых строк MRZ (ICAO 9303). На десктопе — быстрая оцифровка сканов через нативный Windows.Media.Ocr.</p>
-          <div class="feature-highlight">
-            <span>Tesseract 5 & Windows OCR</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+          <div class="shot-caption">
+            Оцифровка документов камерой телефона
           </div>
         </div>
 
-        <!-- Фича 3 -->
-        <div class="feature-card">
-          <div class="feature-icon-box">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/><path d="M12 2a10 10 0 0 1 10 10h-10V2z"/></svg>
+        <!-- Скриншот 3 -->
+        <div class="shot-card">
+          <div class="shot-image-box">
+            <img src="assets/slide_profile.png" alt="Личный профиль" loading="lazy">
           </div>
-          <h3 class="feature-title">ИИ-ассистент формулировок</h3>
-          <p class="feature-text">Испытываете сложности с деловым стилем? Встроенный ИИ-помощник (Groq / Cloudflare Workers AI) поможет сформулировать обоснование строго с вашего согласия, предварительно маскируя персональные данные.</p>
-          <div class="feature-highlight">
-            <span>Строго по согласию</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
-          </div>
-        </div>
-
-        <!-- Фича 4 -->
-        <div class="feature-card">
-          <div class="feature-icon-box">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          </div>
-          <h3 class="feature-title">Профиль и автозаполнение</h3>
-          <p class="feature-text">Заполните свои данные один раз (ФИО, должность, факультет, контакты). GosTek автоматически подставит их во все реквизиты, шапки и подписи создаваемых документов, экономя до 90% времени.</p>
-          <div class="feature-highlight">
-            <span>Аппаратное шифрование KeyStore</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
-          </div>
-        </div>
-
-        <!-- Фича 5 -->
-        <div class="feature-card">
-          <div class="feature-icon-box">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          </div>
-          <h3 class="feature-title">Форматирование по стандартам РБ</h3>
-          <p class="feature-text">Строгий контроль гарнитуры (Times New Roman 14 пт), полей (30/15/20/20 мм), красной строки (1.25 см) и интервалов (1.5). Чистая компиляция в DOCX и PDF без смещения разметки.</p>
-          <div class="feature-highlight">
-            <span>СТБ 6.38-2016 & ГОСТ 7.32</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
-          </div>
-        </div>
-
-        <!-- Фича 6 -->
-        <div class="feature-card">
-          <div class="feature-icon-box">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </div>
-          <h3 class="feature-title">Приватность и Закон РБ № 99-З</h3>
-          <p class="feature-text">Принцип Zero-Text Logging: текст ваших документов и персональные данные никогда не логируются, не сохраняются на сторонних серверах и обрабатываются строго локально на вашем устройстве.</p>
-          <div class="feature-highlight">
-            <span>Закон РБ № 99-З «О защите ПД»</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+          <div class="shot-caption">
+            Личный профиль для мгновенного автозаполнения
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ГАЛЕРЕЯ СКРИНШОТОВ ИНТЕРФЕЙСА -->
-  <section id="screenshots" class="section" style="background: rgba(11, 21, 40, 0.4);">
+  <!-- СКАЧАТЬ (DOWNLOAD) -->
+  <section id="download" class="section">
     <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Интерфейс приложения</span>
-        <h2 class="section-title">Реальные экраны GosTek</h2>
-        <p class="section-desc">Официальный дизайн Office Blue: строгая геометрия, чистая контрастная типографика и удобное управление на ПК и смартфонах.</p>
-      </div>
-
-      <!-- Переключатель платформы -->
-      <div class="gallery-tabs">
-        <button class="gallery-tab-btn active" data-platform="windows">Windows (Десктоп)</button>
-        <button class="gallery-tab-btn" data-platform="android">Android (Мобильный)</button>
-      </div>
-
-      <!-- Скриншоты Windows -->
-      <div id="gallery-windows" class="screenshot-grid">
-        <div class="screenshot-card">
-          <div class="screenshot-media-wrap">
-            <img src="assets/slide_template.png" alt="Каталог шаблонов Windows" style="object-fit: cover;">
-          </div>
-          <div class="screenshot-meta">
-            <h4>Каталог 70 шаблонов (Windows)</h4>
-            <p>Фильтрация по 19 категориям, быстрый поиск, избранное и моментальный запуск редактора.</p>
-          </div>
-        </div>
-
-        <div class="screenshot-card">
-          <div class="screenshot-media-wrap">
-            <div class="screenshot-mockup-ui">
-              <div class="ui-row-item">
-                <span>Оцифровка скана:</span>
-                <span class="ui-badge-pill">Windows.Media.Ocr</span>
-              </div>
-              <div class="ui-row-item">
-                <span>Распознано символов:</span>
-                <strong>1 428 знаков</strong>
-              </div>
-              <div class="ui-row-item">
-                <span>Время обработки:</span>
-                <strong>0.18 сек</strong>
-              </div>
-              <div class="ui-row-item">
-                <span>Точность текста:</span>
-                <strong style="color:#10B981;">99.4%</strong>
-              </div>
-            </div>
-          </div>
-          <div class="screenshot-meta">
-            <h4>Оцифровка сканов на ПК</h4>
-            <p>Быстрая загрузка PDF и изображений, извлечение текста и предпросмотр без задержек.</p>
-          </div>
-        </div>
-
-        <div class="screenshot-card">
-          <div class="screenshot-media-wrap">
-            <div class="screenshot-mockup-ui">
-              <div class="ui-row-item">
-                <span>Стандарт:</span>
-                <span class="ui-badge-pill">СТБ 6.38-2016</span>
-              </div>
-              <div class="ui-row-item">
-                <span>Гарнитура и кегль:</span>
-                <strong>Times New Roman 14 pt</strong>
-              </div>
-              <div class="ui-row-item">
-                <span>Поля страницы:</span>
-                <strong>30 / 15 / 20 / 20 мм</strong>
-              </div>
-              <div class="ui-row-item">
-                <span>Красная строка:</span>
-                <strong>1.25 см (абзац)</strong>
-              </div>
-            </div>
-          </div>
-          <div class="screenshot-meta">
-            <h4>Параметры и экспорт</h4>
-            <p>Автоматическая проверка оформления по СТБ 6.38-2016 и сборка в форматы DOCX и PDF.</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Скриншоты Android -->
-      <div id="gallery-android" class="screenshot-grid" style="display:none;">
-        <div class="screenshot-card phone-shot">
-          <div class="screenshot-media-wrap">
-            <img src="assets/slide_scan.png" alt="Сканирование камерой на Android" style="object-fit: cover;">
-          </div>
-          <div class="screenshot-meta">
-            <h4>Оцифровка камерой и OCR</h4>
-            <p>Снимок камерой, выравнивание границ и распознавание на движке Tesseract 5 rus+eng.</p>
-          </div>
-        </div>
-
-        <div class="screenshot-card phone-shot">
-          <div class="screenshot-media-wrap">
-            <img src="assets/slide_profile.png" alt="Профиль пользователя на Android" style="object-fit: cover;">
-          </div>
-          <div class="screenshot-meta">
-            <h4>Профиль и безопасность</h4>
-            <p>Аппаратное шифрование Android KeyStore, автоподстановка реквизитов и Zero-Text Logging.</p>
-          </div>
-        </div>
-
-        <div class="screenshot-card phone-shot">
-          <div class="screenshot-media-wrap">
-            <div class="screenshot-mockup-ui">
-              <div class="ui-row-item">
-                <span>Платформа:</span>
-                <span class="ui-badge-pill">Android 10+ (API 29+)</span>
-              </div>
-              <div class="ui-row-item">
-                <span>OCR-модуль:</span>
-                <strong>Tesseract 5 + MRZ</strong>
-              </div>
-              <div class="ui-row-item">
-                <span>Экспорт PDF:</span>
-                <strong>AndroidPdfWriter</strong>
-              </div>
-              <div class="ui-row-item">
-                <span>Шифрование:</span>
-                <strong style="color:#10B981;">AES-256 KeyStore</strong>
-              </div>
-            </div>
-          </div>
-          <div class="screenshot-meta">
-            <h4>Мобильная сборка</h4>
-            <p>Нативный генератор PDF и передача готового документа через системное меню Android.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ИНТЕРАКТИВНЫЙ СИМУЛЯТОР ШАБЛОНОВ -->
-  <section id="playground" class="section">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Интерактивный предпросмотр</span>
-        <h2 class="section-title">Попробуйте генерацию прямо сейчас</h2>
-        <p class="section-desc">Выберите тип документа и введите имя — посмотрите, как автоматически формируется лист по стандартам делопроизводства Беларуси.</p>
-      </div>
-
-      <div class="playground-box">
-        <!-- Левая панель: элементы управления -->
-        <div class="playground-controls">
-          <div class="control-group">
-            <span class="control-label">1. Выберите шаблон</span>
-            <div class="template-pill-list">
-              <div class="template-pill active" data-template="academic">
-                <span>Академический отпуск</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </div>
-              <div class="template-pill" data-template="explanation">
-                <span>Объяснительная записка</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </div>
-              <div class="template-pill" data-template="contract">
-                <span>Договор на оказание услуг</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </div>
-            </div>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">2. Ваше ФИО (в родительном падеже)</span>
-            <input type="text" id="playground-name-input" class="input-field" placeholder="Перова Владислава Сергеевича" value="Перова Владислава Сергеевича">
-          </div>
-
-          <div style="margin-top: auto; padding: 16px; background: rgba(37,99,235,0.1); border-radius: 12px; border: 1px solid rgba(56,189,248,0.2);">
-            <div style="font-size:0.85rem; color:#60A5FA; font-weight:700; margin-bottom:4px;">Параметры СТБ 6.38-2016:</div>
-            <div style="font-size:0.8rem; color:#94A3B8;">Шрифт: Times New Roman 14 пт<br>Интервал: Полуторный (1.5)<br>Красная строка: 1.25 см</div>
-          </div>
-        </div>
-
-        <!-- Правая панель: лист документа -->
-        <div class="playground-preview">
-          <div class="paper-sheet">
-            <div id="paper-header" class="paper-header">
-              <!-- Заполняется динамически -->
-            </div>
-            <div id="paper-title" class="paper-title">
-              <!-- Заполняется динамически -->
-            </div>
-            <div id="paper-text" class="paper-text">
-              <!-- Заполняется динамически -->
-            </div>
-            <div class="paper-footer">
-              <span id="paper-sign-left">19 ноября 2026 г.</span>
-              <span id="paper-sign-right">_________ / В. С. Перов</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- СТАНДАРТЫ ГОСТ И СТБ -->
-  <section id="standards" class="section" style="background: rgba(11, 21, 40, 0.3);">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Стандарты делопроизводства</span>
-        <h2 class="section-title">Строгое соответствие СТБ 6.38-2016 и ГОСТ 7.32</h2>
-        <p class="section-desc">Каждый сгенерированный файл проходит верификацию по 6 ключевым параметрам стандартов оформления организационно-распорядительной документации Республики Беларусь.</p>
-      </div>
-
-      <div class="gost-checklist">
-        <div class="gost-item">
-          <svg class="gost-check-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <div>
-            <div class="gost-item-title">Поля страницы</div>
-            <div class="gost-item-desc">Левое поле — 30 мм (для подшивки), правое — 15 мм, верхнее и нижнее — по 20 мм.</div>
-          </div>
-        </div>
-
-        <div class="gost-item">
-          <svg class="gost-check-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <div>
-            <div class="gost-item-title">Типографика и кегль</div>
-            <div class="gost-item-desc">Гарнитура Times New Roman, размер 14 пт (12 пт для табличных блоков и примечаний).</div>
-          </div>
-        </div>
-
-        <div class="gost-item">
-          <svg class="gost-check-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <div>
-            <div class="gost-item-title">Абзацный отступ (красная строка)</div>
-            <div class="gost-item-desc">Равен ровно 1.25 см по всему основному тексту документа без разрывов.</div>
-          </div>
-        </div>
-
-        <div class="gost-item">
-          <svg class="gost-check-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <div>
-            <div class="gost-item-title">Межстрочный интервал</div>
-            <div class="gost-item-desc">Стандартный полуторный интервал (1.5 строки), выравнивание основного текста по ширине.</div>
-          </div>
-        </div>
-
-        <div class="gost-item">
-          <svg class="gost-check-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <div>
-            <div class="gost-item-title">Блок адресата и реквизиты</div>
-            <div class="gost-item-desc">Шапка адресата в правом верхнем углу, разделение должности, подписи и расшифровки.</div>
-          </div>
-        </div>
-
-        <div class="gost-item">
-          <svg class="gost-check-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <div>
-            <div class="gost-item-title">Нумерация страниц</div>
-            <div class="gost-item-desc">Арабскими цифрами по центру верхнего или нижнего колонтитула на расстоянии 10 мм от края.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- КОМАНДА ПРОЕКТА KAKHATONENERGY -->
-  <section id="team" class="team-section">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Команда проекта</span>
-        <h2 class="section-title">Разработчики команды «KakhatonEnergy»</h2>
-        <p class="section-desc">Создано командой энтузиастов для автоматизации документооборота и освобождения времени от рутины.</p>
-      </div>
-
-      <div class="team-grid">
-        <!-- Автор 1: Владислав Перов -->
-        <div class="team-card">
-          <div class="team-avatar-wrap">
-            <img src="assets/team_0.png" alt="Владислав Перов">
-          </div>
-          <h3 class="team-name">Владислав Перов</h3>
-          <div class="team-role">Распознавание документов (OCR)</div>
-          <p class="team-desc">Разработка OCR-модуля на Tesseract 5 и Windows.Media.Ocr, извлечение реквизитов из машиночитаемых строк паспортов и ID-карт (MRZ 7-3-1 по ICAO 9303).</p>
-        </div>
-
-        <!-- Автор 2: Роман Мурашко -->
-        <div class="team-card">
-          <div class="team-avatar-wrap">
-            <img src="assets/team_1.png" alt="Роман Мурашко">
-          </div>
-          <h3 class="team-name">Роман Мурашко</h3>
-          <div class="team-role">Архитектура и ИИ</div>
-          <p class="team-desc">Интеграция ИИ-помощника (Groq / Cloudflare Workers AI), профиль пользователя, безопасный шлюз Zero-Text Logging и движок экспорта DOCX/PDF.</p>
-        </div>
-
-        <!-- Автор 3: Даниил Ходонович -->
-        <div class="team-card">
-          <div class="team-avatar-wrap">
-            <img src="assets/team_2.png" alt="Даниил Ходонович">
-          </div>
-          <h3 class="team-name">Даниил Ходонович</h3>
-          <div class="team-role">Интерфейс и навигация</div>
-          <p class="team-desc">Проектирование дизайна Office Blue, кроссплатформенная адаптивная верстка MAUI, интеграция каталога 70 шаблонов и валидация реквизитов.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- СЕКЦИЯ СКАЧИВАНИЯ -->
-  <section id="download" class="download-section">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Загрузка и установка</span>
+      <div class="section-header">
+        <span class="section-tag">Загрузка</span>
         <h2 class="section-title">Скачайте GosTek для вашей системы</h2>
-        <p class="section-desc">Официальные сборки v0.45 (Сборка 3). 100% приватность, без скрытых платежей, подписок и рекламы.</p>
+        <p class="section-desc">Бесплатные официальные сборки v0.45. Установка не требуется: распакуйте и запускайте.</p>
       </div>
 
       <div class="download-grid">
-        <!-- КАРТОЧКА WINDOWS -->
-        <div id="card-windows" class="download-card highlight">
-          <div class="download-header">
-            <div class="download-os-icon">
-              <!-- Иконка Windows -->
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor">
+        <!-- Карточка Windows -->
+        <div id="card-windows" class="dl-card highlight">
+          <div class="dl-card-top">
+            <div class="dl-icon-wrap">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.949-1.801"/>
               </svg>
             </div>
-            <div class="download-os-info">
-              <h3>Windows (x64)</h3>
-              <p>Портативная сборка без установки</p>
+            <div>
+              <h3 class="dl-title">Windows (x64)</h3>
+              <p class="dl-sub">Windows 10 / 11 · Портативная версия (ZIP)</p>
             </div>
           </div>
 
-          <div class="download-specs">
-            <div class="spec-row">
-              <span class="spec-name">Версия:</span>
-              <span class="spec-val">0.45 (Сборка 3)</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-name">Требования:</span>
-              <span class="spec-val">Windows 10 / 11 (64-bit)</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-name">Размер архива:</span>
-              <span class="spec-val">113.5 МБ</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-name">Формат:</span>
-              <span class="spec-val">ZIP (автономный GosTek.exe)</span>
-            </div>
+          <div class="dl-meta">
+            <span>Версия: <strong>0.45 (Сборка 3)</strong></span>
+            <span>Размер: <strong>113.5 МБ</strong></span>
           </div>
 
-          <div class="download-btn-wrap">
-            <a href="downloads/GosTek-Windows-x64.zip" class="btn btn-primary btn-lg" download="GosTek-Windows-x64.zip">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Скачать для Windows (.zip)</span>
-            </a>
-            <div style="font-size:0.8rem; color:var(--text-muted); text-align:center;">
-              Инструкция: Распакуйте архив в удобную папку и запустите <code>GosTek.exe</code>
+          <a id="btn-dl-windows" href="https://github.com/Vladislav-Perov/GosTek/releases/download/v0.45/GosTek-Windows-x64.zip" class="btn btn-primary btn-block" download="GosTek-Windows-x64.zip">
+            Скачать для Windows (.zip)
+          </a>
+
+          <p class="dl-hint">Распакуйте архив в удобную папку и запустите <code>GosTek.exe</code>.</p>
+
+          <!-- Компактный спойлер SHA-256 -->
+          <details class="sha-spoiler">
+            <summary>Проверить подлинность (SHA-256)</summary>
+            <div class="sha-content">
+              <code id="sha-win-val">D22A41E5CB32A3A9AF03A6DB304CA78262AFC8218A5CE21B1B14268DC8F81446</code>
+              <button id="copy-win-btn" class="btn btn-secondary btn-xs" type="button">Копировать</button>
             </div>
-          </div>
+          </details>
         </div>
 
-        <!-- КАРТОЧКА ANDROID -->
-        <div id="card-android" class="download-card">
-          <div class="download-header">
-            <div class="download-os-icon">
-              <!-- Иконка Android -->
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor">
+        <!-- Карточка Android -->
+        <div id="card-android" class="dl-card">
+          <div class="dl-card-top">
+            <div class="dl-icon-wrap">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4128 13.8563 8.0833 12 8.0833s-3.5902.3295-5.1368.8664L4.8409 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/>
               </svg>
             </div>
-            <div class="download-os-info">
-              <h3>Android (.apk)</h3>
-              <p>Универсальный подписанный пакет</p>
+            <div>
+              <h3 class="dl-title">Android</h3>
+              <p class="dl-sub">Android 10.0+ (API 29+) · Подписанный пакет</p>
             </div>
           </div>
 
-          <div class="download-specs">
-            <div class="spec-row">
-              <span class="spec-name">Версия:</span>
-              <span class="spec-val">0.45 (Сборка 3)</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-name">Требования:</span>
-              <span class="spec-val">Android 10.0 (API 29) и новее</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-name">Размер файла:</span>
-              <span class="spec-val">95.4 МБ</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-name">Архитектура:</span>
-              <span class="spec-val">ARM64, armeabi-v7a, x86_64</span>
-            </div>
+          <div class="dl-meta">
+            <span>Версия: <strong>0.45 (Сборка 3)</strong></span>
+            <span>Размер: <strong>95.4 МБ</strong></span>
           </div>
 
-          <div class="download-btn-wrap">
-            <a href="downloads/GosTek.apk" class="btn btn-primary btn-lg" download="GosTek.apk">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Скачать APK-файл</span>
-            </a>
-            
-            <div class="qr-code-box">
-              <svg class="qr-image" viewBox="0 0 29 29" shape-rendering="crispEdges">
-                <path fill="#ffffff" d="M0 0h29v29H0z"/>
-                <path fill="#000000" d="M0 0h7v7H0zm1 1v5h5V1zm1 1h3v3H2zm6-2h1v1H8zm2 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1zm2 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zm-9 6h1v1H9zm-8 1h1v1H1zm2 0h2v1H3zm3 0h1v1H6zm3 0h1v1H9zm2 0h3v1h-3zm5 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm3 0h1v1h-1zm-21 2h1v1H1zm2 0h1v1H3zm2 0h1v1H5zm2 0h2v1H7zm4 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1zm2 0h1v1h-1zm-21 1h1v1H1zm2 0h1v1H3zm3 0h1v1H6zm2 0h2v1H8zm3 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm-20 2h1v1H2zm3 0h2v1H5zm4 0h1v1H9zm1 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm-19 2h1v1H3zm2 0h2v1H5zm3 0h2v1H8zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm-20 2h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zm6 2h1v1H8zm2 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-7 2h1v1H9zm3 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1z"/>
-              </svg>
-              <div class="qr-text">
-                <strong>Наведите камеру смартфона</strong><br>
-                Чтобы мгновенно загрузить APK на телефон
-              </div>
-            </div>
+          <a id="btn-dl-android" href="https://github.com/Vladislav-Perov/GosTek/releases/download/v0.45/GosTek.apk" class="btn btn-primary btn-block" download="GosTek.apk">
+            Скачать APK-файл
+          </a>
+
+          <!-- QR-код для телефона -->
+          <div class="dl-qr-box">
+            <svg class="dl-qr-img" viewBox="0 0 29 29" shape-rendering="crispEdges">
+              <path fill="#ffffff" d="M0 0h29v29H0z"/>
+              <path fill="#000000" d="M0 0h7v7H0zm1 1v5h5V1zm1 1h3v3H2zm6-2h1v1H8zm2 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1zm2 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zm-9 6h1v1H9zm-8 1h1v1H1zm2 0h2v1H3zm3 0h1v1H6zm3 0h1v1H9zm2 0h3v1h-3zm5 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm3 0h1v1h-1zm-21 2h1v1H1zm2 0h1v1H3zm2 0h1v1H5zm2 0h2v1H7zm4 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1zm2 0h1v1h-1zm-21 1h1v1H1zm2 0h1v1H3zm3 0h1v1H6zm2 0h2v1H8zm3 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm-20 2h1v1H2zm3 0h2v1H5zm4 0h1v1H9zm1 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm-19 2h1v1H3zm2 0h2v1H5zm3 0h2v1H8zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm-20 2h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zm6 2h1v1H8zm2 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-7 2h1v1H9zm3 0h1v1h-1zm2 0h2v1h-2zm3 0h1v1h-1z"/>
+            </svg>
+            <span class="dl-qr-text">Наведите камеру смартфона, чтобы сразу загрузить файл на телефон.</span>
           </div>
+
+          <!-- Компактный спойлер SHA-256 -->
+          <details class="sha-spoiler">
+            <summary>Проверить подлинность (SHA-256)</summary>
+            <div class="sha-content">
+              <code id="sha-apk-val">5B74D3892DC9F31AD33D18FB7CD5829C65821D74C2B9A51A97C95516550207DE</code>
+              <button id="copy-apk-btn" class="btn btn-secondary btn-xs" type="button">Копировать</button>
+            </div>
+          </details>
         </div>
       </div>
-
-      <!-- Контрольные суммы SHA-256 -->
-      <div class="sha-matrix">
-        <div class="sha-card">
-          <div class="sha-card-header">
-            <div class="sha-card-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <span>SHA-256 (Windows ZIP):</span>
-            </div>
-            <button id="copy-hash-win-btn" class="btn btn-secondary btn-sm">Копировать</button>
-          </div>
-          <div id="sha-hash-win-text" class="sha-hash-box">D22A41E5CB32A3A9AF03A6DB304CA78262AFC8218A5CE21B1B14268DC8F81446</div>
-        </div>
-
-        <div class="sha-card">
-          <div class="sha-card-header">
-            <div class="sha-card-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <span>SHA-256 (Android APK):</span>
-            </div>
-            <button id="copy-hash-apk-btn" class="btn btn-secondary btn-sm">Копировать</button>
-          </div>
-          <div id="sha-hash-apk-text" class="sha-hash-box">5B74D3892DC9F31AD33D18FB7CD5829C65821D74C2B9A51A97C95516550207DE</div>
-        </div>
-      </div>
-
     </div>
   </section>
 
-  <!-- ЧАСТО ЗАДАВАЕМЫЕ ВОПРОСЫ (FAQ) -->
-  <section id="faq" class="section">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Вопросы и ответы</span>
+  <!-- ЧАСТЫЕ ВОПРОСЫ (FAQ) -->
+  <section id="faq" class="section section-alt">
+    <div class="container faq-container">
+      <div class="section-header">
+        <span class="section-tag">FAQ</span>
         <h2 class="section-title">Часто задаваемые вопросы</h2>
-        <p class="section-desc">Всё, что вам нужно знать перед началом работы с GosTek.</p>
       </div>
 
-      <div class="faq-grid">
+      <div class="faq-list">
         <div class="faq-item active">
           <div class="faq-question">
-            <span>Нужно ли подключение к интернету для создания документов?</span>
-            <span class="faq-arrow">▼</span>
+            <span>Это бесплатно?</span>
+            <span class="faq-icon">▾</span>
           </div>
           <div class="faq-answer">
-            Нет! GosTek спроектирован по принципу Offline-First. Все 70 встроенных шаблонов, движок сборки DOCX, расчет параметров по СТБ 6.38-2016, локальное распознавание текста OCR и экспорт в PDF работают полностью автономно без подключения к сети. Интернет требуется только в случае, если вы явно запросите помощь облачного ИИ для формулировки текста.
+            Да, приложение полностью бесплатное. Здесь нет скрытых платежей, подписок, рекламы или ограничений по количеству создаваемых документов.
           </div>
         </div>
 
         <div class="faq-item">
           <div class="faq-question">
-            <span>Как запустить приложение на Windows?</span>
-            <span class="faq-arrow">▼</span>
+            <span>Работает ли без подключения к интернету?</span>
+            <span class="faq-icon">▾</span>
           </div>
           <div class="faq-answer">
-            Сборка для Windows поставляется в виде автономного портативного архива. Скачайте ZIP-архив, распакуйте его в любую удобную папку и запустите <code>GosTek.exe</code>. Никаких драйверов или прав администратора не требуется.
+            Да! Все 70 готовых шаблонов, сканер документов и сборка файлов Word и PDF работают полностью офлайн прямо на вашем устройстве. Ваши личные данные никуда не отправляются.
           </div>
         </div>
 
         <div class="faq-item">
           <div class="faq-question">
-            <span>Как установить APK на Android-смартфон?</span>
-            <span class="faq-arrow">▼</span>
+            <span>Куда сохраняются готовые файлы?</span>
+            <span class="faq-icon">▾</span>
           </div>
           <div class="faq-answer">
-            1. Нажмите кнопку «Скачать APK-файл» или отсканируйте QR-код.<br>
-            2. После завершения загрузки откройте файл <code>GosTek.apk</code>.<br>
-            3. Если система запросит подтверждение, разрешите установку приложений из вашего браузера или файлового менеджера.<br>
-            4. Нажмите «Установить» — иконка GosTek появится на рабочем столе. Поддерживается Android 10.0 (API 29) и новее.
+            Файлы сохраняются в память вашего компьютера или смартфона в стандартных форматах .docx (Word) и .pdf. Вы можете сразу распечатать их, отправить по почте или переслать в мессенджер.
           </div>
         </div>
 
         <div class="faq-item">
           <div class="faq-question">
-            <span>Безопасны ли персональные данные и соблюдается ли законодательство?</span>
-            <span class="faq-arrow">▼</span>
+            <span>Можно ли добавить свой собственный шаблон?</span>
+            <span class="faq-icon">▾</span>
           </div>
           <div class="faq-answer">
-            Абсолютно. В GosTek действует строжайшая политика Zero-Text Logging в соответствии с Законом Республики Беларусь № 99-З «О защите персональных данных». Текст ваших документов, паспортные данные, контакты и реквизиты никогда не передаются на внешние серверы и обрабатываются строго в памяти устройства. Профиль пользователя защищен аппаратно через Android KeyStore или Windows DPAPI.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">
-            <span>Можно ли добавить собственный шаблон документа?</span>
-            <span class="faq-arrow">▼</span>
-          </div>
-          <div class="faq-answer">
-            Да! В приложении предусмотрен раздел настроек «Импорт шаблонов DOCX». Вы можете загрузить свой файл Word с метками подстановки (например, <code>{ФИО}</code>, <code>{Должность}</code> или произвольными подсказками в квадратных скобках вида <code>[Сумма прописью]</code>), и GosTek автоматически создаст для них удобные поля ввода.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">
-            <span>В каких форматах сохраняется готовый документ?</span>
-            <span class="faq-arrow">▼</span>
-          </div>
-          <div class="faq-answer">
-            Приложение поддерживает экспорт в форматы <strong>Microsoft Word (.docx)</strong> и <strong>Adobe PDF (.pdf)</strong> с сохранением правильных полей, шрифта Times New Roman 14 пт и абзацного отступа 1.25 см. Также доступна прямая отправка файла через системное меню «Поделиться».
+            Да. В настройках приложения есть раздел импорта. Вы можете загрузить свой файл Word с метками автоподстановки вида <code>{ФИО}</code> или подсказками в квадратных скобках вида <code>[Сумма прописью]</code>.
           </div>
         </div>
       </div>
@@ -822,61 +334,32 @@
 
   <!-- ФУТЕР -->
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <a href="#" class="logo-link">
-            <div class="logo-icon-box">
-              <img src="assets/appicon.png" alt="GosTek Logo">
-            </div>
-            <div class="logo-text-group">
-              <span class="logo-title">GosTek</span>
-              <span class="logo-tag">Документы по ГОСТ и СТБ</span>
-            </div>
-          </a>
-          <p>Кроссплатформенный генератор, оцифровщик и аудитор документов в строгом соответствии со стандартами Республики Беларусь (СТБ 6.38-2016, ГОСТ 7.32, ГОСТ 2.105).</p>
+    <div class="container footer-container">
+      <div class="footer-brand">
+        <div class="logo-text-group">
+          <span class="logo-title">GosTek</span>
+          <span class="logo-tag">Быстрое оформление документов</span>
         </div>
-
-        <div class="footer-col">
-          <h4>Приложение</h4>
-          <ul class="footer-links">
-            <li><a href="#download">Скачать для Windows</a></li>
-            <li><a href="#download">Скачать для Android</a></li>
-            <li><a href="#playground">Каталог 70 шаблонов</a></li>
-            <li><a href="#screenshots">Скриншоты</a></li>
-            <li><a href="#features">Возможности</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h4>Стандарты</h4>
-          <ul class="footer-links">
-            <li><a href="#standards">СТБ 6.38-2016</a></li>
-            <li><a href="#standards">ГОСТ 7.32 / ГОСТ 2.105</a></li>
-            <li><a href="#standards">Закон РБ № 99-З</a></li>
-            <li><a href="#standards">Times New Roman 14 пт</a></li>
-            <li><a href="#standards">Поля 30/15/20/20 мм</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h4>Репозиторий</h4>
-          <ul class="footer-links">
-            <li><a href="https://github.com/Vladislav-Perov/GosTek" target="_blank" rel="noopener">GitHub Репозиторий</a></li>
-            <li><a href="https://github.com/Vladislav-Perov/GosTek/releases" target="_blank" rel="noopener">Релизы</a></li>
-            <li><a href="https://github.com/Vladislav-Perov/GosTek/issues" target="_blank" rel="noopener">Сообщить об ошибке</a></li>
-          </ul>
-        </div>
+        <p class="footer-copy">
+          Разработано командой <strong>KakhatonEnergy</strong> (Владислав Перов, Роман Мурашко, Даниил Ходонович).
+        </p>
       </div>
 
-      <div class="footer-bottom">
-        <div>© 2026 GosTek. Команда «KakhatonEnergy» (Владислав Перов, Роман Мурашко, Даниил Ходонович). Проприетарная лицензия (Все права защищены).</div>
-        <div style="color:var(--text-muted); font-size:0.85rem;">Office Blue Design System · Версия 0.45 (Сборка 3) · .NET 10 MAUI</div>
+      <div class="footer-links">
+        <a href="#features">Возможности</a>
+        <a href="#screenshots">Скриншоты</a>
+        <a href="#download">Скачать</a>
+        <a href="https://github.com/Vladislav-Perov/GosTek" target="_blank" rel="noopener">GitHub</a>
       </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <span>© 2026 GosTek. Все права защищены (Проприетарная лицензия).</span>
+      <span>Office Blue Design System · v0.45</span>
     </div>
   </footer>
 
-  <!-- Скрипты -->
+  <!-- Скрипт -->
   <script src="script.js"></script>
 </body>
 </html>
