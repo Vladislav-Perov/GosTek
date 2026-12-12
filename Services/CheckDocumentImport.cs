@@ -7,6 +7,9 @@ public sealed record ImportedCheckDocument(string Path, long Size, DocumentInfo 
 
 public static class CheckDocumentImport
 {
+    private const int DiskFull = unchecked((int)0x80070070);
+    private const int HandleDiskFull = unchecked((int)0x80070027);
+
     public static async Task<ImportedCheckDocument> LoadAsync(
         string cacheDirectory, Func<Task<Stream>> openReadAsync, RuleSet rules)
     {
@@ -25,6 +28,15 @@ public static class CheckDocumentImport
                 var (issues, info) = DocumentChecker.CheckWithInfo(path, rules);
                 return new ImportedCheckDocument(path, new FileInfo(path).Length, info, issues);
             });
+        }
+        catch (IOException ex) when (ex.HResult is DiskFull or HandleDiskFull)
+        {
+            DeleteWorkingCopy(path);
+            var location = OperatingSystem.IsWindows()
+                ? $"на диске {Path.GetPathRoot(path)?.TrimEnd(Path.DirectorySeparatorChar)}"
+                : "в хранилище приложения";
+            throw new IOException(
+                $"Недостаточно места {location} для рабочей копии. Освободите место и повторите проверку.", ex);
         }
         catch
         {

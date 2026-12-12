@@ -40,11 +40,9 @@ public static class PdfExportService
     /// </summary>
     public static void GeneratePdf(TemplateDef template, IReadOnlyDictionary<string, string> values, Stream outputStream, DocumentFormatting? formatting = null)
     {
-        List<PreviewPara> paras = new();
-        if (!string.IsNullOrEmpty(template.FilePath) && File.Exists(template.FilePath))
-        {
-            paras = TemplateEngine.ReadPreview(template.FilePath);
-        }
+        var paras = string.IsNullOrEmpty(template.FilePath)
+            ? new List<PreviewPara>()
+            : TemplateEngine.ReadPdfPreview(template.FilePath);
 
         GeneratePdfCore(template.Title, template.Fields, paras, values, outputStream, formatting);
     }
@@ -52,10 +50,14 @@ public static class PdfExportService
     /// <summary>
     /// Генерирует PDF-документ из шаблона и сохраняет его в файл по указанному пути.
     /// </summary>
-    public static void GeneratePdf(TemplateDef template, IReadOnlyDictionary<string, string> values, string outputPath, DocumentFormatting? formatting = null)
+    public static void GeneratePdf(TemplateDef template, IReadOnlyDictionary<string, string> values, string outputPath,
+        DocumentFormatting? formatting = null, bool overwrite = true)
     {
-        using var stream = File.Create(outputPath);
-        GeneratePdf(template, values, stream, formatting);
+        FileSaveService.WriteCompleteFile(outputPath, overwrite, temporary =>
+        {
+            using var stream = new FileStream(temporary, FileMode.CreateNew);
+            GeneratePdf(template, values, stream, formatting);
+        });
     }
 
     /// <summary>
@@ -73,11 +75,12 @@ public static class PdfExportService
         IReadOnlyDictionary<string, string> values,
         Stream outputStream, DocumentFormatting? formatting)
     {
+        var optionalFields = fields.Where(field => field.IsOptional).Select(field => field.Id).ToHashSet();
         string GetValue(string fieldId)
         {
             if (values.TryGetValue(fieldId, out var v) && !string.IsNullOrWhiteSpace(v))
                 return v.Trim();
-            return BlankPlaceholder;
+            return optionalFields.Contains(fieldId) ? "" : BlankPlaceholder;
         }
 
 #if ANDROID

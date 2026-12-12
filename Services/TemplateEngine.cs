@@ -45,10 +45,12 @@ public sealed record PreviewPara(List<PreviewPart> Parts, TextAlignment Align, b
 ///              «00.00.0000» — серый пример в форме. Разделитель: первый из - – — : |
 ///              (поэтому дефис внутри самой подписи ставить нельзя). Подсказка необязательна.
 ///              Одно и то же название в нескольких местах = одно поле, значение подставится везде.
+///              Суффикс |необязательно разрешает оставить поле пустым.
 /// </summary>
 public static class TemplateEngine
 {
     private const string Blank = "__________";
+    private const string OptionalDirective = "|необязательно";
 
     // [..], {{..}} или {..}; внутри обязательно есть буква (чтобы не трогать сноски вида [1])
     internal const string RetiredAiDemoFileName = "Примеры_Тестовая объяснительная с ИИ.docx";
@@ -70,9 +72,9 @@ public static class TemplateEngine
         try {
             string dir = FileSystem.CacheDirectory;
             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                return Path.Combine(dir, "template_fields_cache.json");
+                return Path.Combine(dir, "template_fields_cache_v2.json");
         } catch { }
-        return Path.Combine(Path.GetTempPath(), "gostek_template_fields_cache.json");
+        return Path.Combine(Path.GetTempPath(), "gostek_template_fields_cache_v2.json");
     }
 
     private static void EnsureCacheLoaded()
@@ -239,12 +241,16 @@ public static class TemplateEngine
         return (inner[..i].Trim(), inner[(i + 1)..].Trim(), mode);
     }
 
-    private static (string Label, string Hint, FieldExpansionMode Mode) ParseToken(Match m)
+    private static (string Label, string Hint, FieldExpansionMode Mode, bool IsOptional) ParseToken(Match m)
     {
         var inner = (m.Groups[1].Success ? m.Groups[1].Value :
                      m.Groups[2].Success ? m.Groups[2].Value :
                      m.Groups[3].Value).Trim();
-        return ParseTokenDetails(inner);
+        bool isOptional = inner.EndsWith(OptionalDirective, StringComparison.OrdinalIgnoreCase);
+        if (isOptional)
+            inner = inner[..^OptionalDirective.Length].TrimEnd();
+        var (label, hint, mode) = ParseTokenDetails(inner);
+        return (label, hint, mode, isOptional);
     }
 
     private static TemplateField[] ReadFieldsCached(string file) => ReadFieldsCached(file, out _);
@@ -276,7 +282,7 @@ public static class TemplateEngine
         foreach (var root in Roots(doc))
             foreach (var p in root.Descendants<Paragraph>()) {
                 foreach (Match m in Rx.Matches(ParagraphText(p))) {
-                    var (label, hint, mode) = ParseToken(m);
+                    var (label, hint, mode, isOptional) = ParseToken(m);
                     var id = FieldId(label);
                     if (id.Length == 0)
                         continue;
@@ -290,6 +296,8 @@ public static class TemplateEngine
 
                     var existing = list.FindIndex(f => f.Id == id);
                     if (existing >= 0) {
+                        if (isOptional)
+                            list[existing] = list[existing] with { IsOptional = true };
                         // Подсказка могла быть только в одном из вхождений
                         if (list[existing].Placeholder.Length == 0 && hint.Length > 0)
                             list[existing] = list[existing] with { Placeholder = hint };
@@ -304,7 +312,10 @@ public static class TemplateEngine
                     }
 
                     bool multiline = mode == FieldExpansionMode.Elaborate || IsMultiline(label);
-                    list.Add(new TemplateField(id, label, hint, GuessSource(label), multiline || generation is not null, mode, generation));
+                    list.Add(new TemplateField(id, label, hint, GuessSource(label), multiline || generation is not null, mode, generation)
+                    {
+                        IsOptional = isOptional,
+                    });
                 }
             }
 
@@ -386,11 +397,12 @@ public static class TemplateEngine
 
     /// <summary>Копирует шаблон в path и подставляет значения. Исходный шаблон не меняется.</summary>
     public static void FillTo(TemplateDef template, IReadOnlyDictionary<string, string> values, string path,
-        DocumentFormatting? formatting = null)
+        DocumentFormatting? formatting = null, bool overwrite = true)
     {
         if (string.Equals(Path.GetFullPath(template.FilePath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
             throw new IOException("Выберите другое имя для готового документа. Этот путь ведёт к исходному шаблону.");
 
+        var optionalFields = template.Fields.Where(field => field.IsOptional).Select(field => field.Id).ToHashSet();
         string Value(string label)
         {
             var id = FieldId(label);
@@ -398,7 +410,7 @@ public static class TemplateEngine
                 return v.Trim();
             if (values.TryGetValue(label.Trim(), out var direct) && !string.IsNullOrWhiteSpace(direct))
                 return direct.Trim();
-            return Blank;
+            return optionalFields.Contains(id) ? "" : Blank;
         }
 
         using (var ms = CopyToMemory(template.FilePath)) {
@@ -417,7 +429,12 @@ public static class TemplateEngine
                     f.Footer?.Save();
             }
 
-            File.WriteAllBytes(path, ms.ToArray());
+            FileSaveService.WriteCompleteFile(path, overwrite, temporary =>
+            {
+                using var output = new FileStream(temporary, FileMode.CreateNew);
+                ms.Position = 0;
+                ms.CopyTo(output);
+            });
         }
     }
 
@@ -639,19 +656,26 @@ public static class TemplateEngine
             alignmentLabel);
     }
 
-    public static List<PreviewPara> ReadPreview(string file, bool literalLayout = false)
+    public static List<PreviewPara> ReadPreview(string file, bool literalLayout = false) =>
+        ReadPreviewCore(file, literalLayout, forPdf: false);
+
+    internal static List<PreviewPara> ReadPdfPreview(string file) =>
+        ReadPreviewCore(file, literalLayout: false, forPdf: true);
+
+    private static List<PreviewPara> ReadPreviewCore(string file, bool literalLayout, bool forPdf)
     {
         var result = new List<PreviewPara>();
 
         try {
             using var ms = CopyToMemory(file);
             using var doc = WordprocessingDocument.Open(ms, false);
-            var body = doc.MainDocumentPart?.Document?.Body;
-            if (body is null)
-                return result;
+            var body = doc.MainDocumentPart?.Document?.Body
+                ?? throw new InvalidDataException("В файле отсутствует документ Word.");
+            if (forPdf)
+                EnsureSupportedPdfLayout(body);
 
             var paragraphs = body.Descendants<Paragraph>();
-            foreach (var p in literalLayout ? paragraphs : paragraphs.Take(300)) {
+            foreach (var p in literalLayout || forPdf ? paragraphs : paragraphs.Take(300)) {
                 var sb = new StringBuilder();
                 foreach (var el in p.Descendants()) {
                     if (el.Ancestors<Paragraph>().First() != p)
@@ -706,12 +730,29 @@ public static class TemplateEngine
 
                 result.Add(new PreviewPara(parts, align, bold, italic, pt, false));
             }
-        } catch (Exception ex) {
+        } catch (Exception ex) when (!forPdf) {
             // Предпросмотр не получится, но форма и сохранение продолжат работать
             System.Diagnostics.Debug.WriteLine("Ошибка: " + ex.Message);
         }
 
         return result;
+    }
+
+    private static void EnsureSupportedPdfLayout(Body body)
+    {
+        if (body.Descendants<Table>().Any() ||
+            body.Descendants<HeaderReference>().Any() ||
+            body.Descendants<FooterReference>().Any() ||
+            body.Descendants<Drawing>().Any() ||
+            body.Descendants<ParagraphProperties>().Any(p => p.GetFirstChild<SectionProperties>() is not null) ||
+            body.Descendants<Columns>().Any(columns => columns.ColumnCount?.Value > 1) ||
+            body.Descendants<Break>().Any(b => b.Type?.Value == BreakValues.Page || b.Type?.Value == BreakValues.Column) ||
+            body.Descendants<PageBreakBefore>().Any(b => b.Val?.Value != false))
+        {
+            throw new NotSupportedException(
+                "В этом шаблоне есть элементы разметки, которые экспорт PDF не может сохранить. " +
+                "Сохраните DOCX и при необходимости преобразуйте его в PDF в редакторе Word.");
+        }
     }
 
     // ===================================================================

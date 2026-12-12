@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using GosTek.Models;
@@ -8,6 +9,30 @@ namespace GosTek.Tests;
 
 public class TextGenerationServiceTests
 {
+    [Theory]
+    [InlineData(false, "Проверьте подключение")]
+    [InlineData(true, "не ответил вовремя")]
+    public async Task GenerateAsync_WhenNetworkFails_OffersManualCompletion(bool timedOut, string reason)
+    {
+        using var handler = new NetworkFailureHandler(timedOut);
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+
+        var error = await Assert.ThrowsAsync<AiAssistantException>(() =>
+            service.GenerateAsync("Тестовая формулировка", TextGenerationKind.Explanation, null));
+
+        Assert.Contains(reason, error.Message);
+        Assert.Contains("Поле можно заполнить вручную.", error.Message);
+    }
+
+    private sealed class NetworkFailureHandler(bool timedOut) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(timedOut
+                ? new TaskCanceledException()
+                : new HttpRequestException("Test connection failure", new SocketException((int)SocketError.NetworkDown)));
+    }
+
     [Fact]
     public async Task GenerateAsync_SendsOnlyChatTextAndKind()
     {

@@ -24,6 +24,8 @@ public record TemplateField(
     FieldExpansionMode ExpansionMode = FieldExpansionMode.Normal,
     TextGenerationKind? TextGeneration = null)
 {
+    public bool IsOptional { get; init; }
+
     /// <summary>Требует ли поле официального развёрнутого описания от ИИ (синтаксис [Поле|расписать]).</summary>
     public bool RequiresExpansion => ExpansionMode == FieldExpansionMode.Elaborate;
 }

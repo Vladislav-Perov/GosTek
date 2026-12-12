@@ -17,6 +17,73 @@ namespace GosTek.Tests;
 
 public class PdfExportServiceTests
 {
+    [Theory]
+    [InlineData("table")]
+    [InlineData("page-break")]
+    [InlineData("footer")]
+    public void GeneratePdf_WithUnsupportedWordLayout_PreservesExistingExport(string feature)
+    {
+        var source = CreateTestDocx(body =>
+        {
+            body.AppendChild(new Paragraph(new Run(new Text("Поле: [Значение]"))));
+            if (feature == "table")
+                body.AppendChild(new Table(new TableRow(new TableCell(new Paragraph(new Run(new Text("Ячейка: [Значение]")))))));
+            else if (feature == "page-break")
+                body.AppendChild(new Paragraph(new Run(new Break { Type = BreakValues.Page })));
+        });
+        var output = Path.ChangeExtension(source, ".pdf");
+        var wordOutput = Path.ChangeExtension(source, ".result.docx");
+        var previous = Encoding.ASCII.GetBytes("%PDF previous export");
+        File.WriteAllBytes(output, previous);
+
+        try
+        {
+            if (feature == "footer")
+            {
+                using var doc = WordprocessingDocument.Open(source, true);
+                var main = doc.MainDocumentPart!;
+                var footer = main.AddNewPart<FooterPart>();
+                footer.Footer = new Footer(new Paragraph(new Run(new Text("Колонтитул: [Значение]"))));
+                main.Document.Body!.AppendChild(new SectionProperties(new FooterReference
+                {
+                    Id = main.GetIdOfPart(footer),
+                    Type = HeaderFooterValues.Default,
+                }));
+            }
+
+            var template = new TemplateDef("complex", "Бланк", "", source, []);
+            var error = Assert.Throws<NotSupportedException>(() =>
+                PdfExportService.GeneratePdf(template, new Dictionary<string, string>(), output));
+            Assert.Contains("DOCX", error.Message);
+            Assert.Equal(previous, File.ReadAllBytes(output));
+
+            TemplateEngine.FillTo(template, new Dictionary<string, string> { ["значение"] = "Тест" }, wordOutput);
+            using var exported = WordprocessingDocument.Open(wordOutput, false);
+            var exportedMain = exported.MainDocumentPart!;
+            var body = exportedMain.Document.Body!;
+            Assert.Equal("Поле: Тест", body.Elements<Paragraph>().First().InnerText);
+            switch (feature)
+            {
+                case "table":
+                    Assert.Equal("Ячейка: Тест", Assert.Single(body.Descendants<TableCell>()).InnerText);
+                    break;
+                case "page-break":
+                    Assert.Equal(BreakValues.Page, Assert.Single(body.Descendants<Break>()).Type!.Value);
+                    break;
+                case "footer":
+                    Assert.Single(body.Descendants<FooterReference>());
+                    Assert.Equal("Колонтитул: Тест", Assert.Single(exportedMain.FooterParts).Footer!.InnerText);
+                    break;
+            }
+        }
+        finally
+        {
+            File.Delete(source);
+            File.Delete(output);
+            File.Delete(wordOutput);
+        }
+    }
+
     private static string CreateTestDocx(Action<Body> populateBody)
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"test_pdf_src_{Guid.NewGuid():N}.docx");
@@ -28,6 +95,25 @@ public class PdfExportServiceTests
             mainPart.Document.Save();
         }
         return tempFile;
+    }
+
+    [Fact]
+    public void GeneratePdf_WhenRenderingFails_PreservesExistingFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"gostek-existing-{Guid.NewGuid():N}.pdf");
+        var previous = Encoding.ASCII.GetBytes("%PDF previous export");
+        File.WriteAllBytes(path, previous);
+
+        try
+        {
+            var template = new TemplateDef("failure", "Заявление", "", "", null!);
+            Assert.ThrowsAny<Exception>(() => PdfExportService.GeneratePdf(template, new Dictionary<string, string>(), path));
+            Assert.Equal(previous, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

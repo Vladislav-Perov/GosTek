@@ -49,16 +49,18 @@ public static class ExportService
         if (FileSaveService.Exists(fileName)) {
             var mode = SettingsService.Conflict;
             if (mode == ConflictMode.Ask) {
+                DialogButton[] choices = FileSaveService.SupportsOverwrite
+                    ? [new("Добавить номер", DialogButtonStyle.Primary),
+                       new("Заменить", DialogButtonStyle.DangerOutline), new("Отмена")]
+                    : [new("Добавить номер", DialogButtonStyle.Primary), new("Отмена")];
                 var answer = await Dialogs.ChoiceAsync(
                     $"Файл «{fileName}» уже есть", "Что сделать с новым документом?", DialogKind.Question,
-                    new DialogButton("Добавить номер", DialogButtonStyle.Primary),
-                    new DialogButton("Заменить", DialogButtonStyle.DangerOutline),
-                    new DialogButton("Отмена"));
+                    choices);
                 if (answer == 0) mode = ConflictMode.Number;
-                else if (answer == 1) mode = ConflictMode.Overwrite;
+                else if (answer == 1 && FileSaveService.SupportsOverwrite) mode = ConflictMode.Overwrite;
                 else return null;
             }
-            if (mode == ConflictMode.Overwrite) overwrite = true;
+            if (mode == ConflictMode.Overwrite && FileSaveService.SupportsOverwrite) overwrite = true;
             else fileName = FileSaveService.FreeName(fileName);
         }
         return save(fileName, overwrite);

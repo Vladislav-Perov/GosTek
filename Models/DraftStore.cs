@@ -15,6 +15,7 @@ namespace GosTek.Models;
 public static class DraftStore
 {
     private static readonly Dictionary<string, Dictionary<string, string>> Data = new();
+    public static string? LatestTemplateId { get; private set; }
 
     /// <summary>Распознанный текст из сканера для переноса в шаблон документа.</summary>
     public static string? PendingOcrText { get; set; }
@@ -27,10 +28,13 @@ public static class DraftStore
         return draft;
     }
 
+    public static void MarkEdited(string templateId) => LatestTemplateId = templateId;
+
     /// <summary>Забыть все введённые значения (кнопка «Удалить все данные»).</summary>
     public static void Clear()
     {
         Data.Clear();
+        LatestTemplateId = null;
         PendingOcrText = null;
     }
 }
