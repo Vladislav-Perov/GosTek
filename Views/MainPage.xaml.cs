@@ -5,8 +5,6 @@
  * ЗАВИСИМОСТИ: GosTek.Views, GosTek.SettingsService, GosTek.FileSaveService, GosTek.Helpers
  * ==============================================================================
  */
-using GosTek.Controls;
-using GosTek.Helpers;
 using GosTek.Models;
 using GosTek.Services;
 
@@ -14,149 +12,84 @@ namespace GosTek.Views;
 
 public partial class MainPage : ContentPage, IQueryAttributable
 {
+    private TemplateItem? _recentDraft;
+
     public MainPage()
     {
         InitializeComponent();
 
-        // Данные удалили в настройках: обновить плашку профиля
-        SettingsOverlay.DataCleared += async () => await RefreshProfileCardAsync();
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        if (query.TryGetValue("openSettings", out var val) && val?.ToString() == "true")
-        {
-            Dispatcher.Dispatch(async () => await SettingsOverlay.ShowAsync(this));
-        }
+        if (query.TryGetValue("openSettings", out var value) && value?.ToString() == "true")
+            Dispatcher.Dispatch(async () => await OpenSettingsAsync());
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-
-        // 1. Мгновенное отображение из уже готового каталога (0 мс задержки)
-        if (TemplateCatalog.Items.Length > 0)
-        {
-            var cachedQuick = TemplateCatalog.Items.Take(3).ToList();
-            BindableLayout.SetItemsSource(QuickStartList, cachedQuick);
-            QuickStartSection.IsVisible = true;
-        }
-
-        // 2. Фоновое обновление каталога шаблонов без зависания UI-потока
+        RefreshDraft();
         await Task.Run(TemplateCatalog.Refresh);
-        var quick = TemplateCatalog.Items.Take(3).ToList();
-        BindableLayout.SetItemsSource(QuickStartList, quick);
-        QuickStartSection.IsVisible = quick.Count > 0;   // нет шаблонов — нет и блока
-        if (quick.Count > 0)
+        RefreshDraft();
+    }
+
+    private void RefreshDraft()
+    {
+        _recentDraft = TemplateCatalog.Items.FirstOrDefault(item => item.Id == DraftStore.LatestTemplateId);
+        var template = _recentDraft is { } draft ? TemplateCatalog.Find(draft.Id) : null;
+        if (template is null)
         {
-            Dispatcher.Dispatch(async () =>
-            {
-                var rows = QuickStartList.Children.OfType<VisualElement>().ToList();
-                if (rows.Count > 0)
-                    await AnimationHelper.AnimateStaggeredEntranceAsync(rows, maxAnimatedCount: 3);
-            });
-        }
-        await RefreshProfileCardAsync();
-    }
-
-    protected override void OnDisappearing()
-    {
-        base.OnDisappearing();
-        SettingsOverlay.Dismiss();
-    }
-
-    // ===== Настройки =====
-    private async void OnSettingsTapped(object? sender, TappedEventArgs e)
-    {
-        HapticHelper.Click();
-        if (sender is VisualElement ve)
-            await ve.AnimateBounceAsync();
-        await SettingsOverlay.ShowAsync(this);
-    }
-
-    // «Назад» на Android: сначала закрываем панель, а не выходим с главной
-    protected override bool OnBackButtonPressed()
-    {
-        if (SettingsOverlay.IsOpen) {
-            _ = SettingsOverlay.CloseAsync();
-            return true;
+            DashboardStatus.Text = "Новый документ";
+            DashboardTitle.Text = "Подготовьте документ по шаблону";
+            DashboardHint.Text = "Выберите шаблон и сохраните готовый файл в Word или PDF.";
+            DashboardAction.Text = "Создать документ";
+            DashboardHelper.IsVisible = false;
+            return;
         }
 
-        return base.OnBackButtonPressed();
+        var values = DraftStore.For(template.Id);
+        int remaining = template.Fields.Count(field => !field.IsOptional &&
+            (!values.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value)));
+        DashboardStatus.Text = "Текущий черновик";
+        DashboardTitle.Text = _recentDraft?.Title ?? template.Title.Replace('_', ' ');
+        DashboardHint.Text = remaining == 0 ? "Обязательные поля заполнены" : $"Обязательных полей осталось: {remaining}";
+        DashboardAction.Text = "Продолжить";
+        DashboardHelper.IsVisible = SettingsService.ShowFieldHelp && remaining > 0;
+        DashboardHelper.SetMissingFieldAvailable(remaining > 0);
     }
 
-    /// <summary>Флаг отображения шторки настроек.</summary>
-    public bool IsSettingsShown => SettingsOverlay.IsOpen;
-
-    /// <summary>Закрыть шторку настроек. Возвращает true, если панель была открыта.</summary>
-    public async Task<bool> TryCloseSettingsAsync()
+    private async void OnDashboardActionClicked(object? sender, EventArgs e)
     {
-        if (SettingsOverlay.IsOpen)
-        {
-            await SettingsOverlay.CloseAsync();
-            return true;
-        }
-        return false;
+        if (_recentDraft is { } draft)
+            await TemplatesPage.OpenAsync(draft);
+        else
+            await OpenSectionAsync("//TemplatesPage");
     }
 
-    // ===== Плашка «Мой профиль»: те же данные и правила, что на странице профиля =====
-    private async Task RefreshProfileCardAsync()
+    private async void OnDashboardHelpRequested(object? sender, EventArgs e)
     {
-        var (profile, status) = await ProfileStorage.LoadWithStatusAsync();
-        var summary = ProfileRules.Summarize(profile);
-
-        // Профиль заполнен полностью: плашка и разделитель над ней не нужны
-        bool complete = status != ProfileLoadStatus.Failed && summary.Percent >= 100;
-        ProfileCard.IsVisible = !complete;
-        ProfileDivider.IsVisible = !complete;
-
-        ProfilePercentLabel.Text = $"{summary.Percent}%";
-        _ = ProfileProgress.ProgressTo(summary.Progress, 800, Easing.CubicOut);
-        ProfileHintLabel.Text = status == ProfileLoadStatus.Failed
-            ? "Не удалось прочитать сохранённый профиль. Откройте его и заполните заново."
-            : $"Заполнено на {summary.Percent}%. {summary.Hint}";
+        if (_recentDraft is not { } draft)
+            return;
+        await TemplatesPage.OpenAsync(draft);
+        if (Shell.Current?.CurrentPage is FieldsPage fields)
+            await fields.FocusFirstMissingAsync();
     }
 
-    // ===== «Проверить» ведёт на экран проверки документа =====
-    private async void OnCheckTapped(object? sender, TappedEventArgs e)
-    {
-        HapticHelper.Click();
-        if (sender is VisualElement ve)
-            await ve.AnimateBounceAsync();
-        await Shell.Current.GoToAsync("//CheckPage");
-    }
+    private async void OnSettingsClicked(object? sender, EventArgs e) => await OpenSettingsAsync();
 
-    private void OnTemplatesTapped(object? sender, TappedEventArgs e) => OnCreateClicked(sender, e);
+    private static Task OpenSettingsAsync() =>
+        OpenSectionAsync(DeviceInfo.Platform == DevicePlatform.WinUI ? "//SettingsPage" : "AppearanceSettings");
 
-    // ===== «Создать документ» ведёт в каталог шаблонов =====
-    private async void OnCreateClicked(object? sender, EventArgs e)
+    private async void OnTemplatesClicked(object? sender, EventArgs e) => await OpenSectionAsync("//TemplatesPage");
+
+    private async void OnScanClicked(object? sender, EventArgs e) => await OpenSectionAsync("//ScanPage");
+
+    private async void OnCheckClicked(object? sender, EventArgs e) => await OpenSectionAsync("//CheckPage");
+
+    private static Task OpenSectionAsync(string route)
     {
         HapticHelper.Click();
-        await Shell.Current.GoToAsync("//TemplatesPage");
-    }
-
-    // ===== Скан из «Быстрого старта» — настоящий экран, не заглушка =====
-    private async void OnScanTapped(object? sender, TappedEventArgs e)
-    {
-        HapticHelper.Click();
-        if (sender is VisualElement ve)
-            await ve.AnimateBounceAsync();
-        await Shell.Current.GoToAsync("//ScanPage");
-    }
-
-    // ===== Шаблон из «Быстрого старта» =====
-    private async void OnTemplateTapped(object? sender, TappedEventArgs e)
-    {
-        if (e.Parameter is TemplateItem item)
-            await TemplatesPage.OpenAsync(item);
-    }
-
-    // ===== Переход в профиль =====
-    private async void OnProfileTapped(object? sender, TappedEventArgs e)
-    {
-        HapticHelper.Click();
-        if (sender is VisualElement ve)
-            await ve.AnimateBounceAsync();
-        await Shell.Current.GoToAsync("//ProfilePage");
+        return NavigationGuard.NavigateAsync(() => Shell.Current.GoToAsync(route));
     }
 }

@@ -8,13 +8,20 @@ public partial class ScanPage
 {
     private static bool IsDesktop => DeviceInfo.Platform == DevicePlatform.WinUI;
     private static readonly string[] DesktopExtensions = [".jpg", ".jpeg", ".png"];
-    private static readonly FilePickerFileType DesktopImageTypes = new(new Dictionary<DevicePlatform, IEnumerable<string>>
-    {
-        [DevicePlatform.WinUI] = DesktopExtensions,
-    });
-
+    private static readonly FilePickerFileType DesktopImageFiles = new(
+        new Dictionary<DevicePlatform, IEnumerable<string>> { [DevicePlatform.WinUI] = DesktopExtensions });
     private byte[]? _desktopImage;
     private bool _choosingDesktopImage;
+
+    private void OnScanWorkspaceSizeChanged(object? sender, EventArgs e)
+    {
+        if (!IsDesktop || ScanWorkspace.Height <= 0)
+            return;
+
+        double height = Math.Clamp(ScanWorkspace.Height - 162, 140, 352);
+        DesktopImageArea.HeightRequest = _desktopImage is null ? height : Math.Min(height, 300);
+        DesktopTextArea.HeightRequest = height;
+    }
 
     private async void OnChooseDesktopImageClicked(object? sender, EventArgs e) => await ChooseDesktopImageAsync();
 
@@ -25,11 +32,7 @@ public partial class ScanPage
         _choosingDesktopImage = true;
         try
         {
-            var file = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "Выберите фото или скан документа",
-                FileTypes = DesktopImageTypes,
-            });
+            var file = await DocumentPicker.PickFileAsync("Выберите фото или скан документа", DesktopImageFiles);
             if (file is not null && _isPageVisible)
                 await LoadDesktopImageAsync(file.FullPath);
         }
@@ -58,7 +61,7 @@ public partial class ScanPage
         _desktopImage = bytes;
         DesktopImage.Source = ImageSource.FromStream(() => new MemoryStream(bytes, writable: false));
         DesktopImage.IsVisible = true;
-        DesktopImageArea.HeightRequest = 300;
+        OnScanWorkspaceSizeChanged(null, EventArgs.Empty);
         DesktopDropHint.IsVisible = false;
         DesktopChooseButton.IsVisible = false;
         DesktopFileName.Text = file.Name;

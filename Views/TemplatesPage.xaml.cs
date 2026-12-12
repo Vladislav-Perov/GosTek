@@ -18,10 +18,11 @@ public partial class TemplatesPage : ContentPage
     private const int RecentMax = 3;
 
     private const string FavoritesChipTitle = "Избранное";
+    private const string RecentChipTitle = "Недавние";
     private bool _isFavoriteFilter;
+    private bool _isRecentFilter;
 
     private string? _category;   // null = «Все» (или режим «Избранное»)
-    private string[] _categories = Array.Empty<string>();   // категории чипов (кроме «Избранное» и «Все»)
     private string _query = "";
 
     private IDispatcherTimer? _watchTimer;
@@ -37,40 +38,41 @@ public partial class TemplatesPage : ContentPage
         CategoryChips.SelectionChanged += OnCategoryChanged;
     }
 
-    private bool _recentExpanded;
-
-    private void OnRecentToggleClicked(object? sender, TappedEventArgs e)
+    internal static async Task<bool> ImportAsync(Button button)
     {
-        const string animation = "RecentDisclosure";
-        this.AbortAnimation(animation);
-        _recentExpanded = !_recentExpanded;
-        RecentArrow.Icon = _recentExpanded ? "chevronup" : "chevrondown";
-        SemanticProperties.SetDescription(RecentToggle, _recentExpanded ? "Недавние, развёрнуто" : "Недавние, свёрнуто");
+        if (!button.IsEnabled)
+            return false;
 
-        var from = RecentViewport.IsVisible
-            ? Math.Max(0, RecentViewport.HeightRequest >= 0 ? RecentViewport.HeightRequest : RecentViewport.Height)
-            : 0;
-        var target = _recentExpanded ? RecentList.Measure(Math.Max(1, RecentToggle.Width), double.PositiveInfinity).Height : 0;
-        var opacity = RecentViewport.IsVisible ? RecentList.Opacity : 0;
-        RecentViewport.HeightRequest = from;
-        RecentViewport.IsVisible = true;
-        RecentViewport.InputTransparent = true;
-        RecentList.Opacity = opacity;
-
-        var transition = new Animation(progress =>
+        button.IsEnabled = false;
+        try
         {
-            RecentViewport.HeightRequest = from + (target - from) * progress;
-            RecentList.Opacity = opacity + ((_recentExpanded ? 1 : 0) - opacity) * progress;
-        });
-        transition.Commit(this, animation, length: 220, easing: Easing.CubicInOut, finished: (_, cancelled) =>
+            return await TemplateImport.PickAndSaveAsync() is not null;
+        }
+        catch (Exception ex)
         {
-            if (cancelled)
-                return;
+            System.Diagnostics.Debug.WriteLine(ex);
+            await Dialogs.AlertAsync("Не удалось добавить шаблон",
+                "Выберите доступный файл Word (.docx). Проверьте, что в папку шаблонов можно сохранять файлы.",
+                DialogKind.Danger);
+            return false;
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
 
-            RecentViewport.IsVisible = _recentExpanded;
-            RecentViewport.HeightRequest = -1;
-            RecentViewport.InputTransparent = false;
-        });
+    private async void OnImportClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button button || !await ImportAsync(button))
+            return;
+
+        _isFavoriteFilter = false;
+        _isRecentFilter = false;
+        _category = TemplateImport.Category;
+        SearchEntry.Text = "";
+        _query = "";
+        await ReloadTemplatesAsync();
     }
 
     private void OnFavoritesChanged()
@@ -81,6 +83,7 @@ public partial class TemplatesPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _query = SearchEntry.Text?.Trim() ?? string.Empty;
         FavoritesService.Instance.Changed -= OnFavoritesChanged;
         FavoritesService.Instance.Changed += OnFavoritesChanged;
         StartWatching();
@@ -88,9 +91,8 @@ public partial class TemplatesPage : ContentPage
         if (_isFirstLoad)
         {
             _isFirstLoad = false;
+            CatalogSkeleton.IsVisible = true;
             CatalogSkeleton.StartShimmer();
-            ResultsList.IsVisible = false;
-            RecentSection.IsVisible = false;
 
             // Фоновое сканирование каталога без блокировки UI-потока
             await Task.Run(TemplateCatalog.Refresh);
@@ -99,7 +101,7 @@ public partial class TemplatesPage : ContentPage
             ApplyFilter();
 
             CatalogSkeleton.StopShimmer();
-            ResultsList.IsVisible = true;
+            CatalogSkeleton.IsVisible = false;
         }
         else
         {
@@ -191,62 +193,46 @@ public partial class TemplatesPage : ContentPage
         });
     }
 
-    // ===== Категории (берутся из имён файлов) =====
+    private static readonly string[] LeadingCategories =
+        ["Все", "Учёба", OfficialForms.Category, TemplateImport.Category, FavoritesChipTitle, RecentChipTitle];
+    private string[] _filterTitles = [];
+
     private void RebuildChips()
     {
-        var rawCats = TemplateCatalog.Categories;
-        var sortedCats = rawCats
-            .Distinct()
-            .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase)
+        _filterTitles = LeadingCategories
+            .Concat(TemplateCatalog.Categories.Except(LeadingCategories)
+                .OrderBy(value => value, StringComparer.CurrentCultureIgnoreCase))
             .ToArray();
 
-        if (_category is not null && !sortedCats.Contains(_category))
+        if (_category is not null && !_filterTitles.Contains(_category))
             _category = null;
 
-        _categories = sortedCats;
-
-        // Порядок категорий:
-        // 1. Первым элементом (индекс 0) ВСЕГДА идет категория "Все".
-        // 2. Вторым элементом (индекс 1) ВСЕГДА идет категория "Избранное".
-        // 3. Все остальные категории выводятся строго по алфавиту (А-Я) после первых двух.
-        var titles = new List<string> { "Все", FavoritesChipTitle };
-        titles.AddRange(sortedCats);
-
-        int selected;
-        if (_isFavoriteFilter)
-            selected = 1;
-        else if (_category is null)
-            selected = 0;
-        else
-        {
-            int catIdx = Array.IndexOf(sortedCats, _category);
-            selected = catIdx >= 0 ? catIdx + 2 : 0;
-        }
-
-        CategoryChips.SetItems(titles, selected);
+        string current = _isFavoriteFilter ? FavoritesChipTitle : _isRecentFilter ? RecentChipTitle : _category ?? "Все";
+        CategoryChips.SetItems(_filterTitles, Array.IndexOf(_filterTitles, current));
     }
 
-    // Выбрали чип: 0 = «Все», 1 = «Избранное», дальше категории по алфавиту
     private void OnCategoryChanged(object? sender, int index)
     {
-        HapticHelper.Click();
-        if (index == 0)
-        {
-            _isFavoriteFilter = false;
-            _category = null;
-        }
-        else if (index == 1)
-        {
-            _isFavoriteFilter = true;
-            _category = null;
-        }
-        else
-        {
-            _isFavoriteFilter = false;
-            int catIdx = index - 2;
-            _category = (catIdx >= 0 && catIdx < _categories.Length) ? _categories[catIdx] : null;
-        }
+        string filter = _filterTitles[index];
+        _isFavoriteFilter = filter == FavoritesChipTitle;
+        _isRecentFilter = filter == RecentChipTitle;
+        _category = _isFavoriteFilter || _isRecentFilter || index == 0 ? null : filter;
         ApplyFilter();
+    }
+
+    private static int FeaturedTemplateOrder(TemplateItem item)
+    {
+        if (item.Id == OfficialForms.ExtractId)
+            return 3;
+
+        var fileName = Path.GetFileName(TemplateCatalog.Find(item.Id)?.FilePath);
+        return fileName switch
+        {
+            TemplateSeeder.StudyCertificateTargetName => 0,
+            TemplateSeeder.DormitoryTargetName => 1,
+            TemplateSeeder.FinancialAidTargetName => 2,
+            _ => 4
+        };
     }
 
     // ===== Фильтрация =====
@@ -254,7 +240,10 @@ public partial class TemplatesPage : ContentPage
     {
         var favIds = FavoritesService.Instance.GetAll();
 
-        var queryable = TemplateCatalog.Items.AsEnumerable();
+        var queryable = _isRecentFilter ? LoadRecent() : TemplateCatalog.Items.AsEnumerable();
+
+        if (!_isRecentFilter && !_isFavoriteFilter && _category is null && _query.Length == 0)
+            queryable = queryable.OrderBy(FeaturedTemplateOrder);
 
         if (_isFavoriteFilter)
             queryable = queryable.Where(t => favIds.Contains(t.Id));
@@ -283,6 +272,11 @@ public partial class TemplatesPage : ContentPage
                     ? $"{SettingsService.TemplatesFolder}\nИзменить папку можно в настройках."
                     : "Нажмите «Добавить DOCX», чтобы импортировать свой шаблон.";
             }
+            else if (_isRecentFilter && LoadRecent().Count == 0)
+            {
+                EmptyLabel.Text = "Недавних шаблонов пока нет";
+                EmptyHint.Text = "Здесь появятся шаблоны, которые вы открывали.";
+            }
             else if (_isFavoriteFilter && !TemplateCatalog.Items.Any(t => favIds.Contains(t.Id)))
             {
                 EmptyLabel.Text = "У вас пока нет избранных шаблонов";
@@ -295,13 +289,6 @@ public partial class TemplatesPage : ContentPage
             }
         }
 
-        // «Недавние» — только когда нет поиска, не включён фильтр избранного и выбрано «Все»
-        var recent = LoadRecent();
-        var recentWithFav = recent
-            .Select(t => t with { IsFavorite = favIds.Contains(t.Id), HighlightQuery = "" })
-            .ToList();
-        BindableLayout.SetItemsSource(RecentList, recentWithFav);
-        RecentSection.IsVisible = _query.Length == 0 && !_isFavoriteFilter && _category is null && recent.Count > 0;
     }
 
     private async void OnFavoriteTapped(object? sender, EventArgs e)
@@ -334,17 +321,71 @@ public partial class TemplatesPage : ContentPage
             await OpenAsync(item);
     }
 
-    /// <summary>Открыть шаблон (и с этой страницы, и с главной). Без описания полей — заглушка.</summary>
+    /// <summary>Открыть форму заполнения или оригинал с сайта госоргана.</summary>
     public static async Task OpenAsync(TemplateItem item)
     {
+        if (item.Id == OfficialForms.ExtractId)
+        {
+            int choice = await Dialogs.ChoiceAsync(item.Title,
+                "Форма МНС для процедуры 18.17-1. Заполните бумажное заявление в GosTek или скачайте исходный бланк.",
+                DialogKind.Info, new DialogButton("Заполнить в GosTek", DialogButtonStyle.Primary),
+                new DialogButton("Скачать оригинал МНС"), new DialogButton("Отмена"));
+            if (choice == 0)
+            {
+                try
+                {
+                    await TemplateCatalog.PrepareOfficialExtractAsync(item);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Ошибка подготовки бланка: {ex.Message}");
+                    await Dialogs.AlertAsync("Не удалось открыть форму", "Скачайте оригинал с сайта МНС.",
+                        DialogKind.Warning);
+                    return;
+                }
+
+                await NavigateToFormAsync(item);
+                return;
+            }
+
+            if (choice != 1)
+                return;
+        }
+
+        if (item.OriginalDocument is Uri original)
+        {
+            try
+            {
+                if (await Browser.Default.OpenAsync(original, BrowserLaunchMode.External))
+                {
+                    AddRecent(item.Id);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Ошибка открытия бланка: {ex.Message}");
+            }
+
+            await Dialogs.AlertAsync("Не удалось открыть оригинал",
+                "Откройте раздел «Формы документов» или «Административные процедуры» на сайте nalog.gov.by.",
+                DialogKind.Warning);
+            return;
+        }
+
         if (TemplateCatalog.Find(item.Id) is null)
         {
             await Stubs.ShowTemplateAsync(item.Title);   // файл удалили или переименовали
             return;
         }
 
+        await NavigateToFormAsync(item);
+    }
+
+    private static Task NavigateToFormAsync(TemplateItem item)
+    {
         AddRecent(item.Id);
-        await Shell.Current.GoToAsync($"FieldsPage?id={item.Id}");
+        return Shell.Current.GoToAsync($"FieldsPage?id={item.Id}");
     }
 
     // ===== Недавние (хранятся в Preferences) =====

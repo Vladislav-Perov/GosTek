@@ -89,12 +89,12 @@
                                 <TapGestureRecognizer Tapped="OnTabSettingsTapped" />
                             </Border.GestureRecognizers>
                             <HorizontalStackLayout HorizontalOptions="Center" Spacing="6" VerticalOptions="Center">
-                                <vctrl:IconView x:Name="TabSettingsIcon" Icon="settings" IconColor="White" Size="19" VerticalOptions="Center" />
+                                <vctrl:IconView x:Name="TabSettingsIcon" Icon="settings" IconColor="ActionText" Size="19" VerticalOptions="Center" />
                                 <Label x:Name="TabSettingsLabel"
                                        Text="Параметры"
                                        FontSize="15"
                                        FontAttributes="Bold"
-                                       TextColor="#FFFFFF"
+                                       TextColor="{DynamicResource ActionText}"
                                        VerticalOptions="Center" />
                             </HorizontalStackLayout>
                         </Border>
@@ -256,7 +256,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
                                         <Label Text="Шрифт" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="FontPicker"
+                                            <vctrl:ChoiceField x:Name="FontPicker" Title="Шрифт основного текста"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -277,7 +277,7 @@
                                     <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="4">
                                         <Label Text="Межстрочный интервал" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="SpacingPicker"
+                                            <vctrl:ChoiceField x:Name="SpacingPicker" Title="Интервал основного текста"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -298,7 +298,7 @@
                                     <VerticalStackLayout Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Spacing="4">
                                         <Label Text="Выравнивание основного текста" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="AlignPicker"
+                                            <vctrl:ChoiceField x:Name="AlignPicker" Title="Выравнивание основного текста"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -351,7 +351,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
                                         <Label Text="Шрифт таблицы" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="TableFontPicker"
+                                            <vctrl:ChoiceField x:Name="TableFontPicker" Title="Шрифт таблиц"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -373,7 +373,7 @@
                                     <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="4">
                                         <Label Text="Межстрочный интервал" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="TableLineSpacingPicker"
+                                            <vctrl:ChoiceField x:Name="TableLineSpacingPicker" Title="Интервал в таблицах"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -398,7 +398,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
                                         <Label Text="Выравнивание подписи" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="TableCaptionAlignPicker"
+                                            <vctrl:ChoiceField x:Name="TableCaptionAlignPicker" Title="Выравнивание подписи таблицы"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -408,7 +408,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="4">
                                         <Label Text="Межстрочный интервал" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="TableCaptionLineSpacingPicker"
+                                            <vctrl:ChoiceField x:Name="TableCaptionLineSpacingPicker" Title="Интервал в подписи таблицы"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -480,7 +480,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
                                         <Label Text="Выравнивание рисунка" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="FigureAlignPicker"
+                                            <vctrl:ChoiceField x:Name="FigureAlignPicker" Title="Выравнивание рисунка"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -525,7 +525,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
                                         <Label Text="Выравнивание подписи" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="CaptionAlignPicker"
+                                            <vctrl:ChoiceField x:Name="CaptionAlignPicker" Title="Выравнивание подписи рисунка"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -535,7 +535,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="4">
                                         <Label Text="Межстрочный интервал" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="CaptionLineSpacingPicker"
+                                            <vctrl:ChoiceField x:Name="CaptionLineSpacingPicker" Title="Интервал в подписи рисунка"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -596,7 +596,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
                                         <Label Text="Моноширинный шрифт" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="CodeFontPicker"
+                                            <vctrl:ChoiceField x:Name="CodeFontPicker" Title="Шрифт кода"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -617,7 +617,7 @@
                                     <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="4">
                                         <Label Text="Межстрочный интервал" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="CodeLineSpacingPicker"
+                                            <vctrl:ChoiceField x:Name="CodeLineSpacingPicker" Title="Интервал в коде"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -665,7 +665,7 @@
                                     <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
                                         <Label Text="Шрифт заголовка" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="HeadingFontPicker"
+                                            <vctrl:ChoiceField x:Name="HeadingFontPicker" Title="Шрифт заголовка"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -687,7 +687,7 @@
                                     <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="4">
                                         <Label Text="Выравнивание" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="HeadingAlignPicker"
+                                            <vctrl:ChoiceField x:Name="HeadingAlignPicker" Title="Выравнивание заголовка"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -697,7 +697,7 @@
                                     <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="4">
                                         <Label Text="Межстрочный интервал" StyleClass="FieldLabel" />
                                         <Border StyleClass="FieldBox">
-                                            <Picker x:Name="HeadingLineSpacingPicker"
+                                            <vctrl:ChoiceField x:Name="HeadingLineSpacingPicker" Title="Интервал в заголовке"
                                                     HeightRequest="50"
                                                     TextColor="{DynamicResource TextPrimary}"
                                                     SelectedIndexChanged="OnSettingChanged" />
@@ -941,13 +941,13 @@
                         </Border.GestureRecognizers>
                         <HorizontalStackLayout HorizontalOptions="Center" Spacing="8">
                             <vctrl:IconView Icon="save"
-                                            IconColor="White"
+                                            IconColor="ActionText"
                                             Size="20"
                                             VerticalOptions="Center" />
                             <Label Text="Сохранить правило"
                                    FontSize="17"
                                    FontAttributes="Bold"
-                                   TextColor="#FFFFFF"
+                                   TextColor="{DynamicResource ActionText}"
                                    VerticalOptions="Center" />
                         </HorizontalStackLayout>
                     </Border>

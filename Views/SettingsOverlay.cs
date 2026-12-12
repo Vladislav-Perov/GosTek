@@ -73,7 +73,7 @@ public static class SettingsOverlay
             {
                 failedPanel?.Dismiss();
                 if (page.Window is not null)
-                    await page.DisplayAlertAsync("Настройки", "Не удалось открыть настройки. Попробуйте ещё раз.", "Понятно");
+                    await Dialogs.AlertAsync("Настройки", "Не удалось открыть настройки. Попробуйте ещё раз.", DialogKind.Danger);
             }
             catch (Exception recoveryError)
             {

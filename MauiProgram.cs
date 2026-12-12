@@ -26,6 +26,7 @@ namespace GosTek
                 .ConfigureFonts(fonts => {
                     fonts.AddFont("PTSans-Regular.ttf", "PTSansRegular");
                     fonts.AddFont("PTSans-Bold.ttf", "PTSansBold");
+                    fonts.AddFont("InterVariable.ttf", "InterUi");
                 });
 
             Views.Controls.InputChrome.Configure();
@@ -95,7 +96,6 @@ namespace GosTek
                 {
                     Platforms.Windows.WindowSizing.EnforceMinSize(window);
                     ThemeService.ApplyTitleBarTheme(window);
-                    Platforms.Windows.WindowSizing.ConfigureDragRegion(window);
                 }));
             });
 #endif

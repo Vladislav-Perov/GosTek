@@ -18,24 +18,25 @@ namespace GosTek.Views;
 /// </summary>
 public partial class AppTabBar : ContentView
 {
-    private sealed record Tab(string Key, string IconKey, string Title, string? Route);
+    private sealed record Tab(string Key, string IconKey, string Title, string Route);
 
     private static readonly Tab[] TabList =
     {
-        new("home",      "home",      "Главная",  "//MainPage"),
-        new("templates", "templates", "Шаблоны",  "//TemplatesPage"),
-        new("scan",      "scan",      "Скан",     "//ScanPage"),
-        new("check",     "check",     "Проверка", "//CheckPage"),
-        new("profile",   "profile",   "Профиль",  "//ProfilePage"),
+        new("home",      "house",      "Главная",  "//MainPage"),
+        new("templates", "files", "Шаблоны",  "//TemplatesPage"),
+        new("scan",      "scan-line", "Оцифровка",     "//ScanPage"),
+        new("check",     "clipboard-check",     "Проверка", "//CheckPage"),
+        new("profile",   "user-round",   "Профиль",  "//ProfilePage"),
     };
 
     private static readonly Tab[] WindowsTabList =
     {
-        new("home",      "home",      "Главная",  "//MainPage"),
-        new("templates", "templates", "Шаблоны",  "//TemplatesPage"),
-        new("scan",      "scan",      "Оцифровка", "//ScanPage"),
-        new("check",     "check",     "Проверка", "//CheckPage"),
-        new("profile",   "profile",   "Профиль",  "//ProfilePage"),
+        new("home",      "house",           "Главная",   "//MainPage"),
+        new("templates", "files",           "Шаблоны",   "//TemplatesPage"),
+        new("scan",      "scan-line",       "Оцифровка", "//ScanPage"),
+        new("check",     "clipboard-check", "Проверка",  "//CheckPage"),
+        new("profile",   "user-round",      "Профиль",   "//ProfilePage"),
+        new("settings",  "settings-2",      "Настройки", "//SettingsPage"),
     };
 
     public static readonly BindableProperty ActiveTabProperty = BindableProperty.Create(
@@ -48,28 +49,19 @@ public partial class AppTabBar : ContentView
         set => SetValue(ActiveTabProperty, value);
     }
 
-    /// <summary>
-    /// Событие запроса открытия настроек из левого rail на Windows.
-    /// </summary>
-    public event EventHandler? SettingsRequested;
-
-    private readonly List<(string Key, Border Border, IconView Icon, Label Label, bool IsRail)> _tabViews = new();
+    private readonly List<(string Key, Border Border, IconView Icon, Label Label, BoxView? Indicator)> _tabViews = new();
     private string? _hoveredKey;
 
-    private const string PrefRailCollapsed = "office_rail_collapsed";
-    private const int CompactRailWidth = 104;
-    private const int ExpandedRailWidth = 176;
-    private static bool s_isRailCollapsed = Preferences.Get(PrefRailCollapsed, false);
-
-    internal static int WindowsRailWidth => s_isRailCollapsed ? CompactRailWidth : ExpandedRailWidth;
+    internal const int WindowsRailWidth = 214;
 
     public AppTabBar()
     {
         InitializeComponent();
 
-        BuildAndroidTabs();
-        BuildWindowsRailTabs();
-        ApplyRailCollapsedState(animate: false);
+        if (DeviceInfo.Platform == DevicePlatform.Android)
+            BuildAndroidTabs();
+        else if (DeviceInfo.Platform == DevicePlatform.WinUI)
+            BuildWindowsRailTabs();
         ApplyStates();
 
         Loaded += OnAppTabBarLoaded;
@@ -78,6 +70,9 @@ public partial class AppTabBar : ContentView
 
     private void OnAppTabBarLoaded(object? sender, EventArgs e)
     {
+        ThemeService.Changed -= ApplyStates;
+        ThemeService.Changed += ApplyStates;
+        ApplyStates();
         if (Shell.Current is { } shell)
         {
             shell.Navigated -= OnShellNavigated;
@@ -85,12 +80,14 @@ public partial class AppTabBar : ContentView
             SyncActiveTabFromRoute(shell.CurrentItem?.CurrentItem?.Route ?? shell.CurrentState?.Location?.OriginalString);
 
             // Гарантируем установку ширины Flyout при загрузке
-            shell.FlyoutWidth = WindowsRailWidth;
+            if (DeviceInfo.Platform == DevicePlatform.WinUI)
+                shell.FlyoutWidth = WindowsRailWidth;
         }
     }
 
     private void OnAppTabBarUnloaded(object? sender, EventArgs e)
     {
+        ThemeService.Changed -= ApplyStates;
         if (Shell.Current is { } shell)
             shell.Navigated -= OnShellNavigated;
     }
@@ -105,9 +102,9 @@ public partial class AppTabBar : ContentView
         if (string.IsNullOrEmpty(route))
             return;
 
-        foreach (var tab in TabList)
+        foreach (var tab in WindowsTabList)
         {
-            if (tab.Route is not null && route.Contains(tab.Route.TrimStart('/'), StringComparison.OrdinalIgnoreCase))
+            if (route.Contains(tab.Route.TrimStart('/'), StringComparison.OrdinalIgnoreCase))
             {
                 if (ActiveTab != tab.Key)
                     ActiveTab = tab.Key;
@@ -126,7 +123,7 @@ public partial class AppTabBar : ContentView
 
             TabsGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             TabsGrid.Children.Add(border);
-            _tabViews.Add((tab.Key, border, icon, label, false));
+            _tabViews.Add((tab.Key, border, icon, label, null));
         }
     }
 
@@ -135,9 +132,9 @@ public partial class AppTabBar : ContentView
         for (int i = 0; i < WindowsTabList.Length; i++)
         {
             var tab = WindowsTabList[i];
-            var (border, icon, label) = CreateWindowsRailTab(tab);
+            var (border, icon, label, indicator) = CreateWindowsRailTab(tab);
             WindowsTabsStack.Children.Add(border);
-            _tabViews.Add((tab.Key, border, icon, label, true));
+            _tabViews.Add((tab.Key, border, icon, label, indicator));
         }
     }
 
@@ -161,7 +158,7 @@ public partial class AppTabBar : ContentView
         var label = new Label
         {
             Text = tab.Title,
-            FontSize = 12,
+            FontSize = 10,
             LineBreakMode = LineBreakMode.NoWrap,
             HorizontalOptions = LayoutOptions.Center,
         };
@@ -176,7 +173,7 @@ public partial class AppTabBar : ContentView
         {
             Margin = new Thickness(2, 0),
             StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 12 },
+            StrokeShape = new RoundRectangle { CornerRadius = 8 },
             Padding = new Thickness(2, 6),
             Content = content,
         };
@@ -185,12 +182,12 @@ public partial class AppTabBar : ContentView
         return (border, icon, label);
     }
 
-    private (Border Border, IconView Icon, Label Label) CreateWindowsRailTab(Tab tab)
+    private (Border Border, IconView Icon, Label Label, BoxView Indicator) CreateWindowsRailTab(Tab tab)
     {
         var icon = new IconView
         {
             Icon = tab.IconKey,
-            Size = 27,
+            Size = 20,
             IconColor = "TextSecondary",
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center,
@@ -199,8 +196,7 @@ public partial class AppTabBar : ContentView
         var label = new Label
         {
             Text = tab.Title,
-            FontSize = 16,
-            FontAttributes = FontAttributes.Bold,
+            FontSize = 14,
             VerticalOptions = LayoutOptions.Center,
         };
 
@@ -221,16 +217,29 @@ public partial class AppTabBar : ContentView
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);
 
+        var indicator = new BoxView
+        {
+            WidthRequest = 3,
+            HeightRequest = 24,
+            CornerRadius = 1,
+            HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Center,
+            InputTransparent = true,
+            IsVisible = false
+        };
+        indicator.SetDynamicResource(BoxView.ColorProperty, "AccentGreen");
+        grid.Margin = new Thickness(12, 0);
+
         var border = new Border
         {
             StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 12 },
-            Padding = new Thickness(7, 10),
-            Content = grid,
+            StrokeShape = new RoundRectangle { CornerRadius = 8 },
+            HeightRequest = 45,
+            Content = new Grid { Children = { grid, indicator } }
         };
 
         AttachGestures(border, tab);
-        return (border, icon, label);
+        return (border, icon, label, indicator);
     }
 
     private void AttachGestures(Border border, Tab tab)
@@ -253,7 +262,7 @@ public partial class AppTabBar : ContentView
     private async Task OnTabTappedAsync(Tab tab)
     {
         HapticHelper.Click();
-        if (tab.Key == ActiveTab)
+        if (tab.Key == ActiveTab && Shell.Current?.Navigation.NavigationStack.Count <= 1)
             return;
 
         ResetHover();
@@ -262,10 +271,7 @@ public partial class AppTabBar : ContentView
         await NavigationGuard.NavigateAsync(async () =>
         {
             SettingsOverlay.Dismiss();
-            if (tab.Route is not null)
-                await Shell.Current.GoToAsync(tab.Route);
-            else
-                await Stubs.ShowAsync(tab.Key);
+            await Shell.Current.GoToAsync(tab.Route);
         });
     }
 
@@ -277,16 +283,20 @@ public partial class AppTabBar : ContentView
 
     private void ApplyStates()
     {
-        foreach (var (key, border, icon, label, isRail) in _tabViews)
+        foreach (var (key, border, icon, label, indicator) in _tabViews)
         {
             bool active = key == ActiveTab;
             bool hover = key == _hoveredKey;
 
-            if (isRail)
+            if (indicator is not null)
             {
+                indicator.IsVisible = active;
                 border.SetDynamicResource(VisualElement.BackgroundProperty,
-                    active ? "RailSelectedBrush" : hover ? "RailHoverBrush" : "RailIdleBrush");
+                    hover ? "RailHoverBrush" : "RailIdleBrush");
+                if (key == "home")
+                    icon.Icon = ThemeService.IsDark ? "house" : "house-filled";
                 var railText = active ? "RailSelectedText" : hover ? "TextPrimary" : "TextSecondary";
+                label.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
                 icon.IconColor = railText;
                 label.SetDynamicResource(Label.TextColorProperty, railText);
                 continue;
@@ -294,7 +304,10 @@ public partial class AppTabBar : ContentView
 
             if (active)
             {
-                border.SetDynamicResource(VisualElement.BackgroundColorProperty, "TabActiveBg");
+                border.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
+                border.BackgroundColor = Colors.Transparent;
+                if (key == "home")
+                    icon.Icon = ThemeService.IsDark ? "house" : "house-filled";
                 icon.IconColor = "BrandGreen";
                 label.SetDynamicResource(Label.TextColorProperty, "BrandGreen");
             }
@@ -308,6 +321,8 @@ public partial class AppTabBar : ContentView
             {
                 border.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
                 border.BackgroundColor = Colors.Transparent;
+                if (key == "home")
+                    icon.Icon = "house";
                 icon.IconColor = "TextSecondary";
                 label.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
             }
@@ -315,115 +330,4 @@ public partial class AppTabBar : ContentView
         }
     }
 
-    private async void OnSettingsClicked(object? sender, EventArgs e)
-    {
-        HapticHelper.Click();
-        SettingsRequested?.Invoke(this, EventArgs.Empty);
-        await SettingsOverlay.ShowAsync();
-    }
-
-    private void OnRailToggleTapped(object? sender, EventArgs e)
-    {
-        HapticHelper.Click();
-        s_isRailCollapsed = !s_isRailCollapsed;
-        Preferences.Set(PrefRailCollapsed, s_isRailCollapsed);
-        ApplyRailCollapsedState(animate: true);
-#if WINDOWS
-        Platforms.Windows.WindowSizing.UpdateDragRegion();
-#endif
-    }
-
-    private static void SetRailItemLayout(Border border, Label label, bool compact)
-    {
-        if (border.Content is not Grid grid)
-            return;
-
-        if (grid.RowDefinitions.Count == 0)
-        {
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        }
-
-        grid.ColumnSpacing = compact ? 0 : 10;
-        grid.RowSpacing = compact ? 4 : 0;
-        grid.ColumnDefinitions[0].Width = compact ? GridLength.Star : GridLength.Auto;
-        grid.ColumnDefinitions[1].Width = compact ? new GridLength(0) : GridLength.Star;
-        Grid.SetRow(label, compact ? 1 : 0);
-        Grid.SetColumn(label, compact ? 0 : 1);
-        label.FontSize = compact ? 13 : 16;
-        label.HorizontalTextAlignment = compact ? TextAlignment.Center : TextAlignment.Start;
-
-        border.Padding = compact ? new Thickness(4, 8) : new Thickness(7, 10);
-        border.WidthRequest = compact ? 90 : -1;
-        border.HorizontalOptions = compact ? LayoutOptions.Center : LayoutOptions.Fill;
-    }
-
-    private void ApplyRailCollapsedState(bool animate)
-    {
-        bool collapsed = s_isRailCollapsed;
-        double targetWidth = WindowsRailWidth;
-
-        if (collapsed)
-        {
-            LogoLabel.IsVisible = false;
-            LogoIcon.IsVisible = true;
-            RailToggleIcon.Icon = "chevronright";
-            SemanticProperties.SetDescription(RailToggleBtn, "Развернуть панель");
-
-            Grid.SetColumn(RailToggleBtn, 2);
-            RailToggleBtn.HorizontalOptions = LayoutOptions.End;
-
-            WindowsHeaderGrid.Padding = new Thickness(10, 16);
-            WindowsTabsStack.Padding = new Thickness(0, 6);
-            WindowsFooterStack.Padding = new Thickness(0, 12, 0, 18);
-
-            foreach (var (_, border, icon, label, isRail) in _tabViews)
-            {
-                if (!isRail) continue;
-                SetRailItemLayout(border, label, compact: true);
-            }
-
-            SetRailItemLayout(WindowsSettingsButton, WindowsSettingsLabel, compact: true);
-        }
-        else
-        {
-            LogoLabel.IsVisible = true;
-            LogoIcon.IsVisible = true;
-            RailToggleIcon.Icon = "chevronleft";
-            SemanticProperties.SetDescription(RailToggleBtn, "Свернуть панель");
-
-            Grid.SetColumn(RailToggleBtn, 2);
-            Grid.SetColumnSpan(RailToggleBtn, 1);
-            RailToggleBtn.HorizontalOptions = LayoutOptions.End;
-
-            WindowsHeaderGrid.Padding = new Thickness(9, 20, 9, 16);
-            WindowsTabsStack.Padding = new Thickness(10, 6);
-            WindowsFooterStack.Padding = new Thickness(10, 12, 10, 18);
-
-            foreach (var (_, border, icon, label, isRail) in _tabViews)
-            {
-                if (!isRail) continue;
-                SetRailItemLayout(border, label, compact: false);
-            }
-
-            SetRailItemLayout(WindowsSettingsButton, WindowsSettingsLabel, compact: false);
-        }
-
-        WindowsRail.ClearValue(VisualElement.WidthRequestProperty);
-
-        if (Shell.Current is { } shell)
-        {
-            if (animate)
-            {
-                double startWidth = shell.FlyoutWidth > 0 ? shell.FlyoutWidth : (collapsed ? ExpandedRailWidth : CompactRailWidth);
-                this.AbortAnimation("FlyoutWidthAnim");
-                var anim = new Animation(w => shell.FlyoutWidth = w, startWidth, targetWidth, Easing.CubicInOut);
-                anim.Commit(this, "FlyoutWidthAnim", 16, 200);
-            }
-            else
-            {
-                shell.FlyoutWidth = targetWidth;
-            }
-        }
-    }
 }

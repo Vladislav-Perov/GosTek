@@ -16,25 +16,27 @@
              x:Name="Root"
              x:DataType="views:CheckPage"
              Title="Проверка"
-             BackgroundColor="{DynamicResource PageBg}"
+             Background="{DynamicResource WorkspaceBrush}"
              Shell.NavBarIsVisible="False"
              SafeAreaEdges="{OnPlatform Android=Container, Default=None}">
 
-    <Grid RowDefinitions="*">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <BoxView Grid.RowSpan="3" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
+        <vctrl:AppHeader Section="Проверка" IsVisible="{OnPlatform Android=True, Default=False}" />
 
         <!-- ==================== ОСНОВНОЙ КОНТЕНТ СО СКРОЛЛОМ ==================== -->
-        <ScrollView Grid.Row="0"
+        <ScrollView Grid.Row="1"
                     Orientation="Vertical"
                     VerticalScrollBarVisibility="Default">
             <VerticalStackLayout MaximumWidthRequest="950"
                                  HorizontalOptions="Fill"
-                                 Padding="{OnPlatform Android='20, 20, 20, 80', WinUI='20, 20, 20, 24'}"
+                                 Padding="{OnPlatform Android='16,22,16,24', WinUI='38,42,38,28'}"
                                  Spacing="16">
 
                 <!-- Шапка страницы -->
                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                     <Label Text="Проверка"
-                           FontSize="26"
+                           FontSize="{OnPlatform Android=28, Default=32}"
                            FontAttributes="Bold"
                            TextColor="{DynamicResource TextPrimary}" />
                     <Label Text="Инспектор оформления документов по ГОСТ"
@@ -295,13 +297,13 @@
                             </Border.GestureRecognizers>
                             <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
                                 <vctrl:IconView Icon="check_ok"
-                                                IconColor="White"
+                                                IconColor="ActionText"
                                                 Size="18"
                                                 VerticalOptions="Center" />
                                 <Label Text="Принять все"
                                        FontSize="14"
                                        FontAttributes="Bold"
-                                       TextColor="#FFFFFF"
+                                       TextColor="{DynamicResource ActionText}"
                                        VerticalOptions="Center" />
                             </HorizontalStackLayout>
                         </Border>
@@ -430,7 +432,7 @@
                                                     <Label Text="Принять"
                                                            FontSize="13"
                                                            FontAttributes="Bold"
-                                                           TextColor="#FFFFFF"
+                                                           TextColor="{DynamicResource ActionText}"
                                                            VerticalOptions="Center" />
                                                 </Border>
                                             </HorizontalStackLayout>
@@ -501,7 +503,7 @@
                                                                         <Label Text="Принять"
                                                                                FontSize="13"
                                                                                FontAttributes="Bold"
-                                                                               TextColor="#FFFFFF"
+                                                                               TextColor="{DynamicResource ActionText}"
                                                                                VerticalOptions="Center" />
                                                                     </Border>
                                                                 </HorizontalStackLayout>
@@ -598,7 +600,7 @@
                                FontSize="17"
                                FontAttributes="Bold"
                                LineBreakMode="TailTruncation"
-                               TextColor="#FFFFFF"
+                               TextColor="{DynamicResource ActionText}"
                                HorizontalOptions="Center"
                                VerticalOptions="Center" />
                     </Border>
@@ -628,5 +630,6 @@
             </VerticalStackLayout>
         </ScrollView>
 
+        <views:AppTabBar Grid.Row="2" IsVisible="{OnPlatform Android=True, Default=False}" />
     </Grid>
 </ContentPage>

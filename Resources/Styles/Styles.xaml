@@ -10,19 +10,6 @@
 <ResourceDictionary 
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
-    <!-- Глобальный отступ для страниц, чтобы контент не залезал под статус-бар на мобильных устройствах -->
-    <Style TargetType="ContentPage">
-        <Setter Property="Padding">
-            <Setter.Value>
-                <OnPlatform x:TypeArguments="Thickness">
-                    <On Platform="Android" Value="0,40,0,0" />
-                    <!-- Увеличили с 28 до 40 -->
-                    <On Platform="iOS" Value="0,44,0,0" />
-                    <On Platform="WinUI" Value="0,0,0,0" />
-                </OnPlatform>
-            </Setter.Value>
-        </Setter>
-    </Style>
     <Style TargetType="Border">
         <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
         <Setter Property="StrokeShape" Value="Rectangle"/>
@@ -34,7 +21,8 @@
     </Style>
 
     <Style TargetType="Editor">
-        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+        <Setter Property="FontFamily" Value="InterUi" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="16" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
@@ -55,7 +43,8 @@
     </Style>
 
     <Style TargetType="Entry">
-        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+        <Setter Property="FontFamily" Value="InterUi" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="16" />
         <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray500}}" />
@@ -76,7 +65,8 @@
     </Style>
 
     <Style TargetType="Label">
-        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+        <Setter Property="FontFamily" Value="InterUi" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="16" />
         <Setter Property="VisualStateManager.VisualStateGroups">
@@ -111,8 +101,9 @@
 
     <!-- Общий стиль нативных кнопок -->
     <Style TargetType="Button">
-        <Setter Property="TextColor" Value="{DynamicResource BrandGreen}" />
-        <Setter Property="BackgroundColor" Value="{DynamicResource IconBoxBg}" />
+        <Setter Property="FontFamily" Value="InterUi" />
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource SecondaryAction}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontAttributes" Value="Bold" />
         <Setter Property="CornerRadius" Value="6" />
@@ -200,11 +191,11 @@
 
     <!-- Поле ввода: рамка, подпись, Entry / Editor (профиль, поля шаблона, имя файла) -->
     <Style TargetType="Border" Class="FieldBox">
-        <Setter Property="BackgroundColor" Value="{DynamicResource CardBg}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource FieldBg}" />
         <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
         <Setter Property="StrokeThickness" Value="1" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 14" />
-        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 8" />
+        <Setter Property="Padding" Value="12,0" />
     </Style>
 
     <Style TargetType="Entry" Class="FieldEntry">
@@ -212,7 +203,7 @@
         <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="PlaceholderColor" Value="{DynamicResource TextSecondary}" />
         <Setter Property="FontSize" Value="16" />
-        <Setter Property="HeightRequest" Value="50" />
+        <Setter Property="MinimumHeightRequest" Value="42" />
     </Style>
 
     <Style TargetType="Editor" Class="FieldEditor">
@@ -225,7 +216,7 @@
 
     <Style TargetType="Label" Class="FieldLabel">
         <Setter Property="TextColor" Value="{DynamicResource TextSecondary}" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="FontAttributes" Value="Bold" />
     </Style>
 

@@ -16,6 +16,9 @@ namespace GosTek
             // Окно без вкладки в таббаре, открывается поверх
             Routing.RegisterRoute("FieldsPage", typeof(Views.FieldsPage));
             Routing.RegisterRoute("RuleEditorPage", typeof(Views.RuleEditorPage));
+#if ANDROID
+            Routing.RegisterRoute("AppearanceSettings", typeof(Views.SettingsPage));
+#endif
 
 #if WINDOWS
             Loaded += (s, e) => HookGlobalEscape();
@@ -64,6 +67,9 @@ namespace GosTek
         /// </summary>
         public static async Task<bool> HandleGlobalEscapeAsync()
         {
+            if (Views.Dialogs.TryDismiss())
+                return true;
+
             if (Shell.Current?.CurrentPage is Views.ScanPage scanPage && scanPage.TryCloseDesktopImage())
                 return true;
 
@@ -81,9 +87,6 @@ namespace GosTek
 #endif
 
             // 1. ПРОВЕРКА МОДАЛОК / НАСТРОЕК / ОВЕРЛЕЕВ
-            if (Views.Dialogs.TryDismiss())
-                return true;
-
             if (Views.SettingsOverlay.IsOpen)
             {
                 await Views.SettingsOverlay.CloseAsync();
@@ -156,7 +159,7 @@ namespace GosTek
 
         public void EnsureFlyoutState(Page? page)
         {
-            if (page is Views.RuleEditorPage or Views.FieldsPage)
+            if (page is Views.RuleEditorPage)
             {
                 FlyoutBehavior = FlyoutBehavior.Disabled;
                 FlyoutWidth = 0;
@@ -167,7 +170,6 @@ namespace GosTek
                 FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidth;
             }
 
-            Platforms.Windows.WindowSizing.UpdateDragRegion();
         }
 #endif
     }

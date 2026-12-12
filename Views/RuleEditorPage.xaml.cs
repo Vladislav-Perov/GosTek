@@ -315,7 +315,7 @@ public partial class RuleEditorPage : ContentPage
         UpdateLivePreview();
     }
 
-    private static string GetSelectedFont(Picker? picker, string[] available, string fallback)
+    private static string GetSelectedFont(ChoiceField? picker, string[] available, string fallback)
     {
         if (picker?.SelectedItem is string s && available.Contains(s, StringComparer.OrdinalIgnoreCase))
             return s;
@@ -324,7 +324,7 @@ public partial class RuleEditorPage : ContentPage
         return fallback;
     }
 
-    private static double GetSelectedSpacing(Picker? picker, double[] available, double fallback)
+    private static double GetSelectedSpacing(ChoiceField? picker, double[] available, double fallback)
     {
         if (picker?.SelectedItem is string s)
         {
@@ -336,7 +336,7 @@ public partial class RuleEditorPage : ContentPage
         return fallback;
     }
 
-    private static string GetSelectedAlignment(Picker? picker, (string Name, string Value)[] alignments, string fallback)
+    private static string GetSelectedAlignment(ChoiceField? picker, (string Name, string Value)[] alignments, string fallback)
     {
         if (picker?.SelectedItem is string s)
         {

@@ -1,216 +1,120 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!--
- ==============================================================================
- НАЗНАЧЕНИЕ: Интерфейс экрана редактирования реквизитов организации и гражданина с поддержкой кастомных полей
- СОДЕРЖИМОЕ: ContentPage, ScrollView, Border, Entry, Label, AppTabBar, IconView
- ЗАВИСИМОСТИ: GosTek.Views.ProfilePage, GosTek.Views.AppTabBar, GosTek.Views.Controls.IconView
- ==============================================================================
--->
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:GosTek.Views"
              xmlns:vctrl="clr-namespace:GosTek.Views.Controls"
              x:Class="GosTek.Views.ProfilePage"
              Title="Профиль"
-             BackgroundColor="{DynamicResource PageBg}"
+             Background="{DynamicResource WorkspaceBrush}"
              Shell.NavBarIsVisible="False"
-             SafeAreaEdges="{OnPlatform Android=Container, Default=None}">
+             SafeAreaEdges="{OnPlatform Android=Container, Default=None}" SizeChanged="OnProfileSizeChanged">
+    <ContentPage.Resources>
+        <Style x:Key="ProfileSectionCard" TargetType="Border">
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardBg}" />
+            <Setter Property="Padding" Value="{OnPlatform Android=16, Default=24}" />
+        </Style>
+        <Style x:Key="ProfileSectionTitle" TargetType="Label">
+            <Setter Property="FontFamily" Value="InterUi" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        </Style>
+    </ContentPage.Resources>
 
-    <Grid RowDefinitions="*">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+        <BoxView Grid.RowSpan="5" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
+        <vctrl:AppHeader Section="Профиль" IsVisible="{OnPlatform Android=True, Default=False}" />
 
-        <!-- ==================== КОНТЕНТ ==================== -->
-        <ScrollView Grid.Row="0"
-                    VerticalScrollBarVisibility="Never">
-            <VerticalStackLayout Padding="{OnPlatform Android='20, 20, 20, 80', WinUI='20, 20, 20, 24'}"
-                                 Spacing="16"
-                                 MaximumWidthRequest="950"
-                                 HorizontalOptions="Fill">
+        <VerticalStackLayout Grid.Row="1" Padding="{OnPlatform Android='16,18,16,12', Default='38,32,38,18'}" Spacing="6">
+            <Label Text="Профиль" FontSize="{OnPlatform Android=28, Default=32}" FontAttributes="Bold"
+                   TextColor="{DynamicResource TextPrimary}" SemanticProperties.HeadingLevel="Level1" />
+            <Label Text="Данные для автозаполнения шаблонов." FontSize="15" TextColor="{DynamicResource TextSecondary}" />
+        </VerticalStackLayout>
 
-                <!-- ШАПКА -->
-                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                    <Label Text="Мой профиль"
-                           FontSize="26"
-                           FontAttributes="Bold"
-                           TextColor="{DynamicResource TextPrimary}" />
-                    <Label Text="Реквизиты для автозаполнения документов"
-                           FontSize="15"
-                           TextColor="{DynamicResource TextSecondary}" />
+        <Grid x:Name="ProfileLayout" Grid.Row="2" RowDefinitions="Auto,*" ColumnDefinitions="0,*"
+              Padding="{OnPlatform Android='16,0', Default='38,0'}">
+            <Border x:Name="WideNavigation" IsVisible="False" Style="{StaticResource ProfileSectionCard}"
+                    Grid.RowSpan="2" VerticalOptions="Start" Margin="0,0,20,0" Padding="12">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Разделы профиля" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}"
+                           Margin="8,4,0,2" />
+                    <VerticalStackLayout x:Name="WideSectionLinks" Spacing="4" />
                 </VerticalStackLayout>
-
-                <!-- Карточка прогресса заполненности профиля -->
-                <Border BackgroundColor="{DynamicResource CardBg}"
-                        Stroke="{DynamicResource CardStroke}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 20"
-                        HorizontalOptions="Fill"
-                        Padding="18, 16">
-                    <Border.Shadow>
-                        <Shadow Brush="Black" Offset="0,2" Radius="8" Opacity="0.06" />
-                    </Border.Shadow>
-                    <VerticalStackLayout Spacing="12">
-                        <Grid ColumnDefinitions="*, Auto" VerticalOptions="Center">
-                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                <Label x:Name="ProgressTitle"
-                                       Text="Заполнено на 0%"
-                                       FontSize="17"
-                                       FontAttributes="Bold"
-                                       TextColor="{DynamicResource TextPrimary}" />
-                                <Label x:Name="ProgressHint"
-                                       FontSize="14"
-                                       TextColor="{DynamicResource TextSecondary}"
-                                       LineBreakMode="WordWrap" />
-                            </VerticalStackLayout>
-
-                            <!-- Сегментный бейдж процента с контрастной рамкой -->
-                            <Border x:Name="ProgressBadgeBorder"
-                                    Grid.Column="1"
-                                    BackgroundColor="{DynamicResource IconBoxBg}"
-                                    Stroke="{DynamicResource BrandGreen}"
-                                    StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 12"
-                                    Padding="12, 6"
-                                    VerticalOptions="Center">
-                                <Label x:Name="ProgressBadgeLabel"
-                                       Text="0%"
-                                       FontSize="16"
-                                       FontAttributes="Bold"
-                                       TextColor="{DynamicResource BrandGreen}"
-                                       HorizontalOptions="Center" />
-                            </Border>
-                        </Grid>
-
-                        <!-- Полоса прогресса -->
-                        <ProgressBar x:Name="FillProgress"
-                                     Progress="0"
-                                     ProgressColor="{DynamicResource BrandGreen}"
-                                     BackgroundColor="{DynamicResource CardStroke}"
-                                     HeightRequest="6" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <!-- Пояснение про безопасное локальное хранилище данных -->
-                <Border BackgroundColor="{DynamicResource CardBg}"
-                        Stroke="{DynamicResource CardStroke}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 14"
-                        HorizontalOptions="Fill"
-                        Padding="16, 14">
-                    <Grid ColumnDefinitions="Auto, *" ColumnSpacing="10" VerticalOptions="Center">
-                        <vctrl:IconView Icon="shield"
-                                        IconColor="BrandGreen"
-                                        Size="22"
-                                        VerticalOptions="Center" />
-                        <Label Grid.Column="1"
-                               Text="Данные хранятся исключительно локально на этом устройстве в зашифрованном виде."
-                               FontSize="14"
-                               TextColor="{DynamicResource TextSecondary}"
-                               LineBreakMode="WordWrap"
-                               VerticalOptions="Center" />
-                    </Grid>
-                </Border>
-
-                <!-- Заголовок секции полей -->
-                <Label Text="Базовые реквизиты"
-                       FontSize="17"
-                       FontAttributes="Bold"
-                       TextColor="{DynamicResource TextSecondary}"
-                       Margin="2, 4, 2, 0" />
-
-                <!-- Поля создаются динамически из кода (ProfilePage.xaml.cs) -->
-                <VerticalStackLayout x:Name="FieldsHost" Spacing="16" HorizontalOptions="Fill" />
-
-                <!-- Разделитель -->
-                <BoxView HeightRequest="1" Color="{DynamicResource Divider}" Margin="0, 8, 0, 4" HorizontalOptions="Fill" />
-
-                <!-- Секция дополнительных пользовательских полей (CustomFields) -->
-                <VerticalStackLayout Spacing="12" HorizontalOptions="Fill">
-                    <Grid ColumnDefinitions="*, Auto" Margin="2, 0" VerticalOptions="Center">
-                        <Label Text="Дополнительные поля"
-                               FontSize="17"
-                               FontAttributes="Bold"
-                               TextColor="{DynamicResource TextSecondary}"
-                               VerticalOptions="Center" />
-                    </Grid>
-
-                    <VerticalStackLayout x:Name="CustomFieldsHost" Spacing="12" HorizontalOptions="Fill" />
-
-                    <!-- Кнопка «+ Добавить свое поле» -->
-                    <Border StyleClass="HoverCard"
-                            StrokeThickness="1"
-                            Stroke="{DynamicResource CardStroke}"
-                            BackgroundColor="{DynamicResource CardBg}"
-                            StrokeShape="RoundRectangle 16"
-                            Padding="16, 14"
-                            HorizontalOptions="Fill">
-                        <Border.Shadow>
-                            <Shadow Brush="Black" Offset="0,2" Radius="6" Opacity="0.05" />
-                        </Border.Shadow>
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnAddCustomFieldTapped" />
-                        </Border.GestureRecognizers>
-                        <HorizontalStackLayout HorizontalOptions="Center" Spacing="8" VerticalOptions="Center">
-                            <vctrl:IconView Icon="plus"
-                                            IconColor="BrandGreen"
-                                            Size="20"
-                                            VerticalOptions="Center" />
-                            <Label Text="Добавить своё поле"
-                                   FontSize="16"
-                                   FontAttributes="Bold"
-                                   TextColor="{DynamicResource BrandGreen}"
-                                   VerticalOptions="Center" />
-                        </HorizontalStackLayout>
+            </Border>
+            <ScrollView x:Name="CompactNavigation" Grid.Column="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                        Margin="0,0,0,12">
+                <HorizontalStackLayout x:Name="CompactSectionLinks" Spacing="6" />
+            </ScrollView>
+            <ScrollView x:Name="ProfileScroll" Grid.Row="1" Grid.Column="1">
+                <VerticalStackLayout Padding="0,0,0,16" Spacing="14">
+                    <Border x:Name="PersonalSection" Style="{StaticResource ProfileSectionCard}">
+                        <VerticalStackLayout Spacing="16">
+                            <Label Text="Личные данные" Style="{StaticResource ProfileSectionTitle}" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout x:Name="PersonalFields" Spacing="14" />
+                        </VerticalStackLayout>
                     </Border>
+                    <Border x:Name="ContactSection" Style="{StaticResource ProfileSectionCard}">
+                        <VerticalStackLayout Spacing="16">
+                            <Label Text="Контакты" Style="{StaticResource ProfileSectionTitle}" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout x:Name="ContactFields" Spacing="14" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="OrganizationSection" Style="{StaticResource ProfileSectionCard}">
+                        <VerticalStackLayout Spacing="16">
+                            <Label Text="Организация" Style="{StaticResource ProfileSectionTitle}" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout x:Name="OrganizationFields" Spacing="14" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="BankSection" Style="{StaticResource ProfileSectionCard}">
+                        <VerticalStackLayout Spacing="16">
+                            <Label Text="Банковские реквизиты" Style="{StaticResource ProfileSectionTitle}" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout x:Name="BankFields" Spacing="14" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="CustomSection" Style="{StaticResource ProfileSectionCard}">
+                        <VerticalStackLayout Spacing="16">
+                            <Label Text="Дополнительные поля" Style="{StaticResource ProfileSectionTitle}" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout x:Name="CustomFieldsHost" Spacing="14" />
+                            <Button Text="Добавить своё поле" Clicked="OnAddCustomFieldTapped" HorizontalOptions="Start" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Style="{StaticResource ProfileSectionCard}">
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Label Text="Заполнение профиля" FontSize="17" FontAttributes="Bold" VerticalOptions="Center" />
+                                <Label x:Name="ProgressValue" Grid.Column="1" FontSize="14" FontAttributes="Bold"
+                                       TextColor="{DynamicResource BrandGreen}" VerticalOptions="Center" />
+                            </Grid>
+                            <ProgressBar x:Name="FillProgress" ProgressColor="{DynamicResource AccentGreen}" />
+                            <Label x:Name="ProgressHint" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Данные профиля хранятся на устройстве в зашифрованном виде."
+                           FontSize="13" TextColor="{DynamicResource TextSecondary}" />
                 </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
 
-                <!-- ==================== ПАНЕЛЬ ДЕЙСТВИЯ (КНОПКА «СОХРАНИТЬ») ==================== -->
-                <BoxView HeightRequest="1" Color="{DynamicResource Divider}" Margin="0, 8, 0, 0" HorizontalOptions="Fill" />
-
-                <!-- Появляется только когда в полях есть ошибки -->
-                <Grid x:Name="IgnoreRow"
-                      IsVisible="False"
-                      ColumnDefinitions="Auto, *"
-                      ColumnSpacing="8"
-                      HorizontalOptions="Fill"
-                      Padding="0, 8, 0, 0">
-                    <CheckBox x:Name="IgnoreCheck"
-                              Color="{DynamicResource BrandGreen}"
-                              VerticalOptions="Center"
-                              CheckedChanged="OnIgnoreChanged" />
-                    <Label Grid.Column="1"
-                           VerticalOptions="Center"
-                           FontSize="15"
-                           Text="Игнорировать ошибки и сохранить как есть"
-                           TextColor="{DynamicResource TextSecondary}"
-                           LineBreakMode="WordWrap">
+        <Grid Grid.Row="3" RowDefinitions="Auto,Auto" BackgroundColor="{DynamicResource CardBg}">
+            <BoxView HeightRequest="1" Color="{DynamicResource Divider}" />
+            <VerticalStackLayout Grid.Row="1" Padding="{OnPlatform Android='16,8', Default='38,10'}" Spacing="6">
+                <Grid x:Name="IgnoreRow" IsVisible="False" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <CheckBox x:Name="IgnoreCheck" Color="{DynamicResource BrandGreen}" CheckedChanged="OnIgnoreChanged"
+                              SemanticProperties.Description="Игнорировать ошибки и сохранить как есть" />
+                    <Label Grid.Column="1" VerticalOptions="Center" FontSize="14"
+                           Text="Игнорировать ошибки и сохранить как есть" TextColor="{DynamicResource TextSecondary}">
                         <Label.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnIgnoreLabelTapped" />
                         </Label.GestureRecognizers>
                     </Label>
                 </Grid>
-
-                <Border StyleClass="HoverGreen"
-                        StrokeShape="RoundRectangle 16"
-                        StrokeThickness="0"
-                        Padding="8, 15"
-                        Margin="0, 4, 0, 10"
-                        HorizontalOptions="Fill"
-                        BackgroundColor="{DynamicResource ActionBg}">
-                    <Border.Shadow>
-                        <Shadow Brush="Black" Offset="0, 4" Radius="10" Opacity="0.18" />
-                    </Border.Shadow>
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnSaveTapped" />
-                    </Border.GestureRecognizers>
-                    <Label x:Name="SaveLabel"
-                           Text="Сохранить"
-                           FontSize="17"
-                           FontAttributes="Bold"
-                           TextColor="#FFFFFF"
-                           HorizontalOptions="Center" />
-                </Border>
-
+                <Button x:Name="SaveLabel" Text="Сохранить профиль" Clicked="OnSaveTapped"
+                        HorizontalOptions="{OnPlatform Android=Fill, Default=End}"
+                        BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" FontSize="14" />
             </VerticalStackLayout>
-        </ScrollView>
-
+        </Grid>
+        <views:AppTabBar Grid.Row="4" IsVisible="{OnPlatform Android=True, Default=False}" />
     </Grid>
 </ContentPage>

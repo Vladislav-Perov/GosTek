@@ -34,7 +34,7 @@
                 ZIndex="100"
                 InputTransparent="False"
                 VerticalOptions="Fill"
-                BackgroundColor="{DynamicResource PageBg}"
+                Background="{DynamicResource PanelBrush}"
                 Stroke="{DynamicResource CardStroke}"
                 StrokeThickness="1"
                 Padding="0">
@@ -51,7 +51,7 @@
                       ColumnDefinitions="Auto, *, Auto"
                       ColumnSpacing="12"
                       Padding="20, 18, 16, 12"
-                      BackgroundColor="{DynamicResource PageBg}"
+                      Background="{DynamicResource PanelBrush}"
                       InputTransparent="False"
                       CascadeInputTransparent="False">
 
@@ -71,7 +71,7 @@
                     </Border>
 
                     <Label Grid.Column="1"
-                           Text="Настройки"
+                           Text="Дополнительные настройки"
                            FontSize="20"
                            FontAttributes="Bold"
                            TextColor="{DynamicResource TextPrimary}"
@@ -96,12 +96,11 @@
                     </Border>
                 </Grid>
 
-                <Grid Grid.Row="1" ColumnDefinitions="*, *" RowDefinitions="Auto, Auto"
+                <Grid Grid.Row="1" ColumnDefinitions="*,*,*"
                       Padding="20,0,20,8" ColumnSpacing="6" RowSpacing="4">
                     <Button Text="Шаблоны" CommandParameter="templates" Clicked="OnSectionClicked" />
                     <Button Grid.Column="1" Text="Сохранение" CommandParameter="save" Clicked="OnSectionClicked" />
-                    <Button Grid.Row="1" Text="Оформление" CommandParameter="theme" Clicked="OnSectionClicked" />
-                    <Button Grid.Row="1" Grid.Column="1" Text="О приложении" CommandParameter="about"
+                    <Button Grid.Column="2" Text="О приложении" CommandParameter="about"
                             Clicked="OnSectionClicked" />
                 </Grid>
 
@@ -126,7 +125,7 @@
                             <Border BackgroundColor="{DynamicResource CardBg}"
                                     Stroke="{DynamicResource CardStroke}"
                                     StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 18"
+                                    StrokeShape="RoundRectangle 12"
                                     Padding="16, 14">
                                 <Border.Shadow>
                                     <Shadow Brush="Black" Offset="0, 2" Radius="6" Opacity="0.05" />
@@ -159,7 +158,7 @@
                                         </VerticalStackLayout>
                                     </Grid>
 
-                                    <Button x:Name="ImportButton" Text="Добавить DOCX" IsVisible="{OnPlatform Android=True, Default=False}" Clicked="OnImportClicked" />
+                                    <Button Text="Добавить DOCX" Clicked="OnImportClicked" />
 
                                     <!-- Кнопка открыть папку (только Windows) -->
                                     <Border x:Name="OpenTemplatesButton"
@@ -212,7 +211,7 @@
                             <Border BackgroundColor="{DynamicResource CardBg}"
                                     Stroke="{DynamicResource CardStroke}"
                                     StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 18"
+                                    StrokeShape="RoundRectangle 12"
                                     Padding="16, 14">
                                 <Border.Shadow>
                                     <Shadow Brush="Black" Offset="0, 2" Radius="6" Opacity="0.05" />
@@ -332,33 +331,6 @@
                             </Border>
                         </VerticalStackLayout>
 
-                        <!-- ===== РАЗДЕЛ: ОФОРМЛЕНИЕ ===== -->
-                        <VerticalStackLayout Spacing="8">
-                            <Label x:Name="ThemeSection" Text="ОФОРМЛЕНИЕ"
-                                   FontSize="13"
-                                   FontAttributes="Bold"
-                                   CharacterSpacing="0.8"
-                                   TextColor="{DynamicResource BrandGreen}" />
-
-                            <Border BackgroundColor="{DynamicResource CardBg}"
-                                    Stroke="{DynamicResource CardStroke}"
-                                    StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 18"
-                                    Padding="16, 14">
-                                <Border.Shadow>
-                                    <Shadow Brush="Black" Offset="0, 2" Radius="6" Opacity="0.05" />
-                                </Border.Shadow>
-
-                                <VerticalStackLayout Spacing="8">
-                                    <Label Text="Тема приложения"
-                                           FontSize="15"
-                                           FontAttributes="Bold"
-                                           TextColor="{DynamicResource TextSecondary}" />
-                                    <Grid x:Name="ThemeHost" />
-                                </VerticalStackLayout>
-                            </Border>
-                        </VerticalStackLayout>
-
                         <!-- ===== РАЗДЕЛ: ДАННЫЕ И ПРИВАТНОСТЬ ===== -->
                         <VerticalStackLayout Spacing="8">
                             <Label Text="ДАННЫЕ И ПРИВАТНОСТЬ"
@@ -370,7 +342,7 @@
                             <Border BackgroundColor="{DynamicResource CardBg}"
                                     Stroke="{DynamicResource CardStroke}"
                                     StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 18"
+                                    StrokeShape="RoundRectangle 12"
                                     Padding="16, 14">
                                 <Border.Shadow>
                                     <Shadow Brush="Black" Offset="0, 2" Radius="6" Opacity="0.05" />
@@ -522,7 +494,7 @@
                             <Border BackgroundColor="{DynamicResource CardBg}"
                                     Stroke="{DynamicResource CardStroke}"
                                     StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 18"
+                                    StrokeShape="RoundRectangle 12"
                                     Padding="16, 14">
                                 <Border.Shadow>
                                     <Shadow Brush="Black" Offset="0, 2" Radius="6" Opacity="0.05" />

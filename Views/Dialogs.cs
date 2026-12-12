@@ -70,17 +70,60 @@ public static class Dialogs
         return index == 0;
     }
 
-    /// <summary>Несколько кнопок. Возвращает номер нажатой или -1, если окно закрыли (фон, «Назад»).</summary>
-    public static async Task<int> ChoiceAsync(string title, string text, DialogKind kind, params DialogButton[] buttons)
+    /// <summary>Возвращает индекс выбранной кнопки или -1 при отмене.</summary>
+    public static Task<int> ChoiceAsync(string title, string text, DialogKind kind, params DialogButton[] buttons)
+        => RunAsync(title, text, kind, buttons);
+
+    internal static async Task<int> OptionsAsync(string title, IReadOnlyList<string> options, int selected = -1)
     {
+        if (options.Count == 0)
+            return -1;
+
+        var buttons = options.Select((option, index) => new DialogButton(option,
+            index == selected ? DialogButtonStyle.Primary : DialogButtonStyle.Secondary)).ToArray();
+        return await RunAsync(title, string.Empty, DialogKind.Question, buttons, optionsList: true);
+    }
+
+    internal static Task<int> PanelAsync(string title, View content, params DialogButton[] buttons)
+        => RunAsync(title, string.Empty, DialogKind.Question, buttons, body: content, width: 500);
+
+    internal static Task<int> PanelAsync(string title, Func<Action<int>, View> createContent, params DialogButton[] buttons)
+        => RunAsync(title, string.Empty, DialogKind.Question, buttons, width: 500, createBody: createContent);
+
+    internal static async Task<string?> PromptAsync(string title, string text,
+        string accept = "Готово", string cancel = "Отмена", string placeholder = "",
+        int maxLength = 200, string initialValue = "")
+    {
+        var entry = new Entry
+        {
+            Text = initialValue,
+            Placeholder = placeholder,
+            MaxLength = maxLength,
+            ReturnType = ReturnType.Done
+        };
+        entry.SetDynamicResource(Entry.PlaceholderColorProperty, "TextSecondary");
+        SemanticProperties.SetDescription(entry, string.IsNullOrEmpty(placeholder) ? text : placeholder);
+        var field = new Border { Content = entry, StyleClass = ["FieldBox"] };
+        int result = await RunAsync(title, text, DialogKind.Question,
+            [new(accept, DialogButtonStyle.Primary), new(cancel)], field, entry);
+        return result == 0 ? entry.Text : null;
+    }
+
+    private static async Task<int> RunAsync(string title, string text, DialogKind kind, DialogButton[] buttons,
+        View? body = null, Entry? input = null, bool optionsList = false, double width = CardWidth,
+        Func<Action<int>, View>? createBody = null)
+    {
+        var page = Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page;
+        if (page is null)
+            return -1;
+
         await Gate.WaitAsync();
         try
         {
-            var page = Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page;
-            if (page is null)
+            if (Shell.Current is { } shell && shell.CurrentPage != page)
                 return -1;
 
-            return await ShowAsync(page, title, text, kind, buttons);
+            return await ShowAsync(page, title, text, kind, buttons, body, input, optionsList, width, createBody);
         }
         finally
         {
@@ -103,7 +146,9 @@ public static class Dialogs
     //  ОТРИСОВКА
     // =====================================================================
 
-    private static async Task<int> ShowAsync(Page page, string title, string text, DialogKind kind, DialogButton[] buttons)
+    private static async Task<int> ShowAsync(Page page, string title, string text, DialogKind kind,
+        DialogButton[] buttons, View? body, Entry? input, bool optionsList, double width,
+        Func<Action<int>, View>? createBody)
     {
         var root = EnsureGrid(page);
         var phone = (page.Width > 0 ? page.Width : 400) < PhoneMaxWidth;
@@ -115,7 +160,7 @@ public static class Dialogs
         var textSecondary = Res("TextSecondary", dark ? "#BBC9DA" : "#485B70");
         var (iconBg, iconFg, glyph) = IconStyle(kind, dark);
 
-        var tcs = new TaskCompletionSource<int>();
+        var tcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var done = false;
 
         // Объявлены заранее: на них ссылается Close(), который кнопки вызывают позже
@@ -201,22 +246,50 @@ public static class Dialogs
             Content = message,
         }, 1, 0);
         content.Add(head);
-
-        // ----- кнопки: главная сверху, серые («Отмена», «Остаться») внизу -----
-        var order = buttons
-            .Select((b, i) => (Button: b, Index: i))
-            .OrderBy(x => x.Button.Style == DialogButtonStyle.Secondary ? 1 : 0)
-            .ToList();
-
-        var buttonStack = new VerticalStackLayout { Spacing = 10, Margin = new Thickness(0, 20, 0, 0) };
-
-        foreach (var (button, index) in order)
+        body ??= createBody?.Invoke(Close);
+        if (body is not null)
         {
-            var i = index;
-            buttonStack.Add(MakeButton(button, dark, stroke, textPrimary, textSecondary, () => Close(i)));
+            body.Margin = new Thickness(body.Margin.Left, body.Margin.Top + 16, body.Margin.Right, body.Margin.Bottom);
+            content.Add(body);
         }
 
-        content.Add(buttonStack);
+        var actions = buttons.Select((button, index) => (Button: button, Index: index));
+        if (!optionsList)
+            actions = actions.OrderBy(action => action.Button.Style == DialogButtonStyle.Secondary ? 1 : 0);
+
+        var buttonStack = new VerticalStackLayout { Spacing = 8 };
+        Button? selectedButton = null;
+        foreach (var (button, index) in actions)
+        {
+            var control = MakeButton(button, dark, stroke, textPrimary, () => Close(index));
+            if (optionsList && button.Style == DialogButtonStyle.Primary)
+            {
+                selectedButton = control;
+                SemanticProperties.SetDescription(control, $"{button.Text}, выбрано");
+            }
+
+            buttonStack.Add(control);
+        }
+
+        if (optionsList)
+        {
+            // Отмена остаётся видимой, когда список вариантов длинный.
+            var optionsScroll = new ScrollView
+            {
+                Content = buttonStack,
+                MaximumHeightRequest = Math.Clamp(page.Height * 0.53, 144, 390),
+                Margin = new Thickness(0, 16, 0, 0)
+            };
+            content.Add(optionsScroll);
+            var cancel = MakeButton(new DialogButton("Отмена"), dark, stroke, textPrimary, () => Close(-1));
+            cancel.Margin = new Thickness(0, 10, 0, 0);
+            content.Add(cancel);
+        }
+        else if (buttonStack.Children.Count > 0)
+        {
+            buttonStack.Margin = new Thickness(0, 16, 0, 0);
+            content.Add(buttonStack);
+        }
 
         // ----- сама карточка -----
         card = new Border
@@ -231,7 +304,7 @@ public static class Dialogs
             },
             HorizontalOptions = phone ? LayoutOptions.Fill : LayoutOptions.Center,
             VerticalOptions = phone ? LayoutOptions.End : LayoutOptions.Center,
-            WidthRequest = phone ? -1 : CardWidth,
+            WidthRequest = phone ? -1 : width,
             Margin = phone ? new Thickness(0, 0, 0, -1) : new Thickness(16),
             Content = content,
             Shadow = new Shadow
@@ -268,9 +341,16 @@ public static class Dialogs
 
         root.Add(overlay);
         _dismiss = () => Close(-1);
+        page.Disappearing += OnPageDisappearing;
+        if (input is not null)
+            input.Completed += OnInputCompleted;
 
         _ = Open();
         return await tcs.Task;
+
+        void OnPageDisappearing(object? sender, EventArgs e) => Close(-1);
+
+        void OnInputCompleted(object? sender, EventArgs e) => Close(0);
 
         // ----- анимации -----
         async Task Open()
@@ -292,6 +372,14 @@ public static class Dialogs
                         card.FadeToAsync(1, 160, Easing.CubicOut),
                         card.ScaleToAsync(1, 180, Easing.CubicOut));
                 }
+
+                if (!done)
+                {
+                    if (input is not null)
+                        input.Focus();
+                    else if (!phone)
+                        (selectedButton ?? buttonStack.Children.OfType<Button>().FirstOrDefault())?.Focus();
+                }
             }
             catch (Exception ex)
             {
@@ -306,7 +394,12 @@ public static class Dialogs
                 return;
 
             done = true;
-            _dismiss = null;
+            page.Disappearing -= OnPageDisappearing;
+            if (input is not null)
+            {
+                input.Completed -= OnInputCompleted;
+                input.Unfocus();
+            }
 
             try
             {
@@ -331,62 +424,34 @@ public static class Dialogs
             }
 
             root.Remove(overlay);
+            _dismiss = null;
             tcs.TrySetResult(result);
         }
     }
 
-    private static View MakeButton(DialogButton button, bool dark, Color stroke, Color primaryText, Color secondaryText, Action onTap)
+    private static Button MakeButton(DialogButton button, bool dark, Color stroke, Color primaryText, Action onTap)
     {
-        Color bg = Colors.Transparent, fg, border = Colors.Transparent;
-
-        switch (button.Style)
+        var (background, foreground, border) = button.Style switch
         {
-            case DialogButtonStyle.Primary:
-                bg = Res("ActionBg", dark ? "#2B4B72" : "#203C62");
-                fg = Colors.White;
-                break;
-            case DialogButtonStyle.Danger:
-                bg = Color.FromArgb("#DC2626");
-                fg = Colors.White;
-                break;
-            case DialogButtonStyle.DangerOutline:
-                fg = Color.FromArgb(dark ? "#EF4444" : "#DC2626");
-                border = Color.FromArgb(dark ? "#7F2A32" : "#FCA5A5");
-                break;
-            default:
-                fg = primaryText;
-                border = stroke;
-                break;
-        }
-
-        var box = new Border
-        {
-            BackgroundColor = bg,
-            Stroke = new SolidColorBrush(border),
-            StrokeThickness = button.Style is DialogButtonStyle.DangerOutline or DialogButtonStyle.Secondary ? 1 : 0,
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(14) },
-            Padding = new Thickness(16, 13),
-            Content = new Label
-            {
-                Text = button.Text,
-                TextColor = fg,
-                FontSize = 17,
-                FontAttributes = FontAttributes.Bold,
-                HorizontalTextAlignment = TextAlignment.Center,
-                VerticalTextAlignment = TextAlignment.Center,
-            },
+            DialogButtonStyle.Primary => (Res("ActionBg", "#FFC45D"), Res("ActionText", "#282014"), Colors.Transparent),
+            DialogButtonStyle.Danger => (Color.FromArgb("#B42318"), Colors.White, Colors.Transparent),
+            DialogButtonStyle.DangerOutline => (Colors.Transparent, Res("BadColor", dark ? "#FFABA4" : "#B42318"), stroke),
+            _ => (Res("SecondaryAction", dark ? "#37373A" : "#F5F5F2"), primaryText, stroke)
         };
 
-        box.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(onTap) });
-
-        // Подсветка под мышью (на телефоне не срабатывает)
-        var pointer = new PointerGestureRecognizer();
-        pointer.PointerEntered += (_, _) => box.Opacity = 0.88;
-        pointer.PointerExited += (_, _) => box.Opacity = 1;
-        box.GestureRecognizers.Add(pointer);
-
-        SemanticProperties.SetDescription(box, button.Text);
-        return box;
+        var control = new Button
+        {
+            Text = button.Text,
+            BackgroundColor = background,
+            TextColor = foreground,
+            BorderColor = border,
+            BorderWidth = button.Style is DialogButtonStyle.DangerOutline or DialogButtonStyle.Secondary ? 1 : 0,
+            CornerRadius = 8,
+            MinimumHeightRequest = 42,
+            Padding = new Thickness(12, 8)
+        };
+        control.Clicked += (_, _) => onTap();
+        return control;
     }
 
     // Цвет плашки, цвет значка и контур значка для каждого смысла окна
@@ -396,8 +461,8 @@ public static class Dialogs
         DialogKind.Danger => (Res("BadSoftBg", dark ? "#4A2625" : "#FBE5E2"), Res("BadColor", dark ? "#FFABA4" : "#B42318"), Icons.AlertTriangle),
         DialogKind.Delete => (Res("BadSoftBg", dark ? "#4A2625" : "#FBE5E2"), Res("BadColor", dark ? "#FFABA4" : "#B42318"), Icons.Trash),
         DialogKind.Success => (Res("IconBoxBg", dark ? "#2C405A" : "#E4EBF4"), Res("BrandGreen", dark ? "#BACBD9" : "#203C62"), Icons.Check),
-        DialogKind.Question => (Color.FromArgb(dark ? "#162842" : "#DBEAFE"), Color.FromArgb(dark ? "#60A5FA" : "#2563EB"), Icons.Save),
-        _ => (Color.FromArgb(dark ? "#162842" : "#DBEAFE"), Color.FromArgb(dark ? "#60A5FA" : "#2563EB"), Icons.Info),
+        DialogKind.Question => (Res("IconBoxBg", dark ? "#38383A" : "#EBEBE7"), Res("BrandGreen", dark ? "#FFBE48" : "#754900"), Icons.Save),
+        _ => (Res("IconBoxBg", dark ? "#38383A" : "#EBEBE7"), Res("BrandGreen", dark ? "#FFBE48" : "#754900"), Icons.Info),
     };
 
     // Цвет из ресурсов темы; если ресурса нет, берём запасной
