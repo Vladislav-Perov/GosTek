@@ -18,6 +18,10 @@ namespace GosTek.Views.Controls;
 public static class Toast
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private const string SavedDocumentAvatar = "list_avatar_done.png";
+
+    internal static void ShowSavedDocument(string fileName)
+        => Show($"Документ сохранён · {fileName}", SavedDocumentAvatar);
 
     /// <summary>
     /// Отображает всплывающее уведомление поверх текущей активной страницы.
@@ -46,7 +50,9 @@ public static class Toast
 
             HapticHelper.Click();
 
-            var vectorPath = Icons.CreatePath(Icons.ResolvePath(icon), size: 16, strokeColorResource: "BrandGreen");
+            View symbol = icon == SavedDocumentAvatar
+                ? new ListAvatar { Source = SavedDocumentAvatar, WidthRequest = 44, HeightRequest = 44 }
+                : Icons.CreatePath(Icons.ResolvePath(icon), size: 16, strokeColorResource: "BrandGreen");
 
             var pill = new Border
             {
@@ -75,7 +81,7 @@ public static class Toast
                     VerticalOptions = LayoutOptions.Center,
                     Children =
                     {
-                        vectorPath,
+                        symbol,
                         new Label
                         {
                             Text = message,

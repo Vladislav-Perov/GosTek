@@ -7,6 +7,7 @@
  */
 using Microsoft.Maui.Controls.Shapes;
 using GosTek.Resources.Styles;
+using GosTek.Views.Controls;
 
 namespace GosTek.Views;
 
@@ -74,6 +75,9 @@ public static class Dialogs
     public static Task<int> ChoiceAsync(string title, string text, DialogKind kind, params DialogButton[] buttons)
         => RunAsync(title, text, kind, buttons);
 
+    internal static Task<int> DocumentSavedAsync(string title, string text, params DialogButton[] buttons)
+        => RunAsync(title, text, DialogKind.Success, buttons, documentSaved: true);
+
     internal static async Task<int> OptionsAsync(string title, IReadOnlyList<string> options, int selected = -1)
     {
         if (options.Count == 0)
@@ -111,7 +115,7 @@ public static class Dialogs
 
     private static async Task<int> RunAsync(string title, string text, DialogKind kind, DialogButton[] buttons,
         View? body = null, Entry? input = null, bool optionsList = false, double width = CardWidth,
-        Func<Action<int>, View>? createBody = null)
+        Func<Action<int>, View>? createBody = null, bool documentSaved = false)
     {
         var page = Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page;
         if (page is null)
@@ -123,7 +127,7 @@ public static class Dialogs
             if (Shell.Current is { } shell && shell.CurrentPage != page)
                 return -1;
 
-            return await ShowAsync(page, title, text, kind, buttons, body, input, optionsList, width, createBody);
+            return await ShowAsync(page, title, text, kind, buttons, body, input, optionsList, width, createBody, documentSaved);
         }
         finally
         {
@@ -148,7 +152,7 @@ public static class Dialogs
 
     private static async Task<int> ShowAsync(Page page, string title, string text, DialogKind kind,
         DialogButton[] buttons, View? body, Entry? input, bool optionsList, double width,
-        Func<Action<int>, View>? createBody)
+        Func<Action<int>, View>? createBody, bool documentSaved)
     {
         var root = EnsureGrid(page);
         var phone = (page.Width > 0 ? page.Width : 400) < PhoneMaxWidth;
@@ -186,7 +190,9 @@ public static class Dialogs
             });
         }
 
-        var icon = new Border
+        View icon = documentSaved
+            ? new ListAvatar { Source = "list_avatar_done.png", VerticalOptions = LayoutOptions.Start }
+            : new Border
         {
             WidthRequest = 46,
             HeightRequest = 46,

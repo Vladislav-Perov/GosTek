@@ -551,8 +551,14 @@ public partial class ProfilePage : ContentPage
                 return;
             }
 
-            await ProfileStorage.SetActiveProfileAsync(target.Id);
+            if (!await ProfileStorage.SetActiveProfileAsync(target.Id))
+                Toast.Show("Не удалось открыть выбранный профиль", "alert");
             await LoadAsync();
+        }
+        catch (Exception)
+        {
+            RefreshProfileChips();
+            Toast.Show("Не удалось изменить список профилей. Проверьте доступ к хранилищу.", "alert");
         }
         finally
         {
@@ -579,10 +585,18 @@ public partial class ProfilePage : ContentPage
         if (string.IsNullOrWhiteSpace(newName) || string.Equals(newName.Trim(), current.Name, StringComparison.Ordinal))
             return;
 
-        if (await ProfileStorage.RenameProfileAsync(current.Id, newName))
+        try
         {
-            await LoadAsync();
-            Toast.Show("Профиль переименован", "user");
+            if (await ProfileStorage.RenameProfileAsync(current.Id, newName))
+            {
+                await LoadAsync();
+                Toast.Show("Профиль переименован", "user");
+            }
+            else Toast.Show("Не удалось переименовать профиль", "alert");
+        }
+        catch (Exception)
+        {
+            Toast.Show("Не удалось сохранить название профиля", "alert");
         }
     }
 
@@ -604,10 +618,19 @@ public partial class ProfilePage : ContentPage
                 danger: true))
             return;
 
-        if (await ProfileStorage.DeleteProfileAsync(current.Id))
+        try
         {
-            await LoadAsync();
-            Toast.Show("Профиль удалён", "trash");
+            if (await ProfileStorage.DeleteProfileAsync(current.Id))
+            {
+                await LoadAsync();
+                Toast.Show("Профиль удалён", "trash");
+            }
+            else
+                await Dialogs.AlertAsync("Удаление отменено", "Обновите список. Последний профиль удалить нельзя.", DialogKind.Warning);
+        }
+        catch (Exception)
+        {
+            await Dialogs.AlertAsync("Не удалось удалить профиль", "Проверьте доступ к хранилищу и откройте список заново.", DialogKind.Warning);
         }
     }
 
@@ -688,7 +711,7 @@ public partial class ProfilePage : ContentPage
                 AcceptedFields = invalidFields.Select(f => f.ToString()).ToList()
             };
             await ProfileStorage.SaveAsync(profile);
-            ProfileRules.SetAccepted(profile, invalidFields);
+            ProfileRules.LoadAccepted(profile.AcceptedFields);
 
             _isUpdatingFields = true;
             try {

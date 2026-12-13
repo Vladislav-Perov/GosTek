@@ -477,6 +477,8 @@ public partial class TemplatesPage : ContentPage
     }
 
     // ===== Недавние (хранятся в Preferences) =====
+    internal static bool HasRecentSelection => !string.IsNullOrEmpty(Preferences.Get(RecentKey, ""));
+
     private static List<string> LoadRecentIds()
         => Preferences.Get(RecentKey, "")
             .Split(',', StringSplitOptions.RemoveEmptyEntries)

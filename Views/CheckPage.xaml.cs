@@ -39,7 +39,7 @@ public partial class CheckPage : ContentPage
     private List<CheckIssue> _rawIssues = new(); // полный результат последней проверки
     private readonly HashSet<(IssueKind Kind, int Index, string Text)> _rejectedIssues = new(); // отклонённые элементы и карточки
     private readonly List<string> _appliedFixes = new();
-    private int _initialScore = 100;
+    private int _initialGroups = 0;
     private string? _status;
 
     private bool _busy;
@@ -266,7 +266,7 @@ public partial class CheckPage : ContentPage
             _rejectedIssues.Clear();
             _appliedFixes.Clear();
             _rawIssues = raw;
-            _initialScore = CheckReportService.CalculateComplianceScore(raw);
+            _initialGroups = raw.Count;
             _status = null;
 
             UpdateIssueGroupsInPlace(raw);
@@ -652,7 +652,7 @@ public partial class CheckPage : ContentPage
         _rawIssues.Clear();
         _rejectedIssues.Clear();
         _appliedFixes.Clear();
-        _initialScore = 100;
+        _initialGroups = 0;
         _status = null;
         CheckDocumentImport.DeleteWorkingCopy(path);
         UpdateIssueGroupsInPlace(_rawIssues);
@@ -675,7 +675,6 @@ public partial class CheckPage : ContentPage
 
             SetBusy(false);
             HapticHelper.Success();
-            Toast.Show("Копия сохранена", "save");
             await ExportService.AfterSaveAsync(result);
         } catch (Exception ex) {
             System.Diagnostics.Debug.WriteLine("Ошибка: " + ex.Message);
@@ -792,26 +791,8 @@ public partial class CheckPage : ContentPage
 
     private void UpdateComplianceUi()
     {
-        int current = CheckReportService.CalculateComplianceScore(_rawIssues);
-        ComplianceScoreLabel.Text = $"{current}%";
-        ComplianceProgress.Progress = current / 100.0;
-
-        var (textKey, bgKey) = current >= 85
-            ? ("SuccessText", "SuccessBg")
-            : current >= 50
-                ? ("WarnColor", "WarnSoftBg")
-                : ("BadColor", "BadSoftBg");
-
-        ComplianceScoreLabel.SetDynamicResource(Label.TextColorProperty, textKey);
-        ComplianceBadge.SetDynamicResource(VisualElement.BackgroundColorProperty, bgKey);
-        ComplianceProgress.SetDynamicResource(ProgressBar.ProgressColorProperty, textKey);
-
-        if (_appliedFixes.Count > 0 || _initialScore != current)
-            ComplianceHintLabel.Text = $"Было: {_initialScore}% → Стало: {current}%";
-        else if (_rawIssues.Count == 0)
-            ComplianceHintLabel.Text = "Документ полностью соответствует выбранным правилам";
-        else
-            ComplianceHintLabel.Text = $"Обнаружено групп замечаний: {_rawIssues.Count}";
+        ComplianceHintLabel.Text = $"Группы замечаний. Было {_initialGroups}, осталось {_rawIssues.Count}. "
+            + CheckReportService.Summary(_rawIssues);
     }
 
     private async void OnReportClicked(object? sender, EventArgs e)
@@ -820,14 +801,12 @@ public partial class CheckPage : ContentPage
             return;
 
         HapticHelper.Click();
-        int current = CheckReportService.CalculateComplianceScore(_rawIssues);
         var report = CheckReportService.BuildReport(
             _sourceName,
             CurrentRules,
             _info,
             _sourceSize,
-            _initialScore,
-            current,
+            _initialGroups,
             _appliedFixes,
             _rawIssues,
             _rejectedIssues.Count);
@@ -926,7 +905,7 @@ public partial class CheckPage : ContentPage
             _rawIssues = imported.Issues;
             _rejectedIssues.Clear();
             _appliedFixes.Clear();
-            _initialScore = CheckReportService.CalculateComplianceScore(imported.Issues);
+            _initialGroups = imported.Issues.Count;
             CheckDocumentImport.DeleteWorkingCopy(previousPath);
 
             if (matchIndex >= 0)

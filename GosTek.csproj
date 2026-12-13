@@ -65,7 +65,7 @@
 	<ItemGroup>
 		<!-- App Icon -->
 		<MauiIcon Include="Resources\AppIcon\appicon.png" ForegroundFile="Resources\AppIcon\appiconfg.png"
-		          ForegroundScale="1" Resize="True" Color="#152D50"
+		          ForegroundScale="0.8" Resize="True" Color="#F9F7F1"
 		          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<MauiIcon Include="Resources\AppIcon\Windows\appicon.png" Resize="True"
 		          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />

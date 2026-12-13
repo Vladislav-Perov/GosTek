@@ -150,9 +150,13 @@
                     Background="{DynamicResource PreviewStageBrush}" Stroke="{DynamicResource CardStroke}"
                     StrokeThickness="1" StrokeShape="RoundRectangle 10">
                 <Grid RowDefinitions="Auto,*,Auto">
+                    <vctrl:FoldLines Grid.RowSpan="3" />
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5" Padding="14,10">
-                        <Label Text="Предпросмотр" IsVisible="{OnPlatform WinUI=True, Default=False}" FontSize="15" FontAttributes="Bold"
-                               TextColor="{DynamicResource TextPrimary}" />
+                        <HorizontalStackLayout Spacing="6" IsVisible="{OnPlatform WinUI=True, Default=False}">
+                            <vctrl:IconView Icon="silhouette_preview" Size="19" />
+                            <Label Text="Предпросмотр" FontSize="15" FontAttributes="Bold" VerticalOptions="Center"
+                                   TextColor="{DynamicResource TextPrimary}" />
+                        </HorizontalStackLayout>
                         <Label x:Name="PreviewInfo" Grid.Column="{OnPlatform WinUI=1, Default=0}" FontSize="12" VerticalOptions="Center"
                                TextColor="{DynamicResource TextSecondary}" />
                         <Button x:Name="PreviousPreviewPage" Grid.Column="2" Text="‹" WidthRequest="34"
@@ -231,8 +235,12 @@
                     <VerticalStackLayout Padding="{OnPlatform Android='18,7,18,14', Default='22,22,22,22'}" Spacing="12">
                         <BoxView IsVisible="{OnPlatform Android=True, Default=False}" WidthRequest="34" HeightRequest="4"
                                  CornerRadius="2" HorizontalOptions="Center" Color="{DynamicResource SheetStroke}" />
-                        <Label Text="Сохранение" FontSize="23" FontAttributes="Bold"
-                               TextColor="{OnPlatform Android={DynamicResource SheetText}, Default={DynamicResource TextPrimary}}" />
+                        <HorizontalStackLayout Spacing="8">
+                            <vctrl:IconView Icon="silhouette_save" Size="24"
+                                            IconColor="{OnPlatform Android=ActionText, Default=TextPrimary}" />
+                            <Label Text="Сохранение" FontSize="23" FontAttributes="Bold" VerticalOptions="Center"
+                                   TextColor="{OnPlatform Android={DynamicResource SheetText}, Default={DynamicResource TextPrimary}}" />
+                        </HorizontalStackLayout>
                         <Label Text="Выберите формат файла." FontSize="14" IsVisible="{OnPlatform WinUI=True, Default=False}"
                                TextColor="{DynamicResource TextSecondary}" />
                         <Label x:Name="MobileExportInfo" IsVisible="{OnPlatform Android=True, Default=False}"
@@ -336,7 +344,7 @@
                         </Border>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="Гостик"
+                            <Label Text="Ліст"
                                    FontSize="18"
                                    FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -412,7 +420,7 @@
                                                Color="{DynamicResource BrandGreen}"
                                                VerticalOptions="Center" />
                             <Label Grid.Column="1"
-                                   Text="Гостик готовит ответ…"
+                                   Text="Ліст готовит ответ…"
                                    FontSize="14"
                                    TextColor="{DynamicResource BrandGreen}"
                                    VerticalOptions="Center" />
@@ -429,7 +437,7 @@
                                     Padding="8, 0">
                                 <Editor x:Name="ChatInput"
                                        Placeholder="Опишите ситуацию"
-                                       SemanticProperties.Description="Запрос для Гостика"
+                                       SemanticProperties.Description="Запрос для Ліста"
                                        AutoSize="TextChanges" MinimumHeightRequest="46" MaximumHeightRequest="120"
                                        MaxLength="4000"
                                        PlaceholderColor="{DynamicResource TextSecondary}"

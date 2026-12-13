@@ -18,7 +18,7 @@ public class TextGenerationServiceTests
         using var client = new HttpClient(handler);
         var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
 
-        var error = await Assert.ThrowsAsync<AiAssistantException>(() =>
+        var error = await Assert.ThrowsAsync<GenerationUnavailableException>(() =>
             service.GenerateAsync("Тестовая формулировка", TextGenerationKind.Explanation, null));
 
         Assert.Contains(reason, error.Message);

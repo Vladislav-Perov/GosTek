@@ -114,10 +114,9 @@ public static class ProfileStorage
             foreach (GosTek.Views.ProfileField pf in Enum.GetValues<GosTek.Views.ProfileField>())
             {
                 string oldKey = "accepted_" + pf;
-                if (Preferences.Default.ContainsKey(oldKey) && Preferences.Default.Get(oldKey, false))
+                if (GosTek.Views.ProfileRules.Prefs.ContainsKey(oldKey) && GosTek.Views.ProfileRules.Prefs.Get(oldKey, false))
                 {
                     accepted.Add(pf.ToString());
-                    Preferences.Default.Remove(oldKey);
                     migrated = true;
                 }
             }
@@ -131,6 +130,15 @@ public static class ProfileStorage
             updated = data with { AcceptedFields = accepted };
 
         return migrated;
+    }
+
+    private static void ClearMigratedPreferences(ProfileData data)
+    {
+        foreach (var field in data.AcceptedFields)
+        {
+            try { GosTek.Views.ProfileRules.Prefs.Remove("accepted_" + field); }
+            catch (Exception) { System.Diagnostics.Debug.WriteLine("Не удалось очистить старую настройку профиля."); }
+        }
     }
 
     private static async Task<(ProfileStoreIndex? Index, ProfileLoadStatus Status)> ReadIndexAsync()
@@ -150,7 +158,9 @@ public static class ProfileStorage
             try
             {
                 var parsed = JsonSerializer.Deserialize<ProfileStoreIndex>(rawIndex);
-                if (parsed is null || parsed.Profiles is null || parsed.Profiles.Count == 0)
+                if (parsed is null || parsed.Profiles is null || parsed.Profiles.Count == 0 ||
+                    parsed.Profiles.Any(p => p is null || string.IsNullOrWhiteSpace(p.Id)) ||
+                    parsed.Profiles.Select(p => p.Id).Distinct().Count() != parsed.Profiles.Count)
                     return (null, ProfileLoadStatus.Failed);
 
                 foreach (var item in parsed.Profiles)
@@ -185,7 +195,7 @@ public static class ProfileStorage
                 return (null, ProfileLoadStatus.Failed);
 
             var normalized = NormalizeData(legacyData);
-            MigrateLegacyAcceptedPreferences(normalized, out normalized);
+            var moved = MigrateLegacyAcceptedPreferences(normalized, out normalized);
 
             var migratedIndex = new ProfileStoreIndex(
                 DefaultProfileId,
@@ -193,11 +203,13 @@ public static class ProfileStorage
 
             await Provider.SetAsync(ItemKey(DefaultProfileId), JsonSerializer.Serialize(normalized)).ConfigureAwait(false);
             await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(migratedIndex)).ConfigureAwait(false);
+            if (moved) ClearMigratedPreferences(normalized);
+            Provider.Remove(LegacyKey);
             KnownProfileIds.Add(DefaultProfileId);
 
             return (migratedIndex, ProfileLoadStatus.Ok);
         }
-        catch (JsonException)
+        catch (Exception)
         {
             return (null, ProfileLoadStatus.Failed);
         }
@@ -225,12 +237,15 @@ public static class ProfileStorage
                 return (EmptyData(), ProfileLoadStatus.Failed);
 
             var normalized = NormalizeData(data);
-            if (MigrateLegacyAcceptedPreferences(normalized, out normalized))
-                _ = Provider.SetAsync(ItemKey(id), JsonSerializer.Serialize(normalized));
+            if (id == DefaultProfileId && MigrateLegacyAcceptedPreferences(normalized, out normalized))
+            {
+                await Provider.SetAsync(ItemKey(id), JsonSerializer.Serialize(normalized)).ConfigureAwait(false);
+                ClearMigratedPreferences(normalized);
+            }
 
             return (normalized, ProfileLoadStatus.Ok);
         }
-        catch (JsonException)
+        catch (Exception)
         {
             return (EmptyData(), ProfileLoadStatus.Failed);
         }
@@ -303,7 +318,9 @@ public static class ProfileStorage
         await StoreLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            var (index, _) = await ReadIndexAsync().ConfigureAwait(false);
+            var (index, status) = await ReadIndexAsync().ConfigureAwait(false);
+            if (status == ProfileLoadStatus.Failed)
+                throw new InvalidDataException("Список профилей недоступен. Создание отменено.");
             var items = index?.Profiles.ToList()
                 ?? new List<ProfileIndexItem> { new(DefaultProfileId, DefaultProfileName) };
 
@@ -317,7 +334,15 @@ public static class ProfileStorage
             var updatedIndex = new ProfileStoreIndex(id, items);
 
             await Provider.SetAsync(ItemKey(id), JsonSerializer.Serialize(data)).ConfigureAwait(false);
-            await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(updatedIndex)).ConfigureAwait(false);
+            try
+            {
+                await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(updatedIndex)).ConfigureAwait(false);
+            }
+            catch
+            {
+                Provider.Remove(ItemKey(id));
+                throw;
+            }
             KnownProfileIds.Add(id);
 
             GosTek.Views.ProfileRules.LoadAccepted(data.AcceptedFields);
@@ -387,14 +412,24 @@ public static class ProfileStorage
             if (removed == 0 || items.Count == 0)
                 return false;
 
-            Provider.Remove(ItemKey(id));
-            KnownProfileIds.Remove(id);
 
             string nextActive = items.Any(p => p.Id == index.ActiveProfileId)
                 ? index.ActiveProfileId
                 : items[0].Id;
 
             await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(new ProfileStoreIndex(nextActive, items))).ConfigureAwait(false);
+
+            try
+            {
+                if (!Provider.Remove(ItemKey(id)))
+                    throw new IOException("Не удалось удалить данные профиля.");
+            }
+            catch
+            {
+                await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(index)).ConfigureAwait(false);
+                throw;
+            }
+            KnownProfileIds.Remove(id);
 
             var (nextData, _) = await ReadProfileItemAsync(nextActive).ConfigureAwait(false);
             GosTek.Views.ProfileRules.LoadAccepted(nextData.AcceptedFields);
@@ -427,11 +462,13 @@ public static class ProfileStorage
             if (!index.Profiles.Any(p => p.Id == id))
                 return false;
 
+            var (data, itemStatus) = await ReadProfileItemAsync(id).ConfigureAwait(false);
+            if (itemStatus != ProfileLoadStatus.Ok)
+                return false;
             if (index.ActiveProfileId == id)
                 return true;
 
             await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(index with { ActiveProfileId = id })).ConfigureAwait(false);
-            var (data, _) = await ReadProfileItemAsync(id).ConfigureAwait(false);
             GosTek.Views.ProfileRules.LoadAccepted(data.AcceptedFields);
         }
         finally
@@ -499,22 +536,31 @@ public static class ProfileStorage
             var (index, status) = await ReadIndexAsync().ConfigureAwait(false);
             string activeId = DefaultProfileId;
 
-            if (index is null || status == ProfileLoadStatus.Failed)
+            if (status == ProfileLoadStatus.Failed)
+                throw new InvalidDataException("Не удалось прочитать список профилей. Сохранение отменено.");
+            if (index is null)
             {
                 var newIndex = new ProfileStoreIndex(
                     DefaultProfileId,
                     new List<ProfileIndexItem> { new(DefaultProfileId, DefaultProfileName) });
-                await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(newIndex)).ConfigureAwait(false);
-                Provider.Remove(LegacyKey);
+                await Provider.SetAsync(ItemKey(activeId), JsonSerializer.Serialize(normalized)).ConfigureAwait(false);
+                try
+                {
+                    await Provider.SetAsync(IndexKey, JsonSerializer.Serialize(newIndex)).ConfigureAwait(false);
+                }
+                catch
+                {
+                    Provider.Remove(ItemKey(activeId));
+                    throw;
+                }
             }
             else
             {
                 activeId = index.Profiles.Any(p => p.Id == index.ActiveProfileId)
                     ? index.ActiveProfileId
                     : index.Profiles[0].Id;
+                await Provider.SetAsync(ItemKey(activeId), JsonSerializer.Serialize(normalized)).ConfigureAwait(false);
             }
-
-            await Provider.SetAsync(ItemKey(activeId), JsonSerializer.Serialize(normalized)).ConfigureAwait(false);
             KnownProfileIds.Add(activeId);
         }
         finally

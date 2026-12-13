@@ -127,6 +127,7 @@ public class IconView : ContentView
             "gostek-mark" => ThemeService.IsDark ? "gostek_mark.png" : "gostek_mark_light.png",
             "house-filled" => "house_filled.png",
             "draft-filled" => "draft_filled.png",
+            _ when Icon.StartsWith("silhouette_", StringComparison.Ordinal) => GetSilhouetteAsset(),
             _ => null
         };
         if (asset is not null)
@@ -143,5 +144,16 @@ public class IconView : ContentView
         path.VerticalOptions = LayoutOptions.Center;
 
         Content = path;
+    }
+
+    private string GetSilhouetteAsset()
+    {
+        bool darkSurface = IconColor switch
+        {
+            "ActionText" => false,
+            "White" => !ThemeService.IsDark, // The selected Android editor tab uses the lighter amber in dark mode.
+            _ => ThemeService.IsDark,
+        };
+        return $"{Icon}_{(darkSurface ? "dark" : "light")}.png";
     }
 }

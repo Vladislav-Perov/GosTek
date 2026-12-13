@@ -197,7 +197,6 @@ public partial class ScanPage
             var result = await ExportService.SaveCopyAsync(exportPath, name, extension);
             if (result is not null)
             {
-                Toast.Show(pdf ? "PDF сохранён" : "Документ Word сохранён", "file");
                 await ExportService.AfterSaveAsync(result);
             }
         }

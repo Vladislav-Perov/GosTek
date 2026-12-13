@@ -1064,7 +1064,7 @@ public partial class ScanPage : ContentPage
 
             HapticHelper.Success();
 
-            int choice = await Dialogs.ChoiceAsync("Документ по ГОСТ сохранён", string.Empty, DialogKind.Success,
+            int choice = await Dialogs.DocumentSavedAsync("Документ по ГОСТ сохранён", fileName,
                 new DialogButton("Открыть в Word / Офисе", DialogButtonStyle.Primary),
                 new DialogButton("Поделиться файлом"),
                 new DialogButton("Скопировать путь к файлу"),

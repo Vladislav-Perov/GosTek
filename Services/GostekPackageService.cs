@@ -230,11 +230,27 @@ public static class GostekPackageService
             ConflictingRulesCount: conflictingRules);
     }
 
+    private static readonly SemaphoreSlim ImportLock = new(1, 1);
+
     public static async Task<GostekPackageImportResult> ImportPackageAsync(
         Stream packageStream,
         string templatesFolder,
         ICustomRulesService rulesService,
         PackageConflictMode conflictMode)
+    {
+        await ImportLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            return await ImportCoreAsync(packageStream, templatesFolder, rulesService, conflictMode).ConfigureAwait(false);
+        }
+        finally
+        {
+            ImportLock.Release();
+        }
+    }
+
+    private static async Task<GostekPackageImportResult> ImportCoreAsync(
+        Stream packageStream, string templatesFolder, ICustomRulesService rulesService, PackageConflictMode conflictMode)
     {
         using var buffer = BufferAndValidateArchiveStream(packageStream);
         using var archive = new ZipArchive(buffer, ZipArchiveMode.Read, leaveOpen: true);
@@ -249,6 +265,8 @@ public static class GostekPackageService
 
         var stagingDir = Path.Combine(Path.GetTempPath(), $"zip_pkg_stage_{Guid.NewGuid():N}");
         Directory.CreateDirectory(stagingDir);
+        var undo = new Stack<Func<Task>>();
+        bool keepBackup = false;
 
         try
         {
@@ -309,7 +327,20 @@ public static class GostekPackageService
                     }
                 }
 
-                File.Move(stagedPath, targetPath, overwrite: conflictMode == PackageConflictMode.Overwrite);
+                var backup = File.Exists(targetPath) && conflictMode == PackageConflictMode.Overwrite
+                    ? Path.Combine(stagingDir, Guid.NewGuid().ToString("N") + ".bak")
+                    : null;
+                if (backup is not null)
+                    File.Copy(targetPath, backup);
+                File.Move(stagedPath, targetPath, overwrite: backup is not null);
+                undo.Push(() =>
+                {
+                    if (backup is null)
+                        File.Delete(targetPath);
+                    else
+                        File.Copy(backup, targetPath, overwrite: true);
+                    return Task.CompletedTask;
+                });
                 importedTemplates++;
             }
 
@@ -353,10 +384,17 @@ public static class GostekPackageService
                     IsBuiltIn = false
                 };
 
-                if (await rulesService.SaveRuleAsync(ruleToSave).ConfigureAwait(false))
-                    importedRules++;
-                else
-                    skippedRules++;
+                var previous = existingCustom.FirstOrDefault(r => r.Id.Equals(targetId, StringComparison.OrdinalIgnoreCase));
+                if (!await rulesService.SaveRuleAsync(ruleToSave).ConfigureAwait(false))
+                    throw new IOException("Не удалось записать правило оформления. Импорт отменён.");
+                undo.Push(async () =>
+                {
+                    bool restored = previous is null
+                        ? await rulesService.DeleteRuleAsync(targetId).ConfigureAwait(false)
+                        : await rulesService.SaveRuleAsync(previous).ConfigureAwait(false);
+                    if (!restored) throw new IOException("Не удалось восстановить правила.");
+                });
+                importedRules++;
             }
 
             var pkgName = !string.IsNullOrWhiteSpace(manifest?.PackageName)
@@ -370,9 +408,25 @@ public static class GostekPackageService
                 ImportedRules: importedRules,
                 SkippedRules: skippedRules);
         }
+        catch (Exception failure)
+        {
+            while (undo.TryPop(out var restore))
+            {
+                try { await restore().ConfigureAwait(false); }
+                catch (Exception) { keepBackup = true; }
+            }
+            if (keepBackup)
+                throw new IOException($"Импорт прерван. Часть изменений не удалось отменить. Проверьте шаблоны и правила. Папка восстановления: {stagingDir}", failure);
+            throw;
+        }
         finally
         {
-            try { Directory.Delete(stagingDir, recursive: true); } catch { }
+            if (!keepBackup)
+            {
+                try { Directory.Delete(stagingDir, recursive: true); }
+                catch (IOException) { System.Diagnostics.Debug.WriteLine("Не удалось очистить временные файлы импорта."); }
+                catch (UnauthorizedAccessException) { System.Diagnostics.Debug.WriteLine("Нет доступа к временным файлам импорта."); }
+            }
         }
     }
 

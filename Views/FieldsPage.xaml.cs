@@ -332,7 +332,7 @@ public partial class FieldsPage : ContentPage
     {
         int filled = _fields.Count(field => !IsEmpty(field));
         FieldProgress.Text = CompactFieldProgress.Text = $"Заполнено: {filled} из {_fields.Count}";
-        FormHelper.SetMissingFieldAvailable(_fields.Any(IsMissingRequiredValue));
+        FormHelper.SetMissingFieldAvailable(_fields.Any(IsMissingRequiredValue), showHintAvatar: true);
     }
 
     private async void OnMissingFieldRequested(object? sender, EventArgs e)
@@ -830,10 +830,26 @@ public partial class FieldsPage : ContentPage
             return;
 
         var template = _template;
-        await ProfileStorage.SetActiveProfileAsync(option.Id);
-        var entry = await ProfileStorage.LoadActiveEntryAsync();
-        if (!ReferenceEquals(template, _template))
+        (ProfileEntry Entry, ProfileLoadStatus Status) entry;
+        try
+        {
+            if (!await ProfileStorage.SetActiveProfileAsync(option.Id))
+                throw new InvalidDataException();
+            entry = await ProfileStorage.LoadActiveEntryAsync();
+        }
+        catch (Exception)
+        {
+            ShowStatus("Не удалось выбрать профиль. Данные формы сохранены.");
+            await RefreshProfileSelectorAsync();
             return;
+        }
+        if (!ReferenceEquals(template, _template) || entry.Entry.Id != option.Id)
+            return;
+        if (entry.Status == ProfileLoadStatus.Failed)
+        {
+            ShowStatus("Не удалось прочитать профили. Поля оставлены без изменений.");
+            return;
+        }
 
         int updated = 0;
         _isProgrammaticFilling = true;
@@ -850,6 +866,7 @@ public partial class FieldsPage : ContentPage
                     if (f.IsFromProfile)
                     {
                         f.Input.Text = "";
+                        updated++;
                         f.IsFromProfile = false;
                         if (f.ProfileTag is not null)
                             f.ProfileTag.IsVisible = false;
@@ -1273,7 +1290,6 @@ public partial class FieldsPage : ContentPage
             await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Success();
-            Toast.Show("Документ Word сохранён", "file");
             await ExportService.AfterSaveAsync(result);
         }
         catch (Exception ex)
@@ -1299,7 +1315,7 @@ public partial class FieldsPage : ContentPage
             await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Click();
-            Toast.Show("Файл готов к отправке", "share");
+            Toast.ShowSavedDocument(System.IO.Path.GetFileName(result.Location));
             await ExportService.ShareFileAsync(result.FilePath);
         }
         catch (Exception ex)
@@ -1325,7 +1341,6 @@ public partial class FieldsPage : ContentPage
             await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Success();
-            Toast.Show("Документ PDF сохранён", "file");
             await ExportService.AfterSaveAsync(result);
         }
         catch (Exception ex)
@@ -1845,7 +1860,8 @@ public partial class FieldsPage : ContentPage
     {
         var panel = _panel;
         var chat = panel.Chat;
-        var message = regenerate?.Request.Message ?? chat.Draft.Trim();
+        var repeat = regenerate?.Request ?? chat.Failed;
+        var message = repeat?.Message ?? chat.Draft.Trim();
         var field = _generationField;
         if (string.IsNullOrWhiteSpace(message) || field?.Field.TextGeneration is not { } kind ||
             _chatRequestCts is not null || _consentDialogOpen)
@@ -1856,7 +1872,7 @@ public partial class FieldsPage : ContentPage
             Toast.Show("Завершите текущий запрос перед повторной генерацией.", "alert");
             return;
         }
-        var prompt = regenerate?.Request ?? chat.Compose(IsRevisionRequest(message));
+        var prompt = repeat ?? chat.Compose(IsRevisionRequest(message));
         var description = prompt.Message;
         if (description.Length > TextGenerationService.MaxMessageLength)
         {
@@ -1871,7 +1887,7 @@ public partial class FieldsPage : ContentPage
         _consentDialogOpen = true;
         try
         {
-            batch = Enumerable.Range(0, regenerate is null ? prompt.Options.Count : 1)
+            batch = Enumerable.Range(0, repeat is null ? prompt.Options.Count : 1)
                 .Select(i => service.PrepareRequest(description, kind, previousText, prompt.Options, prompt.Index + i)).ToArray();
             var prepared = batch[0];
             if (GenerationQuality.Clarify(prepared.Payload) is { } clarification)
@@ -1896,6 +1912,8 @@ public partial class FieldsPage : ContentPage
                     preview += $"\n\nСледующая задача{extra.Payload.Message[extra.Payload.OriginalMessage!.Length..]}";
             }
 
+            var available = service.AvailableFor(batch.Length);
+            preview = $"Лимит приложения за минуту: доступно {available} из {GenerationQuota.Limit}. Будет отправлено до {batch.Length}.\n\n" + preview;
             if (!await Dialogs.ConfirmAsync("Запрос к облачному помощнику", preview,
                 firstUse ? "Разрешить и отправить" : "Отправить", DialogKind.Info))
                 return;
@@ -1923,11 +1941,13 @@ public partial class FieldsPage : ContentPage
         TypingIndicator.IsVisible = true;
         SendButton.IsEnabled = false;
         View? replyAnchor = null;
+        var current = 0;
         try
         {
             var received = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < batch.Length; i++)
             {
+                current = i;
                 var result = await service.SendPreparedAsync(batch[i], request.Token);
                 request.Token.ThrowIfCancellationRequested();
                 if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
@@ -1947,11 +1967,11 @@ public partial class FieldsPage : ContentPage
                 var variant = chat.Add(prompt with { Index = prompt.Index + i }, text, regenerate);
                 ChatInput.Text = string.Empty;
                 var title = prompt.Options.IsComment ? "Комментарий" : "Вариант";
-                var anchor = ChatCaption($"Гостик · {title} {chat.Variants.Count}");
+                var anchor = ChatCaption($"Ліст · {title} {chat.Variants.Count}");
                 replyAnchor ??= anchor;
                 panel.Anchors.Add(anchor);
                 ChatMessagesStack.Add(anchor);
-                AddBotMessageBubble(text);
+                AddBotMessageBubble(text, showEditor: true);
                 if (!prompt.Options.IsComment)
                     AddTextInsertionAction(field, text);
                 AddVariantTools(variant);
@@ -1971,6 +1991,12 @@ public partial class FieldsPage : ContentPage
             replyAnchor = null;
             if (request.IsCancellationRequested || !ReferenceEquals(_generationField, field))
                 return;
+            if (ex is GenerationUnavailableException)
+            {
+                chat.RememberFailure(prompt, current);
+                AddErrorMessageBubble(ex.Message + " Можно повторить только этот запрос. Предыдущая отправка могла быть учтена.");
+                return;
+            }
             AddErrorMessageBubble(ex.Message);
         }
         finally
@@ -2085,7 +2111,7 @@ public partial class FieldsPage : ContentPage
         ChatMessagesStack.Children.Add(border);
     }
 
-    private void AddBotMessageBubble(string text)
+    private void AddBotMessageBubble(string text, bool showEditor = false)
     {
         var label = new Label
         {
@@ -2107,7 +2133,16 @@ public partial class FieldsPage : ContentPage
         border.SetDynamicResource(Border.StrokeProperty, "CardStroke");
         border.Content = label;
 
-        ChatMessagesStack.Children.Add(border);
+        if (!showEditor)
+        {
+            ChatMessagesStack.Children.Add(border);
+            return;
+        }
+
+        var row = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 8 };
+        row.Add(new ListAvatar { Source = "list_avatar_editor.png", VerticalOptions = LayoutOptions.Start });
+        row.Add(border, 1);
+        ChatMessagesStack.Children.Add(row);
     }
 
     private void AddErrorMessageBubble(string text)

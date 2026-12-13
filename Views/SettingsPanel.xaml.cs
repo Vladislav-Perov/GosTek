@@ -352,11 +352,18 @@ public partial class SettingsPanel : ContentView
 
     private async void OnDeleteProfileTapped(object? sender, TappedEventArgs e)
     {
-        if (!await Confirm("Удалить профиль?",
-                "Данные профиля (ФИО, паспорт, УНП и другие) будут стёрты с этого устройства.", "Удалить"))
-            return;
-
-        try {
+        try
+        {
+            var (profiles, _, status) = await ProfileStorage.LoadAllAsync();
+            if (status == ProfileLoadStatus.Failed)
+            {
+                await Alert("Профили недоступны", "Не удалось прочитать список. Повторите попытку позже.", DialogKind.Warning);
+                return;
+            }
+            if (!await Confirm("Удалить все профили?",
+                $"Будут удалены все профили на устройстве ({profiles.Count}) вместе с реквизитами. " +
+                "Для удаления одной записи откройте раздел «Профиль».", "Удалить все профили"))
+                return;
             await ProfileStorage.ClearAsync();
             DataCleared?.Invoke();
             await Alert("Готово", "Все профили удалены.", DialogKind.Success);
@@ -368,7 +375,7 @@ public partial class SettingsPanel : ContentView
     private async void OnDeleteAllTapped(object? sender, TappedEventArgs e)
     {
         if (!await Confirm("Удалить все данные?",
-                "Будут удалены профиль, введённые в формы значения, список недавних шаблонов и временные файлы. " +
+                "Будут удалены все профили, введённые в формы значения, список недавних шаблонов и временные файлы. " +
                 "Уже сохранённые документы останутся на месте.", "Удалить всё"))
             return;
 

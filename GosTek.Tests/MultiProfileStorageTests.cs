@@ -6,14 +6,24 @@ using Xunit;
 namespace GosTek.Tests;
 
 [Collection("ProfileStorageSequential")]
-public class MultiProfileStorageTests
+public class MultiProfileStorageTests : IDisposable
 {
+    public void Dispose()
+    {
+        ProfileRules.LoadAccepted(null);
+        ProfileRules.PreferencesProvider = null;
+    }
+
+    public MultiProfileStorageTests() => ProfileRules.PreferencesProvider = new FakePreferences();
+
     private sealed class MemorySecureStorage : ISecureStorageProvider
     {
         public readonly ConcurrentDictionary<string, string> Store = new(StringComparer.Ordinal);
         public Task<string?> GetAsync(string key) => Task.FromResult(Store.TryGetValue(key, out var val) ? val : null);
+        public bool FailIndexWrite { get; set; }
         public Task SetAsync(string key, string value)
         {
+            if (FailIndexWrite && key == "user_profiles_index_v2") throw new IOException();
             Store[key] = value;
             return Task.CompletedTask;
         }
@@ -37,6 +47,8 @@ public class MultiProfileStorageTests
             Assert.Equal(activeId, single.Id);
             Assert.Equal("Основной", single.Name);
             Assert.Equal("Петров Пётр Петрович", single.Data.FullName);
+            Assert.False(memory.Store.ContainsKey("user_profile_v1"));
+            Assert.Equal(single.Data.FullName, (await ProfileStorage.LoadAsync()).FullName);
             Assert.Equal("191112233", single.Data.Unp);
         }
         finally
@@ -105,11 +117,50 @@ public class MultiProfileStorageTests
         {
             var (_, status) = await ProfileStorage.LoadWithStatusAsync();
             Assert.Equal(ProfileLoadStatus.Failed, status);
-            Assert.True(memory.Store.ContainsKey("user_profiles_index_v2"));
+            await Assert.ThrowsAsync<InvalidDataException>(() => ProfileStorage.SaveAsync(new ProfileData()));
+            await Assert.ThrowsAsync<InvalidDataException>(() => ProfileStorage.CreateProfileAsync("Новый"));
+            Assert.Equal("{broken-json", memory.Store["user_profiles_index_v2"]);
         }
         finally
         {
             ProfileStorage.Provider = previous;
         }
+    }
+
+    [Fact]
+    public async Task IndexWriteFailureDoesNotDeleteProfile()
+    {
+        var memory = new MemorySecureStorage();
+        var previous = ProfileStorage.Provider;
+        ProfileStorage.Provider = memory;
+        try
+        {
+            await ProfileStorage.SaveAsync(new ProfileData(FullName: "Первый"));
+            var second = await ProfileStorage.CreateProfileAsync("Второй", new ProfileData(FullName: "Второй"));
+            memory.FailIndexWrite = true;
+            await Assert.ThrowsAsync<IOException>(() => ProfileStorage.DeleteProfileAsync(second.Id));
+            var state = await ProfileStorage.LoadAllAsync();
+            Assert.Equal(2, state.Profiles.Count);
+            Assert.Equal(second.Id, state.ActiveId);
+            Assert.Equal("Второй", (await ProfileStorage.LoadAsync()).FullName);
+        }
+        finally { ProfileStorage.Provider = previous; }
+    }
+
+    [Fact]
+    public async Task LegacyDataSurvivesFailedMigrationAndCanBeReadAgain()
+    {
+        var memory = new MemorySecureStorage { FailIndexWrite = true };
+        var previous = ProfileStorage.Provider;
+        ProfileStorage.Provider = memory;
+        try
+        {
+            memory.Store["user_profile_v1"] = JsonSerializer.Serialize(new ProfileData(FullName: "До обновления"));
+            Assert.Equal(ProfileLoadStatus.Failed, (await ProfileStorage.LoadAllAsync()).Status);
+            Assert.True(memory.Store.ContainsKey("user_profile_v1"));
+            memory.FailIndexWrite = false;
+            Assert.Equal("До обновления", (await ProfileStorage.LoadAsync()).FullName);
+        }
+        finally { ProfileStorage.Provider = previous; }
     }
 }

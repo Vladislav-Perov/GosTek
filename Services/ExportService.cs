@@ -7,6 +7,7 @@
  */
 using GosTek.Models;
 using GosTek.Views;
+using GosTek.Views.Controls;
 
 namespace GosTek.Services;
 
@@ -157,12 +158,16 @@ public static class ExportService
     {
         var action = SettingsService.AfterSave;
         if (action == AfterSaveAction.Ask) {
-            var choice = await Dialogs.ChoiceAsync(
-                "Документ сохранён", result.Location, DialogKind.Success,
+            var choice = await Dialogs.DocumentSavedAsync(
+                "Документ сохранён", result.Location,
                 new DialogButton("Открыть", DialogButtonStyle.Primary),
                 new DialogButton("Поделиться"),
                 new DialogButton("Закрыть"));
             action = choice switch { 0 => AfterSaveAction.Open, 1 => AfterSaveAction.Share, _ => AfterSaveAction.Nothing };
+        }
+        else
+        {
+            Toast.ShowSavedDocument(Path.GetFileName(result.Location));
         }
         switch (action) {
             case AfterSaveAction.Open: await OpenFileAsync(result.FilePath); break;

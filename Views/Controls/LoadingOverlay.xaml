@@ -8,7 +8,6 @@
 -->
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:vctrl="clr-namespace:GosTek.Views.Controls"
              x:Class="GosTek.Views.Controls.LoadingOverlay"
              x:Name="RootControl"
              IsVisible="False"
@@ -39,26 +38,17 @@
                        HeightRequest="56"
                        IsAnimationPlaying="True"
                        HorizontalOptions="Center"
-                       Margin="0,0,0,4" />
+                       Margin="0,0,0,6" />
 
-                <!-- Анимированный персонаж «Гостик» при загрузке -->
-                <vctrl:MilkMascotView x:Name="LoadingMascot"
-                                      Pose="Work"
-                                      Size="68"
-                                      Animate="True"
-                                      IsVisible="True"
-                                      HorizontalOptions="Center"
-                                      Margin="0,0,0,2" />
-
-                <!-- Стандартный стилизованный спиннер -->
+                <!-- Стандартный стилизованный спиннер (активен, если GIF не задан) -->
                 <ActivityIndicator x:Name="Spinner"
                                    IsRunning="True"
                                    IsVisible="True"
-                                   WidthRequest="28"
-                                   HeightRequest="28"
+                                   WidthRequest="42"
+                                   HeightRequest="42"
                                    Color="{DynamicResource AccentGreen}"
                                    HorizontalOptions="Center"
-                                   Margin="0,0,0,4" />
+                                   Margin="0,0,0,6" />
 
                 <!-- Основной статус процесса -->
                 <Label x:Name="StatusLabel"

@@ -10,8 +10,15 @@ using Xunit;
 
 namespace GosTek.Tests;
 
-public class ProfileRulesTests
+[Collection("ProfileStorageSequential")]
+public class ProfileRulesTests : IDisposable
 {
+    public void Dispose()
+    {
+        ProfileRules.LoadAccepted(null);
+        ProfileRules.PreferencesProvider = null;
+    }
+
     public ProfileRulesTests()
     {
         ProfileRules.PreferencesProvider = new FakePreferences();

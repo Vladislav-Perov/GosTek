@@ -16,6 +16,8 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
 {
     public const int MaxMessageLength = 4000;
     public const int MaxPreviousTextLength = 8000;
+    private readonly GenerationQuota _quota = new(TimeProvider.System);
+    internal int AvailableFor(int count) => _quota.Check(count);
 
     public static TextGenerationService Instance { get; } = new(
         CreateClient(), ReadEndpoint());
@@ -36,6 +38,9 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             previousText?.Length > MaxPreviousTextLength)
             throw new AiAssistantException("Сократите запрос и попробуйте ещё раз.");
 
+        const string reserved = @"\[(?:ФИО|АДРЕС|ТЕЛЕФОН|ПАСПОРТ|СЧЕТ|УНП|EMAIL)(?:_\d+)?\]";
+        if (Regex.IsMatch(message, reserved) || Regex.IsMatch(previousText ?? "", reserved))
+            throw new AiAssistantException("Уберите служебные обозначения маскирования в квадратных скобках.");
         var safeMessage = PrivacyMasker.Mask(message, out var replacements, out var suspicious, numbered: true);
         string? safePrevious = null;
         if (!string.IsNullOrWhiteSpace(previousText))
@@ -69,7 +74,19 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             var payload = JsonSerializer.SerializeToUtf8Bytes(request.Payload, TextGenerationJsonContext.Default.GenerationRequest);
             using var content = new ByteArrayContent(payload);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            cancellationToken.ThrowIfCancellationRequested();
+            _quota.Check(1, consume: true);
             using var response = await client.PostAsync(endpoint, content, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                var retry = response.Headers.RetryAfter;
+                var delay = retry?.Delta ?? retry?.Date - DateTimeOffset.UtcNow ?? TimeSpan.FromMinutes(1);
+                delay = TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds, 1, 86400));
+                _quota.Pause(delay);
+                throw new GenerationUnavailableException(GenerationQuota.WaitMessage(delay) + " HTTP 429.");
+            }
+            if ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout)
+                throw new GenerationUnavailableException(DescribeHttpFailure(response));
             if (!response.IsSuccessStatusCode)
                 throw new AiAssistantException(DescribeHttpFailure(response));
 
@@ -90,11 +107,12 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new AiAssistantException("Сервис не ответил вовремя. Поле можно заполнить вручную.");
+            throw new GenerationUnavailableException("Сервис не ответил вовремя. Поле можно заполнить вручную.");
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            throw new AiAssistantException("Не удалось связаться с сервером генерации. Проверьте подключение. Поле можно заполнить вручную.");
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new GenerationUnavailableException("Не удалось связаться с сервером генерации. Проверьте подключение. Поле можно заполнить вручную.");
         }
         catch (JsonException)
         {
@@ -110,7 +128,6 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             HttpStatusCode.BadRequest => "Сервер отклонил запрос. Попробуйте короткое сообщение.",
             HttpStatusCode.Forbidden => "Доступ к серверу генерации отклонён.",
             HttpStatusCode.RequestEntityTooLarge => "Запрос слишком большой. Сократите текст.",
-            HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите попытку позже.",
             HttpStatusCode.GatewayTimeout => "Сервер не дождался ответа модели. Попробуйте ещё раз.",
             _ => "Генерация текста сейчас недоступна. Поле можно заполнить вручную."
         };
@@ -127,11 +144,9 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             return null;
         return Regex.Replace(value, @"\[[^\[\]\r\n]+\]", match =>
         {
-            if (request.Replacements.TryGetValue(match.Value, out var original))
-                return original;
             if (request.Payload.Message.Contains(match.Value, StringComparison.Ordinal) ||
                 request.Payload.PreviousText?.Contains(match.Value, StringComparison.Ordinal) == true)
-                return match.Value;
+                return request.Replacements.GetValueOrDefault(match.Value, match.Value);
             throw new AiAssistantException(
                 "В ответе появились новые обозначения в квадратных скобках. Уточните запрос и повторите попытку.");
         });
@@ -142,9 +157,11 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         var handler = new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
+            ConnectTimeout = TimeSpan.FromSeconds(8),
             ConnectCallback = ConnectWithIpv4PreferenceAsync
         };
-        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        // До 8 с на соединение, 6 + 10 с на модели и запас на передачу ответа.
+        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
     }
 
     private static async ValueTask<Stream> ConnectWithIpv4PreferenceAsync(

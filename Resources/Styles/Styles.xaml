@@ -104,38 +104,19 @@
         <Setter Property="FontFamily" Value="InterUi" />
         <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="BackgroundColor" Value="{DynamicResource SecondaryAction}" />
-        <Setter Property="BorderColor" Value="{DynamicResource CardStroke}" />
-        <Setter Property="BorderWidth" Value="1" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontAttributes" Value="Bold" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ButtonCornerRadius}" />
-        <Setter Property="Padding" Value="15, 9" />
-        <Setter Property="MinimumHeightRequest" Value="40" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="14, 8" />
+        <Setter Property="MinimumHeightRequest" Value="38" />
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
-                    <VisualState x:Name="Normal">
-                        <VisualState.Setters>
-                            <Setter Property="Opacity" Value="1.0" />
-                            <Setter Property="Scale" Value="1.0" />
-                        </VisualState.Setters>
-                    </VisualState>
-                    <VisualState x:Name="PointerOver">
-                        <VisualState.Setters>
-                            <Setter Property="Opacity" Value="0.92" />
-                        </VisualState.Setters>
-                    </VisualState>
-                    <VisualState x:Name="Pressed">
-                        <VisualState.Setters>
-                            <Setter Property="Opacity" Value="0.84" />
-                            <Setter Property="Scale" Value="0.98" />
-                        </VisualState.Setters>
-                    </VisualState>
+                    <VisualState x:Name="Normal" />
                     <VisualState x:Name="Disabled">
                         <VisualState.Setters>
                             <Setter Property="TextColor" Value="{DynamicResource TextSecondary}" />
                             <Setter Property="BackgroundColor" Value="{DynamicResource CardStroke}" />
-                            <Setter Property="Opacity" Value="0.65" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -175,22 +156,12 @@
                         <VisualState.Setters>
                             <Setter Property="BackgroundColor" Value="{DynamicResource CardBg}" />
                             <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
-                            <Setter Property="Scale" Value="1.0" />
-                            <Setter Property="Opacity" Value="1.0" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState Name="PointerOver">
                         <VisualState.Setters>
                             <Setter Property="BackgroundColor" Value="{DynamicResource CardHoverBg}" />
                             <Setter Property="Stroke" Value="{DynamicResource AccentGreen}" />
-                        </VisualState.Setters>
-                    </VisualState>
-                    <VisualState Name="Pressed">
-                        <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="{DynamicResource CardHoverBg}" />
-                            <Setter Property="Stroke" Value="{DynamicResource BrandGreen}" />
-                            <Setter Property="Scale" Value="0.99" />
-                            <Setter Property="Opacity" Value="0.94" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -206,20 +177,11 @@
                     <VisualState Name="Normal">
                         <VisualState.Setters>
                             <Setter Property="BackgroundColor" Value="{DynamicResource ActionBg}" />
-                            <Setter Property="Scale" Value="1.0" />
-                            <Setter Property="Opacity" Value="1.0" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState Name="PointerOver">
                         <VisualState.Setters>
                             <Setter Property="BackgroundColor" Value="{DynamicResource ActionHoverBg}" />
-                        </VisualState.Setters>
-                    </VisualState>
-                    <VisualState Name="Pressed">
-                        <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="{DynamicResource ActionHoverBg}" />
-                            <Setter Property="Scale" Value="0.98" />
-                            <Setter Property="Opacity" Value="0.92" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>

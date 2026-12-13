@@ -89,7 +89,7 @@
                                 <TapGestureRecognizer Tapped="OnTabSettingsTapped" />
                             </Border.GestureRecognizers>
                             <HorizontalStackLayout HorizontalOptions="Center" Spacing="6" VerticalOptions="Center">
-                                <vctrl:IconView x:Name="TabSettingsIcon" Icon="settings" IconColor="ActionText" Size="19" VerticalOptions="Center" />
+                                <vctrl:IconView x:Name="TabSettingsIcon" Icon="silhouette_settings" IconColor="ActionText" Size="19" VerticalOptions="Center" />
                                 <Label x:Name="TabSettingsLabel"
                                        Text="Параметры"
                                        FontSize="15"
@@ -109,7 +109,7 @@
                                 <TapGestureRecognizer Tapped="OnTabPreviewTapped" />
                             </Border.GestureRecognizers>
                             <HorizontalStackLayout HorizontalOptions="Center" Spacing="6" VerticalOptions="Center">
-                                <vctrl:IconView x:Name="TabPreviewIcon" Icon="eye" IconColor="TextSecondary" Size="19" VerticalOptions="Center" />
+                                <vctrl:IconView x:Name="TabPreviewIcon" Icon="silhouette_preview" IconColor="TextSecondary" Size="19" VerticalOptions="Center" />
                                 <Label x:Name="TabPreviewLabel"
                                        Text="Лист А4"
                                        FontSize="15"
@@ -791,7 +791,7 @@
                                     WidthRequest="36"
                                     HeightRequest="36"
                                     VerticalOptions="Center">
-                                <vctrl:IconView Icon="eye"
+                                <vctrl:IconView Icon="silhouette_preview"
                                                 IconColor="BrandGreen"
                                                 Size="22"
                                                 HorizontalOptions="Center"
@@ -940,7 +940,7 @@
                             <TapGestureRecognizer Tapped="OnSaveTapped" />
                         </Border.GestureRecognizers>
                         <HorizontalStackLayout HorizontalOptions="Center" Spacing="8">
-                            <vctrl:IconView Icon="save"
+                            <vctrl:IconView Icon="silhouette_save"
                                             IconColor="ActionText"
                                             Size="20"
                                             VerticalOptions="Center" />

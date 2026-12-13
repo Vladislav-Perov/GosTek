@@ -10,6 +10,7 @@ test("writing task reaches the provider with Belarusian and comment instructions
   mockProvider(t, { text: "Яўных супярэчнасцей няма.", question: null }, data => { messages = data.messages; });
   const response = await worker.fetch(request({ kind: "document_text", message }), env);
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-GosTek-Provider"), "primary");
   assert.match(messages[0].content, /па-беларуску/);
   assert.match(messages[0].content, /только комментарий/);
   assert.equal(JSON.parse(messages[1].content).message, message);
@@ -127,4 +128,42 @@ test("falls back to Workers AI after Groq rejects the request", async t => {
   const response = await worker.fetch(request({ message: "My bus broke down", kind: "explanation" }), backup);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { text: "I was late due to a bus breakdown.", question: null });
+  assert.equal(response.headers.get("X-GosTek-Provider"), "fallback");
+});
+
+test("connection loss falls back once and reports the winning provider", async t => {
+  const primary = t.mock.method(globalThis, "fetch", async () => { throw new TypeError("disconnected"); });
+  const run = t.mock.fn(async () => ({ response: { text: "Встреча перенесена.", question: "" } }));
+  const response = await worker.fetch(request({ message: "Перенесли встречу", kind: "document_text" }),
+    { ...env, AI: { run } });
+  assert.equal(response.headers.get("X-GosTek-Provider"), "fallback");
+  assert.equal(primary.mock.callCount(), 1);
+  assert.equal(run.mock.callCount(), 1);
+});
+
+test("backup quota stops inference and returns a waiting period", async t => {
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }));
+  const run = t.mock.fn();
+  const response = await worker.fetch(request({ message: "Пример", kind: "document_text" }),
+    { ...env, AI: { run }, FALLBACK_LIMIT: { limit: async () => ({ success: false }) } });
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("Retry-After"), "60");
+  assert.equal(run.mock.callCount(), 0);
+});
+
+test("primary timeout switches to backup and backup timeout returns 504", async t => {
+  const deadlines = [];
+  t.mock.method(AbortSignal, "timeout", ms => {
+    deadlines.push(ms);
+    const timer = new AbortController();
+    setTimeout(() => timer.abort(), 5);
+    return timer.signal;
+  });
+  t.mock.method(globalThis, "fetch", (_, { signal }) => new Promise((_, reject) =>
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true })));
+  const run = t.mock.fn(() => new Promise(() => {}));
+  const response = await worker.fetch(request({ message: "Текст", kind: "document_text" }), { ...env, AI: { run } });
+  assert.equal(response.status, 504);
+  assert.deepEqual(deadlines, [6000, 10000]);
+  assert.equal(run.mock.callCount(), 1);
 });

@@ -41,21 +41,26 @@ public partial class MainPage : ContentPage, IQueryAttributable
         var template = _recentDraft is { } draft ? TemplateCatalog.Find(draft.Id) : null;
         if (template is null)
         {
+            bool firstSelection = !TemplatesPage.HasRecentSelection;
+            DashboardAvatar.Source = firstSelection ? "list_avatar_welcome.png" : "list_avatar_standard.png";
             DashboardStatus.Text = "Новый документ";
             DashboardTitle.Text = "Подготовьте документ по шаблону";
             DashboardHint.Text = "Выберите шаблон и сохраните готовый файл в Word или PDF.";
-            DashboardAction.Text = "Создать документ";
+            DashboardAction.Text = firstSelection ? "Выбрать шаблон" : "Создать документ";
+            DashboardAction.ImageSource = null;
             DashboardHelper.IsVisible = false;
             return;
         }
 
         var values = DraftStore.For(template.Id);
+        DashboardAvatar.Source = "list_avatar_bookmark.png";
         int remaining = template.Fields.Count(field => !field.IsOptional &&
             (!values.TryGetValue(field.Id, out var value) || string.IsNullOrWhiteSpace(value)));
         DashboardStatus.Text = "Текущий черновик";
         DashboardTitle.Text = _recentDraft?.Title ?? template.Title.Replace('_', ' ');
         DashboardHint.Text = remaining == 0 ? "Обязательные поля заполнены" : $"Обязательных полей осталось: {remaining}";
         DashboardAction.Text = "Продолжить";
+        DashboardAction.ImageSource = "silhouette_draft_light.png";
         DashboardHelper.IsVisible = SettingsService.ShowFieldHelp && remaining > 0;
         DashboardHelper.SetMissingFieldAvailable(remaining > 0);
     }

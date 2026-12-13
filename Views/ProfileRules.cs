@@ -222,7 +222,7 @@ public static class ProfileRules
 
     // ===== Значения, сохранённые вопреки ошибке =====
     public static IPreferences? PreferencesProvider { get; set; }
-    private static IPreferences Prefs => PreferencesProvider ?? Preferences.Default;
+    internal static IPreferences Prefs => PreferencesProvider ?? Preferences.Default;
 
     private static string AcceptKey(ProfileField f) => "accepted_" + f;
 
@@ -243,35 +243,10 @@ public static class ProfileRules
 
     public static IReadOnlyCollection<ProfileField> GetAccepted() => _acceptedFields.ToList();
 
-    private static bool IsAccepted(ProfileField field)
-    {
-        if (PreferencesProvider != null)
-            return PreferencesProvider.Get(AcceptKey(field), false);
+    private static bool IsAccepted(ProfileField field) => _acceptedFields.Contains(field);
 
-        return _acceptedFields.Contains(field);
-    }
-
-    /// <summary>Запомнить значения полей с ошибками как принятые пользователем; у остальных полей отметка снимается.</summary>
-    public static void SetAccepted(ProfileData p, IEnumerable<ProfileField> withErrors)
-    {
-        var set = withErrors.ToHashSet();
-        _acceptedFields.Clear();
-        foreach (var f in set)
-            _acceptedFields.Add(f);
-
-        foreach (var field in All) {
-            if (set.Contains(field))
-                Prefs.Set(AcceptKey(field), true);
-            else
-                Prefs.Remove(AcceptKey(field));
-        }
-    }
-
-    public static void ForgetAccepted(ProfileField field)
-    {
-        _acceptedFields.Remove(field);
-        Prefs.Remove(AcceptKey(field));
-    }
+    // Подтверждения хранятся в записи выбранного профиля. Общие флаги нужны только для миграции.
+    public static void ForgetAccepted(ProfileField field) => _acceptedFields.Remove(field);
 
     public static void ForgetAccepted()
     {

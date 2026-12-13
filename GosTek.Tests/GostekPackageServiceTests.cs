@@ -265,4 +265,31 @@ public class GostekPackageServiceTests
         Assert.True(configured);
         Assert.Equal(1u, selectedIndex);
     }
+
+    [Fact]
+    public async Task FailedPackageRestoresOverwrittenDocumentAndRemovesAddedDocument()
+    {
+        var root = Directory.CreateTempSubdirectory("gostek-rollback-").FullName;
+        try
+        {
+            var target = Path.Combine(root, "templates");
+            var original = Path.Combine(target, "a.docx");
+            CreateValidDocx(original, "Старый текст");
+            var before = File.ReadAllBytes(original);
+            var source = Path.Combine(root, "new.docx");
+            CreateValidDocx(source, "Новый текст");
+            using var buffer = new MemoryStream();
+            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+                foreach (var name in new[] { "templates/a.docx", "templates/b.docx", "templates/blocked/c.docx" })
+                    zip.CreateEntryFromFile(source, name);
+            buffer.Position = 0;
+            File.WriteAllText(Path.Combine(target, "blocked"), "Файл вместо каталога");
+            var rules = new CustomRulesService(Path.Combine(root, "rules.json"));
+            await Assert.ThrowsAnyAsync<IOException>(() =>
+                GostekPackageService.ImportPackageAsync(buffer, target, rules, PackageConflictMode.Overwrite));
+            Assert.Equal(before, File.ReadAllBytes(original));
+            Assert.False(File.Exists(Path.Combine(target, "b.docx")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

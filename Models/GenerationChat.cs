@@ -12,11 +12,30 @@ public sealed class GenerationChat
 {
     private readonly List<ChatVariant> _variants = [];
     public IReadOnlyList<ChatVariant> Variants => _variants;
-    public string Draft { get; set; } = "";
+    internal ChatRequest? Failed { get; private set; }
+    public string Draft
+    {
+        get;
+        set
+        {
+            if (field != value) Failed = null;
+            field = value;
+        }
+    } = "";
     public string? Pending { get; private set; }
     public string? Selected { get; private set; }
     private string Prefix => Pending is null ? "" : $"{Pending}\nУточнение: ";
-    public WritingOptions Options { get; set; } = new();
+    public WritingOptions Options
+    {
+        get;
+        set
+        {
+            if (field != value) Failed = null;
+            field = value;
+        }
+    } = new();
+    internal void RememberFailure(ChatRequest request, int offset) =>
+        Failed = request with { Index = request.Index + offset };
     public int Remaining => Services.TextGenerationService.MaxMessageLength - Prefix.Length - Draft.Length - Options.Reserved;
 
     public ChatRequest Compose(bool revision) =>
@@ -33,6 +52,7 @@ public sealed class GenerationChat
 
     public void Select(string? text)
     {
+        Failed = null;
         Pending = null;
         Selected = text;
     }

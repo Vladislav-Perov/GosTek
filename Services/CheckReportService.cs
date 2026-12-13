@@ -1,54 +1,16 @@
-/*
- * ==============================================================================
- * НАЗНАНИЕ: Расчёт индекса соответствия ГОСТ (%) и формирование текстовой справки о проверке
- * СОДЕРЖИМОЕ: CheckReportService
- * ЗАВИСИМОСТИ: GosTek.Models.CheckIssue, GosTek.Models.RuleSet, GosTek.Services.DocumentInfo
- * ==============================================================================
- */
 using System.Text;
 using GosTek.Models;
 
 namespace GosTek.Services;
 
-/// <summary>
-/// Вычисляет индекс соответствия документа правилам ГОСТ (0–100%)
-/// и формирует структурированную справку о проверке и применённых исправлениях.
-/// </summary>
 public static class CheckReportService
 {
-    public static int CalculateComplianceScore(IReadOnlyList<CheckIssue>? issues)
-    {
-        if (issues is null || issues.Count == 0)
-            return 100;
-
-        double penalty = 0;
-        bool hasImportant = false;
-
-        foreach (var issue in issues)
-        {
-            int count = Math.Max(1, issue.AffectedCount ?? issue.Items?.Count ?? 1);
-            if (issue.Severity == IssueSeverity.Important)
-            {
-                hasImportant = true;
-                penalty += 14.0 + Math.Min(6.0, (count - 1) * 1.0);
-            }
-            else
-            {
-                penalty += 6.0 + Math.Min(4.0, (count - 1) * 0.5);
-            }
-        }
-
-        int score = Math.Clamp((int)Math.Round(100.0 - penalty), 0, 100);
-        return hasImportant ? Math.Min(score, 95) : Math.Min(score, 98);
-    }
-
     public static string BuildReport(
         string fileName,
         RuleSet ruleSet,
         DocumentInfo info,
         long fileSizeBytes,
-        int initialScore,
-        int currentScore,
+        int initialGroups,
         IReadOnlyList<string> appliedFixes,
         IReadOnlyList<CheckIssue> remainingIssues,
         int hiddenCount = 0,
@@ -71,11 +33,8 @@ public static class CheckReportService
         sb.AppendLine($"Дата проверки: {when:dd.MM.yyyy HH:mm}");
         sb.AppendLine($"Стандарт / правило: {ruleSet.Title}");
 
-        if (appliedFixes.Count > 0 || initialScore != currentScore)
-            sb.AppendLine($"Индекс соответствия: Было {initialScore}% → Стало {currentScore}%");
-        else
-            sb.AppendLine($"Индекс соответствия: {currentScore}%");
-
+        sb.AppendLine($"Группы замечаний. Было {initialGroups}, осталось {remainingIssues.Count}.");
+        sb.AppendLine(Summary(remainingIssues));
         sb.AppendLine();
         sb.AppendLine("Применённые автоматические исправления:");
         if (appliedFixes.Count == 0)
@@ -130,5 +89,12 @@ public static class CheckReportService
         var diff = issue.HasDiff ? $" ({issue.Actual ?? "—"} → {issue.Expected ?? "—"})" : "";
         var where = string.IsNullOrWhiteSpace(issue.Where) ? "" : $" [{issue.Where}]";
         sb.AppendLine($"  • [{severity}] {issue.Title}{diff}{where}");
+    }
+
+    public static string Summary(IReadOnlyList<CheckIssue> issues)
+    {
+        if (issues.Count == 0) return "По выбранным правилам замечаний нет.";
+        var important = issues.Count(i => i.Severity == IssueSeverity.Important);
+        return $"Важных групп: {important}. Остальных: {issues.Count - important}.";
     }
 }

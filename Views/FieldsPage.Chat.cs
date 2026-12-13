@@ -49,8 +49,8 @@ public partial class FieldsPage
         {
             var explanation = field.Field.TextGeneration == TextGenerationKind.Explanation;
             AddBotMessageBubble(explanation
-                ? "Я Гостик. Помогу составить объяснительную. Расскажите, что произошло и почему."
-                : "Я Гостик. Помогу подготовить текст для этого поля. Укажите вид документа и опишите ситуацию.");
+                ? "Я Ліст. Помогу составить объяснительную. Расскажите, что произошло и почему."
+                : "Я Ліст. Помогу подготовить текст для этого поля. Укажите вид документа и опишите ситуацию.");
             panel.Messages.Add(ChatCaption(WritingOptions.Hint(GetDisplayLabel(field.Field.Label),
                 field.Field.TextGeneration!.Value)));
             panel.Messages.Add(ChatCaption("Примеры запросов"));
@@ -132,15 +132,17 @@ public partial class FieldsPage
         var chat = _panel.Chat;
         ChatOptionsButton.Text = chat.Options == new WritingOptions() ? "Параметры"
             : $"{Tasks[(int)chat.Options.Mode]} · ×{chat.Options.Count}";
-        ChatInput.Placeholder = chat.Pending is not null ? "Ответьте на вопрос Гостика"
+        ChatInput.Placeholder = chat.Pending is not null ? "Ответьте на вопрос Ліста"
             : chat.Options.Mode != WritingMode.Compose && chat.Selected is null ? "Введите исходный текст"
             : chat.Selected is not null ? "Что изменить в этом варианте?" : "Опишите ситуацию";
         ChatCounter.Text = chat.Remaining >= 0 ? $"Осталось {chat.Remaining}" : $"Сократите на {-chat.Remaining}";
         ChatCounter.SetDynamicResource(Label.TextColorProperty, chat.Remaining < 0 ? "BadColor" : "TextSecondary");
         ChatHistoryButton.IsVisible = chat.Variants.Count > 0;
         ChatHistoryButton.Text = $"Варианты ({chat.Variants.Count})";
-        ChatResetButton.IsVisible = chat.Pending is not null || chat.Selected is not null;
-        SendButton.IsEnabled = _chatRequestCts is null && chat.Remaining >= 0 && !string.IsNullOrWhiteSpace(chat.Draft);
+        ChatResetButton.IsVisible = chat.Pending is not null || chat.Selected is not null || chat.Failed is not null;
+        SendButton.Text = chat.Failed is null ? "Отправить" : "Повторить";
+        SendButton.IsEnabled = _chatRequestCts is null && (chat.Failed is not null ||
+            (chat.Remaining >= 0 && !string.IsNullOrWhiteSpace(chat.Draft)));
     }
 
     private void OnChatInputChanged(object? sender, TextChangedEventArgs e)
@@ -166,7 +168,7 @@ public partial class FieldsPage
             var line = v.Text.ReplaceLineEndings(" ");
             return $"{i + 1}. " + (line.Length <= 36 ? line : line[..35] + "…");
         }).ToArray();
-        int index = await Dialogs.OptionsAsync("Варианты Гостика", options);
+        int index = await Dialogs.OptionsAsync("Варианты Ліста", options);
         if (index >= 0 && ReferenceEquals(panel, _panel) && index < panel.Anchors.Count)
             await ChatScrollView.ScrollToAsync(panel.Anchors[index], ScrollToPosition.Start, true);
     }

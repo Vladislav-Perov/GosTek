@@ -413,7 +413,7 @@
                                     <TapGestureRecognizer Tapped="OnTabPreviewTapped" />
                                 </Border.GestureRecognizers>
                                 <HorizontalStackLayout HorizontalOptions="Center" Spacing="6">
-                                    <vctrl:IconView Icon="eye" IconColor="BrandGreen" Size="20" VerticalOptions="Center" />
+                                    <vctrl:IconView Icon="silhouette_preview" IconColor="BrandGreen" Size="20" VerticalOptions="Center" />
                                     <Label x:Name="TabPreviewLabel"
                                            Text="Предпросмотр А4"
                                            FontSize="15"
@@ -546,7 +546,7 @@
                                 <VerticalStackLayout Spacing="10">
                                     <Grid ColumnDefinitions="*, Auto">
                                         <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                            <vctrl:IconView Icon="settings" IconColor="BrandGreen" Size="20" VerticalOptions="Center" />
+                                            <vctrl:IconView Icon="silhouette_settings" IconColor="BrandGreen" Size="20" VerticalOptions="Center" />
                                             <Label Text="Параметры оформления ГОСТ" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
                                         </HorizontalStackLayout>
                                         <Label Grid.Column="1"
@@ -692,7 +692,7 @@
                                     <TapGestureRecognizer Tapped="OnExportGostDocxTapped" />
                                 </Border.GestureRecognizers>
                                 <HorizontalStackLayout HorizontalOptions="Center" Spacing="10">
-                                    <vctrl:IconView Icon="download"
+                                    <vctrl:IconView Icon="silhouette_save"
                                                     IconColor="ActionText"
                                                     Size="22"
                                                     VerticalOptions="Center" />

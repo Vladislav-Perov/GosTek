@@ -22,22 +22,18 @@ public partial class AppTabBar : ContentView
 
     private static readonly Tab[] TabList =
     {
-        new("home",      "house",      "Главная",  "//MainPage"),
-        new("templates", "files", "Шаблоны",  "//TemplatesPage"),
-        new("scan",      "scan-line", "Оцифровка",     "//ScanPage"),
-        new("check",     "clipboard-check",     "Проверка", "//CheckPage"),
-        new("profile",   "user-round",   "Профиль",  "//ProfilePage"),
+        new("home",      "silhouette_home",      "Главная",   "//MainPage"),
+        new("templates", "silhouette_templates", "Шаблоны",   "//TemplatesPage"),
+        new("scan",      "silhouette_scan",      "Оцифровка", "//ScanPage"),
+        new("check",     "silhouette_check",     "Проверка",  "//CheckPage"),
+        new("profile",   "silhouette_profile",   "Профиль",   "//ProfilePage"),
     };
 
     private static readonly Tab[] WindowsTabList =
-    {
-        new("home",      "house",           "Главная",   "//MainPage"),
-        new("templates", "files",           "Шаблоны",   "//TemplatesPage"),
-        new("scan",      "scan-line",       "Оцифровка", "//ScanPage"),
-        new("check",     "clipboard-check", "Проверка",  "//CheckPage"),
-        new("profile",   "user-round",      "Профиль",   "//ProfilePage"),
-        new("settings",  "settings-2",      "Настройки", "//SettingsPage"),
-    };
+    [
+        ..TabList,
+        new("settings", "silhouette_settings", "Настройки", "//SettingsPage"),
+    ];
 
     public static readonly BindableProperty ActiveTabProperty = BindableProperty.Create(
         nameof(ActiveTab), typeof(string), typeof(AppTabBar), string.Empty,
@@ -49,7 +45,7 @@ public partial class AppTabBar : ContentView
         set => SetValue(ActiveTabProperty, value);
     }
 
-    private readonly List<(string Key, Border Border, IconView Icon, Label Label, BoxView? Indicator)> _tabViews = new();
+    private readonly List<(string Key, Border Border, Label Label, BoxView? Indicator)> _tabViews = new();
     private string? _hoveredKey;
 
     internal const int WindowsRailWidth = 214;
@@ -118,12 +114,12 @@ public partial class AppTabBar : ContentView
         for (int i = 0; i < TabList.Length; i++)
         {
             var tab = TabList[i];
-            var (border, icon, label) = CreateAndroidTab(tab);
+            var (border, label) = CreateAndroidTab(tab);
             Grid.SetColumn(border, i);
 
             TabsGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             TabsGrid.Children.Add(border);
-            _tabViews.Add((tab.Key, border, icon, label, null));
+            _tabViews.Add((tab.Key, border, label, null));
         }
     }
 
@@ -132,9 +128,9 @@ public partial class AppTabBar : ContentView
         for (int i = 0; i < WindowsTabList.Length; i++)
         {
             var tab = WindowsTabList[i];
-            var (border, icon, label, indicator) = CreateWindowsRailTab(tab);
+            var (border, label, indicator) = CreateWindowsRailTab(tab);
             WindowsTabsStack.Children.Add(border);
-            _tabViews.Add((tab.Key, border, icon, label, indicator));
+            _tabViews.Add((tab.Key, border, label, indicator));
         }
     }
 
@@ -144,13 +140,12 @@ public partial class AppTabBar : ContentView
         ApplyStates();
     }
 
-    private (Border Border, IconView Icon, Label Label) CreateAndroidTab(Tab tab)
+    private (Border Border, Label Label) CreateAndroidTab(Tab tab)
     {
         var icon = new IconView
         {
             Icon = tab.IconKey,
             Size = 24,
-            IconColor = "TextSecondary",
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center,
         };
@@ -179,16 +174,15 @@ public partial class AppTabBar : ContentView
         };
 
         AttachGestures(border, tab);
-        return (border, icon, label);
+        return (border, label);
     }
 
-    private (Border Border, IconView Icon, Label Label, BoxView Indicator) CreateWindowsRailTab(Tab tab)
+    private (Border Border, Label Label, BoxView Indicator) CreateWindowsRailTab(Tab tab)
     {
         var icon = new IconView
         {
             Icon = tab.IconKey,
-            Size = 20,
-            IconColor = "TextSecondary",
+            Size = 24,
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center,
         };
@@ -204,16 +198,15 @@ public partial class AppTabBar : ContentView
         {
             ColumnDefinitions =
             {
-                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(new GridLength(34)),
                 new ColumnDefinition(GridLength.Star),
             },
-            ColumnSpacing = 12,
+            ColumnSpacing = 11,
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Center,
             Children = { icon }
         };
 
-        Grid.SetColumn(icon, 0);
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);
 
@@ -227,8 +220,9 @@ public partial class AppTabBar : ContentView
             InputTransparent = true,
             IsVisible = false
         };
-        indicator.SetDynamicResource(BoxView.ColorProperty, "AccentGreen");
-        grid.Margin = new Thickness(12, 0);
+        indicator.Margin = new Thickness(1, 0);
+        indicator.SetDynamicResource(BoxView.ColorProperty, "RailIndicator");
+        grid.Margin = new Thickness(10, 0, 8, 0);
 
         var border = new Border
         {
@@ -239,7 +233,7 @@ public partial class AppTabBar : ContentView
         };
 
         AttachGestures(border, tab);
-        return (border, icon, label, indicator);
+        return (border, label, indicator);
     }
 
     private void AttachGestures(Border border, Tab tab)
@@ -283,7 +277,7 @@ public partial class AppTabBar : ContentView
 
     private void ApplyStates()
     {
-        foreach (var (key, border, icon, label, indicator) in _tabViews)
+        foreach (var (key, border, label, indicator) in _tabViews)
         {
             bool active = key == ActiveTab;
             bool hover = key == _hoveredKey;
@@ -292,13 +286,8 @@ public partial class AppTabBar : ContentView
             {
                 indicator.IsVisible = active;
                 border.SetDynamicResource(VisualElement.BackgroundProperty,
-                    hover ? "RailHoverBrush" : "RailIdleBrush");
-                if (key == "home")
-                    icon.Icon = ThemeService.IsDark ? "house" : "house-filled";
-                var railText = active ? "RailSelectedText" : hover ? "RailTextPrimary" : "RailTextSecondary";
-                label.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
-                icon.IconColor = railText;
-                label.SetDynamicResource(Label.TextColorProperty, railText);
+                    !active && hover ? "RailHoverBrush" : "RailIdleBrush");
+                label.SetDynamicResource(Label.TextColorProperty, "RailText");
                 continue;
             }
 
@@ -306,24 +295,17 @@ public partial class AppTabBar : ContentView
             {
                 border.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
                 border.BackgroundColor = Colors.Transparent;
-                if (key == "home")
-                    icon.Icon = ThemeService.IsDark ? "house" : "house-filled";
-                icon.IconColor = "BrandGreen";
                 label.SetDynamicResource(Label.TextColorProperty, "BrandGreen");
             }
             else if (hover)
             {
                 border.SetDynamicResource(VisualElement.BackgroundColorProperty, "CardHoverBg");
-                icon.IconColor = "TextPrimary";
                 label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
             }
             else
             {
                 border.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
                 border.BackgroundColor = Colors.Transparent;
-                if (key == "home")
-                    icon.Icon = "house";
-                icon.IconColor = "TextSecondary";
                 label.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
             }
 

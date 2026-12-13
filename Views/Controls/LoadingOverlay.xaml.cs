@@ -63,8 +63,6 @@ public partial class LoadingOverlay : ContentView
                         control.AnimatedGifImage.Source = source;
                         control.AnimatedGifImage.IsVisible = source != null;
                     }
-                    if (control.LoadingMascot != null)
-                        control.LoadingMascot.IsVisible = source == null;
                     if (control.Spinner != null)
                         control.Spinner.IsVisible = source == null;
                 }

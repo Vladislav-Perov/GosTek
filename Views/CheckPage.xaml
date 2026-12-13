@@ -220,9 +220,18 @@
                         Padding="20, 24"
                         Margin="0, 4">
                     <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
-                        <vctrl:MilkMascotView Pose="Inspect"
-                                              Size="82"
-                                              HorizontalOptions="Center" />
+                        <Border BackgroundColor="{DynamicResource IconBoxBg}"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 16"
+                                WidthRequest="56"
+                                HeightRequest="56"
+                                HorizontalOptions="Center">
+                            <vctrl:IconView Icon="shield"
+                                            IconColor="BrandGreen"
+                                            Size="26"
+                                            HorizontalOptions="Center"
+                                            VerticalOptions="Center" />
+                        </Border>
 
                         <Label Text="Локальная проверка документа по ГОСТ"
                                FontSize="16.5"
@@ -240,53 +249,15 @@
 
                 <!-- Результат проверки: список замечаний со скроллом -->
                 <VerticalStackLayout x:Name="ResultPanel" IsVisible="False" Spacing="14">
-                    <HorizontalStackLayout HorizontalOptions="End" Spacing="8">
-                        <Button x:Name="ReportButton"
-                                Text="Справка о проверке"
-                                Clicked="OnReportClicked" />
-                        <Button Text="Закрыть документ"
-                                Clicked="OnCloseDocumentClicked" />
-                    </HorizontalStackLayout>
-
-                    <!-- Индекс соответствия ГОСТ -->
-                    <Border BackgroundColor="{DynamicResource CardBg}"
-                            Stroke="{DynamicResource CardStroke}"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 16"
-                            Padding="16, 12">
-                        <VerticalStackLayout Spacing="8">
-                            <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12" VerticalOptions="Center">
-                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                    <Label Text="Индекс соответствия ГОСТ"
-                                           FontSize="16"
-                                           FontAttributes="Bold"
-                                           TextColor="{DynamicResource TextPrimary}" />
-                                    <Label x:Name="ComplianceHintLabel"
-                                           Text="100%"
-                                           FontSize="13.5"
-                                           TextColor="{DynamicResource TextSecondary}" />
-                                </VerticalStackLayout>
-                                <Border x:Name="ComplianceBadge"
-                                        Grid.Column="1"
-                                        BackgroundColor="{DynamicResource IconBoxBg}"
-                                        StrokeThickness="0"
-                                        StrokeShape="RoundRectangle 10"
-                                        Padding="12, 6"
-                                        VerticalOptions="Center">
-                                    <Label x:Name="ComplianceScoreLabel"
-                                           Text="100%"
-                                           FontSize="17"
-                                           FontAttributes="Bold"
-                                           TextColor="{DynamicResource BrandGreen}"
-                                           VerticalOptions="Center" />
-                                </Border>
-                            </Grid>
-                            <ProgressBar x:Name="ComplianceProgress"
-                                         Progress="1"
-                                         ProgressColor="{DynamicResource BrandGreen}" />
-                        </VerticalStackLayout>
-                    </Border>
-
+                    <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween">
+                        <Button Text="Справка о проверке" Clicked="OnReportClicked" />
+                        <Button Text="Закрыть документ" Clicked="OnCloseDocumentClicked" />
+                    </FlexLayout>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Оценка оформления" FontSize="16" FontAttributes="Bold"
+                               TextColor="{DynamicResource TextPrimary}" />
+                        <Label x:Name="ComplianceHintLabel" FontSize="14" TextColor="{DynamicResource TextSecondary}" />
+                    </VerticalStackLayout>
                     <Label x:Name="StatusLabel"
                            IsVisible="False"
                            FontSize="15"
@@ -299,13 +270,14 @@
                     <Grid IsVisible="{Binding HasIssues}"
                           ColumnDefinitions="*, Auto"
                           VerticalOptions="Center">
-                        <HorizontalStackLayout Grid.Column="0" Spacing="8" VerticalOptions="Center">
-                            <Label Text="Замечания к оформлению"
+                        <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                            <vctrl:ListAvatar Source="list_avatar_inspector.png" />
+                            <Label Grid.Column="1" Text="Замечания к оформлению"
                                    FontSize="16"
                                    FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}"
                                    VerticalOptions="Center" />
-                            <Border BackgroundColor="{DynamicResource IconBoxBg}"
+                            <Border Grid.Column="2" BackgroundColor="{DynamicResource IconBoxBg}"
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 8"
                                     Padding="8, 2"
@@ -316,7 +288,7 @@
                                        TextColor="{DynamicResource BrandGreen}"
                                        VerticalOptions="Center" />
                             </Border>
-                        </HorizontalStackLayout>
+                        </Grid>
 
                         <!-- Кнопка «Принять все», видна только если HasFixableIssues == true -->
                         <Border Grid.Column="1"
@@ -335,7 +307,7 @@
                                                 IconColor="ActionText"
                                                 Size="18"
                                                 VerticalOptions="Center" />
-                                <Label Text="Исправить всё"
+                                <Label Text="Принять все"
                                        FontSize="14"
                                        FontAttributes="Bold"
                                        TextColor="{DynamicResource ActionText}"
@@ -464,7 +436,7 @@
                                                     <Border.GestureRecognizers>
                                                         <TapGestureRecognizer Command="{Binding AcceptGroupCommand}" />
                                                     </Border.GestureRecognizers>
-                                                    <Label Text="Исправить"
+                                                    <Label Text="Принять"
                                                            FontSize="13"
                                                            FontAttributes="Bold"
                                                            TextColor="{DynamicResource ActionText}"
@@ -535,7 +507,7 @@
                                                                         <Border.GestureRecognizers>
                                                                             <TapGestureRecognizer Command="{Binding AcceptItemCommand}" />
                                                                         </Border.GestureRecognizers>
-                                                                        <Label Text="Исправить"
+                                                                        <Label Text="Принять"
                                                                                FontSize="13"
                                                                                FontAttributes="Bold"
                                                                                TextColor="{DynamicResource ActionText}"
@@ -564,12 +536,19 @@
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
 
-                    <HorizontalStackLayout IsVisible="{Binding HasHiddenIssues}" Spacing="12">
-                        <Label Text="{Binding HiddenIssuesText}"
+                    <Grid IsVisible="{Binding HasHiddenIssues}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <vctrl:ListAvatar Source="list_avatar_inspector.png">
+                            <vctrl:ListAvatar.Triggers>
+                                <DataTrigger TargetType="vctrl:ListAvatar" Binding="{Binding HasIssues}" Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </vctrl:ListAvatar.Triggers>
+                        </vctrl:ListAvatar>
+                        <Label Grid.Column="1" Text="{Binding HiddenIssuesText}"
                                TextColor="{DynamicResource TextSecondary}"
                                VerticalOptions="Center" />
-                        <Button Text="Показать скрытые" Clicked="OnShowHiddenClicked" />
-                    </HorizontalStackLayout>
+                        <Button Grid.Column="2" Text="Показать скрытые" Clicked="OnShowHiddenClicked" />
+                    </Grid>
 
                     <!-- Карточка Успеха (когда замечаний нет или все исправлены) -->
                     <Border IsVisible="{Binding NoIssues}"
@@ -579,9 +558,7 @@
                             StrokeShape="RoundRectangle 16"
                             Padding="18, 16">
                         <Grid ColumnDefinitions="Auto, *" ColumnSpacing="14" VerticalOptions="Center">
-                            <vctrl:MilkMascotView Pose="Done"
-                                                  Size="64"
-                                                  VerticalOptions="Center" />
+                            <vctrl:ListAvatar Source="list_avatar_inspector.png" />
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                 <Label Text="По выбранным правилам замечаний нет"
                                        FontSize="17"
@@ -614,7 +591,7 @@
                             Grid.Column="0"
                             Grid.ColumnSpan="2"
                             StyleClass="HoverGreen"
-                            StrokeShape="RoundRectangle 12"
+                            StrokeShape="RoundRectangle 14"
                             StrokeThickness="0"
                             Padding="12, 14"
                             BackgroundColor="{DynamicResource ActionBg}">
@@ -635,7 +612,7 @@
                             Grid.Column="1"
                             IsVisible="False"
                             StyleClass="HoverCard"
-                            StrokeShape="RoundRectangle 12"
+                            StrokeShape="RoundRectangle 14"
                             StrokeThickness="1"
                             Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardBg}"

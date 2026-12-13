@@ -136,7 +136,7 @@ public sealed class PackageExportPage : ContentPage
             {
                 MakeLabel("Название пакета", 15, "TextPrimary", bold: true),
                 nameBox,
-                MakeLabel("Выбранные шаблоны и правила ГОСТ сохранятся в один обычный файл .zip.", 13, "TextSecondary")
+                MakeLabel("В ZIP войдут выбранные шаблоны и правила. Профили, черновики и настройки в него не входят.", 13, "TextSecondary")
             }
         });
         body.Add(nameCard);
@@ -414,6 +414,10 @@ public sealed class PackageExportPage : ContentPage
 
             var details = $"Пакет «{summary.PackageName}»\n" +
                           $"Шаблонов: {summary.TemplateCount} • Правил ГОСТ: {summary.RuleCount}";
+            var titles = summary.TemplateTitles.Concat(summary.RuleTitles).ToArray();
+            details += "\n" + string.Join("\n", titles.Take(8));
+            if (titles.Length > 8)
+                details += $"\nЕщё файлов: {titles.Length - 8}.";
             if (summary.TotalConflicts > 0)
                 details += $"\nСовпадений с уже существующими: {summary.TotalConflicts}.";
 
