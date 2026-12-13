@@ -74,7 +74,7 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
                 text?.Length > MaxPreviousTextLength || question?.Length > 500)
                 throw new AiAssistantException("Сервис вернул некорректный ответ. Попробуйте ещё раз.");
 
-            return new TextGenerationResult(Restore(text, request.Replacements), Restore(question, request.Replacements));
+            return new TextGenerationResult(Restore(text, request), Restore(question, request));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -109,12 +109,20 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             : $"{message} HTTP {(int)status}.";
     }
 
-    private static string? Restore(string? value, Dictionary<string, string> replacements)
+    private static string? Restore(string? value, PreparedRequest request)
     {
         if (string.IsNullOrEmpty(value))
             return null;
-        return Regex.Replace(value, @"\[[\p{L}]+_\d+\]", match =>
-            replacements.TryGetValue(match.Value, out var original) ? original : match.Value);
+        return Regex.Replace(value, @"\[[^\[\]\r\n]+\]", match =>
+        {
+            if (request.Replacements.TryGetValue(match.Value, out var original))
+                return original;
+            if (request.Payload.Message.Contains(match.Value, StringComparison.Ordinal) ||
+                request.Payload.PreviousText?.Contains(match.Value, StringComparison.Ordinal) == true)
+                return match.Value;
+            throw new AiAssistantException(
+                "В ответе появились новые обозначения в квадратных скобках. Уточните запрос и повторите попытку.");
+        });
     }
 
     private static HttpClient CreateClient()

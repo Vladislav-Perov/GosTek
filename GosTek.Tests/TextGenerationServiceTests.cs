@@ -68,6 +68,9 @@ public class TextGenerationServiceTests
     [Theory]
     [InlineData("""{"text":"Текст","question":"Вопрос?"}""")]
     [InlineData("""{"text":null,"question":null}""")]
+    [InlineData("""{"text":"Я, [ФИО_1], работаю в компании","question":null}""")]
+    [InlineData("""{"text":"Должность [Название_компании]","question":null}""")]
+    [InlineData("""{"text":null,"question":"Уточните [дату]"}""")]
     public async Task GenerateAsync_RejectsAmbiguousServerResponses(string response)
     {
         using var handler = new CaptureHandler(response);
@@ -76,6 +79,16 @@ public class TextGenerationServiceTests
 
         await Assert.ThrowsAsync<AiAssistantException>(() =>
             service.GenerateAsync("Опоздал", TextGenerationKind.Explanation, null));
+    }
+
+    [Fact]
+    public async Task GenerateAsync_PreservesExistingReference()
+    {
+        using var handler = new CaptureHandler("""{"text":"Источник [1]","question":null}""");
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        var result = await service.GenerateAsync("Оставь ссылку [1]", TextGenerationKind.DocumentText, null);
+        Assert.Equal("Источник [1]", result.Text);
     }
 
     [Fact]

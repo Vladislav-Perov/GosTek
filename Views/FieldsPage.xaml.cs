@@ -1871,14 +1871,14 @@ public partial class FieldsPage : ContentPage
 
     private void AddTextInsertionAction(FieldUi field, string text)
     {
-        var previousText = field.Input.Text;
-        var inserted = string.IsNullOrWhiteSpace(previousText);
-        if (inserted)
-            field.Input.Text = text;
+        // Даже корректный ответ сервера может содержать неподтверждённые факты.
+        string? previousText = null;
+        bool inserted = false;
+        string InsertLabel() => string.IsNullOrWhiteSpace(field.Input.Text) ? "Вставить текст" : "Заменить текст";
 
         var action = new Button
         {
-            Text = inserted ? "Отменить вставку" : "Заменить текст",
+            Text = InsertLabel(),
             HorizontalOptions = LayoutOptions.Start,
         };
         action.Clicked += async (_, _) =>
@@ -1887,11 +1887,18 @@ public partial class FieldsPage : ContentPage
                 return;
 
             var currentText = field.Input.Text;
+            if (inserted && string.Equals(currentText, text, StringComparison.Ordinal))
+            {
+                field.Input.Text = previousText;
+                inserted = false;
+                action.Text = InsertLabel();
+                return;
+            }
+
             if (inserted)
             {
-                if (string.Equals(currentText, text, StringComparison.Ordinal))
-                    field.Input.Text = previousText;
-                action.IsEnabled = false;
+                inserted = false;
+                action.Text = InsertLabel();
                 return;
             }
 
