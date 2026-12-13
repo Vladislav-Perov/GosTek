@@ -532,6 +532,12 @@
                         </Border.Shadow>
 
                         <VerticalStackLayout Spacing="10">
+                            <FlexLayout IsVisible="{OnPlatform WinUI=True, Default=False}" Wrap="Wrap">
+                                <Button Text="Сохранить Word" Clicked="OnExportGostDocxTapped" Margin="0,0,8,6"
+                                        BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
+                                <Button Text="Сохранить PDF" Clicked="OnExportGostPdfClicked" Margin="0,0,0,6" />
+                            </FlexLayout>
+
                             <!-- Секция настройки параметров ГОСТ (сворачиваемая) -->
                             <Border BackgroundColor="{DynamicResource IconBoxBg}"
                                     StrokeThickness="0"
@@ -555,6 +561,15 @@
                                         </Label>
                                     </Grid>
 
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                        <CheckBox x:Name="PreserveLinesCheck" IsChecked="True"
+                                                  WidthRequest="{OnPlatform WinUI=32, Default=44}"
+                                                  Color="{DynamicResource BrandGreen}"
+                                                  SemanticProperties.Description="Сохранять переносы строк"
+                                                  CheckedChanged="OnFormattingOptionChanged" />
+                                        <Label Grid.Column="1" Text="Сохранять переносы строк" FontSize="14"
+                                               VerticalOptions="Center" TextColor="{DynamicResource TextPrimary}" />
+                                    </Grid>
                                     <!-- Строка 1: Шрифт и размер -->
                                     <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
                                         <VerticalStackLayout Spacing="4">
@@ -688,12 +703,6 @@
                                            VerticalOptions="Center" />
                                 </HorizontalStackLayout>
                             </Border>
-
-                            <FlexLayout IsVisible="{OnPlatform WinUI=True, Default=False}" Wrap="Wrap">
-                                <Button Text="Сохранить Word" Clicked="OnExportGostDocxTapped" Margin="0,0,8,6"
-                                        BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
-                                <Button Text="Сохранить PDF" Clicked="OnExportGostPdfClicked" Margin="0,0,0,6" />
-                            </FlexLayout>
 
                             <!-- Кнопка: Создать ГОСТ-шаблон из этого текста -->
                             <Border StyleClass="HoverCard"

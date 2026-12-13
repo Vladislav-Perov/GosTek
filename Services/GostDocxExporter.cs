@@ -42,7 +42,7 @@ public static class GostDocxExporter
         sectionProps.AppendChild(pageMargin);
 
         // Универсальный структурный парсер документа (Зоны 1-4)
-        var blocks = UniversalDocumentParser.Parse(text ?? string.Empty);
+        var blocks = UniversalDocumentParser.Parse(text ?? string.Empty, options.PreserveLineBreaks);
 
         foreach (var block in blocks)
         {

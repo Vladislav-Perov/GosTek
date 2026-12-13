@@ -875,7 +875,7 @@ public partial class ScanPage : ContentPage
         A4PreviewSheet.Padding = new Thickness(leftPadding, 20, rightPadding, 20);
 
         // Универсальный структурный парсер
-        var blocks = UniversalDocumentParser.Parse(text);
+        var blocks = UniversalDocumentParser.Parse(text, options.PreserveLineBreaks);
 
         // Буфер для накопления последовательных строк шапки (адресата)
         VerticalStackLayout? headerContainer = null;
@@ -1017,6 +1017,7 @@ public partial class ScanPage : ContentPage
     private void OnResetGostOptionsTapped(object? sender, TappedEventArgs e)
     {
         HapticHelper.Click();
+        PreserveLinesCheck.IsChecked = true;
         FontPicker.SelectedIndex = 0;       // Times New Roman
         FontSizePicker.SelectedIndex = 2;   // 14 пт (ГОСТ)
         LineSpacingPicker.SelectedIndex = 2;// 1.5 (ГОСТ)
@@ -1100,7 +1101,7 @@ public partial class ScanPage : ContentPage
 
     private GostFormattingOptions BuildGostFormattingOptions()
     {
-        var options = new GostFormattingOptions();
+        var options = new GostFormattingOptions { PreserveLineBreaks = PreserveLinesCheck?.IsChecked ?? true };
 
         // 1. Шрифт
         if (FontPicker?.SelectedItem is string font && !string.IsNullOrWhiteSpace(font))

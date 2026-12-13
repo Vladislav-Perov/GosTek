@@ -45,7 +45,7 @@ public static class UniversalDocumentParser
         @"(руководитель|директор|генеральный|начальник|бухгалтер|декан|заведующий|составил|подпись|исполнитель|секретарь|родител[яь]|студент|заявител[яь]|дата|расшифровка)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    public static List<AnalyzedBlock> Parse(string rawText)
+    public static List<AnalyzedBlock> Parse(string rawText, bool preserveLineBreaks = false)
     {
         var result = new List<AnalyzedBlock>();
         if (string.IsNullOrWhiteSpace(rawText))
@@ -128,9 +128,10 @@ public static class UniversalDocumentParser
         // Находим блок подписи с конца документа
         int signatureStartIndex = FindSignatureStartIndex(bodyLines);
 
-        // Обрабатываем тело документа (склеиваем разорванные строки)
+        // Реквизиты и отдельные строки без точки не всегда являются продолжением абзаца.
         int bodyEndIndex = signatureStartIndex >= 0 ? signatureStartIndex : bodyLines.Count;
-        var normalizedParagraphs = NormalizeParagraphs(bodyLines.Take(bodyEndIndex).ToList());
+        var paragraphs = bodyLines.Take(bodyEndIndex).ToList();
+        var normalizedParagraphs = preserveLineBreaks ? paragraphs : NormalizeParagraphs(paragraphs);
 
         foreach (var p in normalizedParagraphs)
         {
