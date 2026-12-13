@@ -16,6 +16,7 @@ namespace GosTek
             // Окно без вкладки в таббаре, открывается поверх
             Routing.RegisterRoute("FieldsPage", typeof(Views.FieldsPage));
             Routing.RegisterRoute("RuleEditorPage", typeof(Views.RuleEditorPage));
+            Routing.RegisterRoute("PackageExportPage", typeof(Views.PackageExportPage));
 #if ANDROID
             Routing.RegisterRoute("AppearanceSettings", typeof(Views.SettingsPage));
 #endif
@@ -159,7 +160,7 @@ namespace GosTek
 
         public void EnsureFlyoutState(Page? page)
         {
-            if (page is Views.RuleEditorPage)
+            if (page is Views.RuleEditorPage or Views.PackageExportPage)
             {
                 FlyoutBehavior = FlyoutBehavior.Disabled;
                 FlyoutWidth = 0;

@@ -95,6 +95,13 @@ public partial class FieldsPage : ContentPage
     private DocumentFormatting? _templateFormatting;
     private string? _templateAlignmentLabel;
     private bool _loadingFormatting;
+    private bool _loadingProfileSelector;
+    private List<ProfileEntry> _availableProfiles = new();
+
+    private sealed record ProfileOption(string Id, string Name)
+    {
+        public override string ToString() => $"Профиль: {Name}";
+    }
 
     // Эффективный шрифт документа с учётом ГОСТ-правила и платформы
     private string EffectiveFont
@@ -284,6 +291,8 @@ public partial class FieldsPage : ContentPage
 
         if (!officialExtract && !DraftStore.Recovery.Contains(_template.Id))
             _ = AutoFillAsync();
+        else
+            _ = RefreshProfileSelectorAsync();
     }
 
     private void AddFormFields()
@@ -796,9 +805,82 @@ public partial class FieldsPage : ContentPage
         };
     }
 
+    private async Task RefreshProfileSelectorAsync()
+    {
+        var (profiles, activeId, _) = await ProfileStorage.LoadAllAsync();
+        _availableProfiles = profiles.ToList();
+
+        _loadingProfileSelector = true;
+        try
+        {
+            var options = _availableProfiles.Select(p => new ProfileOption(p.Id, p.Name)).ToArray();
+            ProfileSelector.ItemsSource = options;
+            int idx = Array.FindIndex(options, o => o.Id == activeId);
+            ProfileSelector.SelectedIndex = idx >= 0 ? idx : (options.Length > 0 ? 0 : -1);
+        }
+        finally
+        {
+            _loadingProfileSelector = false;
+        }
+    }
+
+    private async void OnProfileSelectorChanged(object? sender, EventArgs e)
+    {
+        if (_loadingProfileSelector || ProfileSelector.SelectedItem is not ProfileOption option)
+            return;
+
+        var template = _template;
+        await ProfileStorage.SetActiveProfileAsync(option.Id);
+        var entry = await ProfileStorage.LoadActiveEntryAsync();
+        if (!ReferenceEquals(template, _template))
+            return;
+
+        int updated = 0;
+        _isProgrammaticFilling = true;
+        try
+        {
+            foreach (var f in _fields)
+            {
+                if (!IsEmpty(f) && !f.IsFromProfile)
+                    continue;
+
+                var value = GetProfileValue(f.Field, entry.Entry.Data);
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    if (f.IsFromProfile)
+                    {
+                        f.Input.Text = "";
+                        f.IsFromProfile = false;
+                        if (f.ProfileTag is not null)
+                            f.ProfileTag.IsVisible = false;
+                        SetInputFromProfileStyle(f.Input, false);
+                    }
+                    continue;
+                }
+
+                f.Input.Text = value;
+                f.IsFromProfile = true;
+                if (f.ProfileTag is not null)
+                    f.ProfileTag.IsVisible = true;
+                SetInputFromProfileStyle(f.Input, true);
+                updated++;
+            }
+        }
+        finally
+        {
+            _isProgrammaticFilling = false;
+        }
+
+        if (updated > 0 && template is not null)
+            DraftStore.MarkEdited(template.Id, _values);
+
+        ShowStatus($"Активный профиль: «{entry.Entry.Name}»" + (updated > 0 ? $" (обновлено полей: {updated})" : ""));
+    }
+
     private async Task AutoFillAsync()
     {
         var template = _template;
+        await RefreshProfileSelectorAsync();
         var profile = await ProfileStorage.LoadAsync();
         if (!ReferenceEquals(template, _template))
             return;
@@ -866,6 +948,7 @@ public partial class FieldsPage : ContentPage
         base.OnAppearing();
         Shell.SetTabBarIsVisible(this, false);
         _pageActive = true;
+        _ = RefreshProfileSelectorAsync();
         QueueRender();
         if (!_insertingScannedText && DraftStore.PendingOcrText is { Length: > 0 } ocrText)
             _ = InsertScannedTextAsync(ocrText);
@@ -1441,7 +1524,7 @@ public partial class FieldsPage : ContentPage
             }
 
             var spans = para.Parts
-                .Select(part => part.FieldId is null ? T(part.Text) : Val(part.FieldId))
+                .Select(part => part.FieldId is null ? T(part.Text) : Val(part.FieldId, part.Case))
                 .ToArray();
 
             double fontSize = Math.Clamp(_font * (_formatting?.FontSize ?? para.Pt) / 14, 6, 42);
@@ -1472,12 +1555,17 @@ public partial class FieldsPage : ContentPage
     private TemplateField? FieldOf(string id) => _template!.Fields.FirstOrDefault(f => f.Id == id);
 
     // В предпросмотре показываем состояние поля без подстановки примера.
-    private Span Val(string id)
+    private Span Val(string id, FioCase fioCase = FioCase.Nominative)
     {
         _values.TryGetValue(id, out var v);
 
         if (!string.IsNullOrWhiteSpace(v))
-            return new Span { Text = v.Trim() };
+        {
+            var text = v.Trim();
+            if (fioCase != FioCase.Nominative)
+                text = RuFormat.DeclineFio(text, fioCase);
+            return new Span { Text = text };
+        }
 
         var field = FieldOf(id);
         if (field?.IsOptional == true)
@@ -1859,7 +1947,7 @@ public partial class FieldsPage : ContentPage
                 var variant = chat.Add(prompt with { Index = prompt.Index + i }, text, regenerate);
                 ChatInput.Text = string.Empty;
                 var title = prompt.Options.IsComment ? "Комментарий" : "Вариант";
-                var anchor = ChatCaption($"Ліст · {title} {chat.Variants.Count}");
+                var anchor = ChatCaption($"Гостик · {title} {chat.Variants.Count}");
                 replyAnchor ??= anchor;
                 panel.Anchors.Add(anchor);
                 ChatMessagesStack.Add(anchor);

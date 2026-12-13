@@ -18,7 +18,7 @@
              Shell.NavBarIsVisible="False"
              SafeAreaEdges="{OnPlatform Android=Container, Default=None}">
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid x:Name="TemplatesRootGrid" RowDefinitions="Auto,Auto,*,Auto">
         <BoxView Grid.RowSpan="4" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
         <vctrl:AppHeader Section="Шаблоны" IsVisible="{OnPlatform Android=True, Default=False}" />
 
@@ -34,8 +34,11 @@
                            IsVisible="{OnPlatform WinUI=True, Default=False}"
                            TextColor="{DynamicResource TextSecondary}" />
                 </VerticalStackLayout>
-                <Button Grid.Column="1" Text="{OnPlatform WinUI='Импортировать DOCX', Default='Импорт'}"
-                        FontSize="13" VerticalOptions="Start" Clicked="OnImportClicked" />
+                <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Start">
+                    <Button Text="Пакет .zip" FontSize="13" Clicked="OnPackagesClicked" />
+                    <Button Text="{OnPlatform WinUI='Импорт DOCX / ZIP', Default='Импорт'}"
+                            FontSize="13" Clicked="OnImportClicked" />
+                </HorizontalStackLayout>
             </Grid>
 
             <Grid ColumnDefinitions="{OnPlatform WinUI='1.6*,*', Default='*'}">

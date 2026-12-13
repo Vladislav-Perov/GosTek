@@ -67,23 +67,53 @@ public static class SmartInputHelper
                (id is not null && id.Contains("date", StringComparison.OrdinalIgnoreCase));
     }
 
+    private static readonly System.Text.RegularExpressions.Regex BareNameWordRegex = new(
+        @"(?<!\p{L})имя(?!\p{L})",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly string[] TechnicalNameContexts =
+    {
+        "файл", "документ", "шаблон", "папк", "каталог", "программ", "сайт", "домен",
+        "логин", "учетн", "учётн", "пользовател", "систем", "наименован", "организац",
+        "компани", "учреждени", "предприяти", "таблиц", "переменн", "file", "filename", "doc"
+    };
+
     /// <summary>
     /// Проверяет, является ли поле именем человека (ФИО, фамилия, имя или отчество).
     /// Для таких полей включается автоматическое написание с большой буквы.
+    /// Технические поля (например, «Имя файла») исключаются.
     /// </summary>
     public static bool IsFioField(string? label, string? placeholder = null, string? id = null)
     {
-        bool Match(string? text) =>
-            text is not null && (
-                text.Contains("фио", StringComparison.OrdinalIgnoreCase) ||
-                text.Contains("фамилия", StringComparison.OrdinalIgnoreCase) ||
-                text.Contains("имя", StringComparison.OrdinalIgnoreCase) ||
-                text.Contains("отчество", StringComparison.OrdinalIgnoreCase));
+        bool HasTechnicalContext(string? text) =>
+            text is not null && TechnicalNameContexts.Any(ctx => text.Contains(ctx, StringComparison.OrdinalIgnoreCase));
 
-        return Match(label) || Match(placeholder) ||
-               (id is not null && (
-                   id.Contains("fio", StringComparison.OrdinalIgnoreCase) ||
-                   id.Contains("name", StringComparison.OrdinalIgnoreCase)));
+        bool MatchPerson(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+
+            if (text.Contains("фио", StringComparison.OrdinalIgnoreCase) ||
+                text.Contains("ф.и.о", StringComparison.OrdinalIgnoreCase) ||
+                text.Contains("фамил", StringComparison.OrdinalIgnoreCase) ||
+                text.Contains("отчеств", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return BareNameWordRegex.IsMatch(text) && !HasTechnicalContext(text) && !HasTechnicalContext(label);
+        }
+
+        if (MatchPerson(label) || MatchPerson(placeholder))
+            return true;
+
+        if (id is null || HasTechnicalContext(label) || HasTechnicalContext(id))
+            return false;
+
+        var trimmedId = id.Trim();
+        return trimmedId.Contains("fio", StringComparison.OrdinalIgnoreCase)
+            || trimmedId.Equals("name", StringComparison.OrdinalIgnoreCase)
+            || trimmedId.Contains("fullname", StringComparison.OrdinalIgnoreCase)
+            || trimmedId.Contains("surname", StringComparison.OrdinalIgnoreCase)
+            || trimmedId.Contains("givenname", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

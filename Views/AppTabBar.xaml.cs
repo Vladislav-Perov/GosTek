@@ -295,7 +295,7 @@ public partial class AppTabBar : ContentView
                     hover ? "RailHoverBrush" : "RailIdleBrush");
                 if (key == "home")
                     icon.Icon = ThemeService.IsDark ? "house" : "house-filled";
-                var railText = active ? "RailSelectedText" : hover ? "TextPrimary" : "TextSecondary";
+                var railText = active ? "RailSelectedText" : hover ? "RailTextPrimary" : "RailTextSecondary";
                 label.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
                 icon.IconColor = railText;
                 label.SetDynamicResource(Label.TextColorProperty, railText);

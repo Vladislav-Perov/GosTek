@@ -152,6 +152,10 @@ public static class TemplateCatalog
         ProfileSource.ShortName => ShortName(p.FullName),
         ProfileSource.Passport => p.Passport,
         ProfileSource.Address => p.Address,
+        ProfileSource.OrgName => p.OrgName,
+        ProfileSource.Unp => p.Unp,
+        ProfileSource.Phone => p.Phone,
+        ProfileSource.Account => p.Account,
         _ => "",
     };
 

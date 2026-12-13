@@ -54,6 +54,8 @@ public static class FileSaveService
     private const string CacheExportsFolder = "GosTekExports";
     private const string DocxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private const string PdfMime = "application/pdf";
+    private const string TextMime = "text/plain";
+    private const string PackageMime = "application/zip";
 #endif
     internal static bool SupportsOverwrite => !OperatingSystem.IsAndroid();
 
@@ -123,7 +125,11 @@ public static class FileSaveService
     public static SaveResult SaveCopy(string sourcePath, string fileName, bool overwrite)
     {
 #if ANDROID
-        var mimeType = Path.GetExtension(fileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase) ? PdfMime : DocxMime;
+        var ext = Path.GetExtension(fileName);
+        var mimeType = ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase) ? PdfMime
+            : ext.Equals(".txt", StringComparison.OrdinalIgnoreCase) ? TextMime
+            : ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ? PackageMime
+            : DocxMime;
         return SaveAndroidFile(fileName, mimeType, temporary => File.Copy(sourcePath, temporary));
 #else
         var path = Path.Combine(ResolveFolder(), fileName);

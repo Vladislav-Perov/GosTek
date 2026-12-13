@@ -8,7 +8,7 @@
 namespace GosTek.Models;
 
 /// <summary>Откуда поле берёт значение при нажатии «Заполнить из профиля».</summary>
-public enum ProfileSource { None, FullName, ShortName, Passport, Address }
+public enum ProfileSource { None, FullName, ShortName, Passport, Address, OrgName, Unp, Phone, Account }
 
 /// <summary>Режим детализации текста поля (например, [Поле|расписать] или [Поле|кратко]).</summary>
 public enum FieldExpansionMode { Normal, Elaborate, Brief }

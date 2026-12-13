@@ -58,8 +58,12 @@
                             <VerticalStackLayout x:Name="FieldsHost" Spacing="{OnPlatform WinUI=8, Default=6}" />
                             <views:ListHelpBar x:Name="FormHelper" Margin="0,10,0,0" HelpRequested="OnMissingFieldRequested" />
 
-                            <Button Text="Заполнить из профиля" Clicked="OnFillTapped"
-                                    HorizontalOptions="Start" FontSize="13" />
+                            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center" JustifyContent="Start">
+                                <Button Text="Заполнить из профиля" Clicked="OnFillTapped" FontSize="13" Margin="0,0,8,6" />
+                                <vctrl:ChoiceField x:Name="ProfileSelector" Title="Профиль" FontSize="13"
+                                                   MinimumHeightRequest="36" Margin="0,0,0,6"
+                                                   SelectedIndexChanged="OnProfileSelectorChanged" />
+                            </FlexLayout>
                     <Label x:Name="OfficialFormHint" IsVisible="False"
                            Text="Бланк МНС для бумажного заявления. Для уведомления в личном кабинете укажите «Х». Предпросмотр показывает текст. Проверьте таблицы в сохранённом DOCX, внесите дополнительные периоды при необходимости и подпишите заявление вручную."
                            FontSize="14" TextColor="{DynamicResource TextSecondary}" />
@@ -332,7 +336,7 @@
                         </Border>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="Ліст"
+                            <Label Text="Гостик"
                                    FontSize="18"
                                    FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -408,7 +412,7 @@
                                                Color="{DynamicResource BrandGreen}"
                                                VerticalOptions="Center" />
                             <Label Grid.Column="1"
-                                   Text="Ліст готовит ответ…"
+                                   Text="Гостик готовит ответ…"
                                    FontSize="14"
                                    TextColor="{DynamicResource BrandGreen}"
                                    VerticalOptions="Center" />
@@ -425,7 +429,7 @@
                                     Padding="8, 0">
                                 <Editor x:Name="ChatInput"
                                        Placeholder="Опишите ситуацию"
-                                       SemanticProperties.Description="Запрос для Ліста"
+                                       SemanticProperties.Description="Запрос для Гостика"
                                        AutoSize="TextChanges" MinimumHeightRequest="46" MaximumHeightRequest="120"
                                        MaxLength="4000"
                                        PlaceholderColor="{DynamicResource TextSecondary}"

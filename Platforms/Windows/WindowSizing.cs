@@ -183,6 +183,21 @@ public static class WindowSizing
     }
 
     /// <summary>
+    /// Возвращает дескриптор (HWND) активного окна приложения на Windows или IntPtr.Zero.
+    /// </summary>
+    public static IntPtr GetActiveWindowHandle()
+    {
+        Microsoft.UI.Xaml.Window? target = null;
+        if (s_activeWindowRef is not null && s_activeWindowRef.TryGetTarget(out var active))
+            target = active;
+
+        if (target is null && Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Handler?.PlatformView is Microsoft.UI.Xaml.Window mauiWindow)
+            target = mauiWindow;
+
+        return target is not null ? WindowNative.GetWindowHandle(target) : IntPtr.Zero;
+    }
+
+    /// <summary>
     /// Запрос на пересчет и обновление Drag Region активного окна.
     /// Вызывается при сворачивании/разворачивании Navigation Rail или переходе на страницы без панели.
     /// </summary>

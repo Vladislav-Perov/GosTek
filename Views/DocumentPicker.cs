@@ -13,8 +13,69 @@ internal static class DocumentPicker
             [DevicePlatform.WinUI] = [".docx"],
         });
 
-    internal static Task<FileResult?> PickFileAsync(string title, FilePickerFileType fileTypes)
-        => FilePicker.Default.PickAsync(new PickOptions { PickerTitle = title, FileTypes = fileTypes });
+    internal static readonly FilePickerFileType PackageFiles = new(
+        new Dictionary<DevicePlatform, IEnumerable<string>>
+        {
+            [DevicePlatform.Android] = ["application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*"],
+            [DevicePlatform.WinUI] = [".zip"],
+        });
+
+    internal static readonly FilePickerFileType TemplateOrPackageFiles = new(
+        new Dictionary<DevicePlatform, IEnumerable<string>>
+        {
+            [DevicePlatform.Android] = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*"],
+            [DevicePlatform.WinUI] = [".docx", ".zip"],
+        });
+
+    internal static async Task<FileResult?> PickFileAsync(string title, FilePickerFileType fileTypes)
+    {
+#if WINDOWS
+        var filters = ResolveWindowsFilters(fileTypes);
+        if (filters is not null)
+        {
+            var picked = await Platforms.Windows.WindowsFilePicker.PickFileAsync(title, filters);
+            if (picked.Handled)
+                return picked.File;
+        }
+#endif
+        return await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = title, FileTypes = fileTypes });
+    }
+
+#if WINDOWS
+    internal static IReadOnlyList<(string Name, string Pattern)>? ResolveWindowsFilters(FilePickerFileType fileTypes)
+    {
+        if (ReferenceEquals(fileTypes, PackageFiles))
+        {
+            return
+            [
+                ("Пакеты ZIP (*.zip)", "*.zip"),
+                ("Все файлы (*.*)", "*.*")
+            ];
+        }
+
+        if (ReferenceEquals(fileTypes, TemplateOrPackageFiles))
+        {
+            return
+            [
+                ("Все поддерживаемые (*.docx; *.zip)", "*.docx;*.zip"),
+                ("Документы Word (*.docx)", "*.docx"),
+                ("Пакеты ZIP (*.zip)", "*.zip"),
+                ("Все файлы (*.*)", "*.*")
+            ];
+        }
+
+        if (ReferenceEquals(fileTypes, WordFiles))
+        {
+            return
+            [
+                ("Документы Word (*.docx)", "*.docx"),
+                ("Все файлы (*.*)", "*.*")
+            ];
+        }
+
+        return null;
+    }
+#endif
 
     internal static async Task<string?> PickFolderAsync(string title, string? initialPath = null)
     {

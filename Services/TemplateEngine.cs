@@ -15,6 +15,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using GosTek.Models;
+using GosTek.Services;
 
 // В MAUI есть одноимённый TextAlignment
 using TextAlignment = Microsoft.Maui.TextAlignment;
@@ -22,7 +23,7 @@ using TextAlignment = Microsoft.Maui.TextAlignment;
 namespace GosTek;
 
 /// <summary>Кусок абзаца для предпросмотра: обычный текст (FieldId == null) или поле.</summary>
-public sealed record PreviewPart(string Text, string? FieldId);
+public sealed record PreviewPart(string Text, string? FieldId, FioCase Case = FioCase.Nominative);
 
 /// <summary>Абзац шаблона для предпросмотра.</summary>
 public sealed record PreviewPara(List<PreviewPart> Parts, TextAlignment Align, bool Bold, bool Italic, double Pt, bool Blank)
@@ -193,64 +194,71 @@ public static class TemplateEngine
     /// </summary>
     public static (string Label, string Hint, FieldExpansionMode Mode) ParseTokenDetails(string inner)
     {
-        if (string.IsNullOrWhiteSpace(inner))
-            return ("", "", FieldExpansionMode.Normal);
-
-        inner = inner.Trim();
-        var mode = FieldExpansionMode.Normal;
-
-        // Распознавание директивы режима через разделитель '|'
-        int pipeIdx = inner.IndexOf('|');
-        if (pipeIdx >= 0)
-        {
-            var beforePipe = inner[..pipeIdx].Trim();
-            var afterPipe = inner[(pipeIdx + 1)..].Trim();
-
-            if (afterPipe.Equals("расписать", StringComparison.OrdinalIgnoreCase) ||
-                afterPipe.Equals("развернуть", StringComparison.OrdinalIgnoreCase) ||
-                afterPipe.Equals("подробно", StringComparison.OrdinalIgnoreCase))
-            {
-                mode = FieldExpansionMode.Elaborate;
-                inner = beforePipe;
-            }
-            else if (afterPipe.Equals("кратко", StringComparison.OrdinalIgnoreCase) ||
-                     afterPipe.Equals("коротко", StringComparison.OrdinalIgnoreCase))
-            {
-                mode = FieldExpansionMode.Brief;
-                inner = beforePipe;
-            }
-            else if (beforePipe.Equals("расписать", StringComparison.OrdinalIgnoreCase) ||
-                     beforePipe.Equals("развернуть", StringComparison.OrdinalIgnoreCase) ||
-                     beforePipe.Equals("подробно", StringComparison.OrdinalIgnoreCase))
-            {
-                mode = FieldExpansionMode.Elaborate;
-                inner = afterPipe;
-            }
-            else if (beforePipe.Equals("кратко", StringComparison.OrdinalIgnoreCase) ||
-                     beforePipe.Equals("коротко", StringComparison.OrdinalIgnoreCase))
-            {
-                mode = FieldExpansionMode.Brief;
-                inner = afterPipe;
-            }
-        }
-
-        int i = inner.IndexOfAny(Seps);
-        if (i <= 0)
-            return (inner, "", mode);
-
-        return (inner[..i].Trim(), inner[(i + 1)..].Trim(), mode);
+        var (label, hint, mode, _, _) = ParseTokenFull(inner);
+        return (label, hint, mode);
     }
 
-    private static (string Label, string Hint, FieldExpansionMode Mode, bool IsOptional) ParseToken(Match m)
+    public static (string Label, string Hint, FieldExpansionMode Mode, bool IsOptional, FioCase Case) ParseTokenFull(string inner)
+    {
+        if (string.IsNullOrWhiteSpace(inner))
+            return ("", "", FieldExpansionMode.Normal, false, FioCase.Nominative);
+
+        var mode = FieldExpansionMode.Normal;
+        var isOptional = false;
+        var fioCase = FioCase.Nominative;
+
+        var segments = inner.Trim().Split('|', StringSplitOptions.TrimEntries);
+        var remaining = new List<string>(segments.Length);
+
+        for (int idx = 0; idx < segments.Length; idx++)
+        {
+            var seg = segments[idx];
+            if (segments.Length > 1 && seg.Equals("необязательно", StringComparison.OrdinalIgnoreCase))
+            {
+                isOptional = true;
+                continue;
+            }
+
+            if (segments.Length > 1 && (
+                seg.Equals("расписать", StringComparison.OrdinalIgnoreCase) ||
+                seg.Equals("развернуть", StringComparison.OrdinalIgnoreCase) ||
+                seg.Equals("подробно", StringComparison.OrdinalIgnoreCase)))
+            {
+                mode = FieldExpansionMode.Elaborate;
+                continue;
+            }
+
+            if (segments.Length > 1 && (
+                seg.Equals("кратко", StringComparison.OrdinalIgnoreCase) ||
+                seg.Equals("коротко", StringComparison.OrdinalIgnoreCase)))
+            {
+                mode = FieldExpansionMode.Brief;
+                continue;
+            }
+
+            if (segments.Length > 1 && idx > 0 && RuFormat.TryParseFioCase(seg, out var parsedCase))
+            {
+                fioCase = parsedCase;
+                continue;
+            }
+
+            remaining.Add(seg);
+        }
+
+        var cleanInner = string.Join("|", remaining);
+        int sepIdx = cleanInner.IndexOfAny(Seps);
+        if (sepIdx <= 0)
+            return (cleanInner, "", mode, isOptional, fioCase);
+
+        return (cleanInner[..sepIdx].Trim(), cleanInner[(sepIdx + 1)..].Trim(), mode, isOptional, fioCase);
+    }
+
+    private static (string Label, string Hint, FieldExpansionMode Mode, bool IsOptional, FioCase Case) ParseToken(Match m)
     {
         var inner = (m.Groups[1].Success ? m.Groups[1].Value :
                      m.Groups[2].Success ? m.Groups[2].Value :
                      m.Groups[3].Value).Trim();
-        bool isOptional = inner.EndsWith(OptionalDirective, StringComparison.OrdinalIgnoreCase);
-        if (isOptional)
-            inner = inner[..^OptionalDirective.Length].TrimEnd();
-        var (label, hint, mode) = ParseTokenDetails(inner);
-        return (label, hint, mode, isOptional);
+        return ParseTokenFull(inner);
     }
 
     private static TemplateField[] ReadFieldsCached(string file) => ReadFieldsCached(file, out _);
@@ -282,7 +290,7 @@ public static class TemplateEngine
         foreach (var root in Roots(doc))
             foreach (var p in root.Descendants<Paragraph>()) {
                 foreach (Match m in Rx.Matches(ParagraphText(p))) {
-                    var (label, hint, mode, isOptional) = ParseToken(m);
+                    var (label, hint, mode, isOptional, _) = ParseToken(m);
                     var id = FieldId(label);
                     if (id.Length == 0)
                         continue;
@@ -325,19 +333,61 @@ public static class TemplateEngine
     private static bool IsMultiline(string label)
         => MultilineWords.Any(w => label.Contains(w, StringComparison.CurrentCultureIgnoreCase));
 
+    private static readonly string[] ForeignPartyMarkers =
+    {
+        "руководител", "директор", "генеральн", "начальник", "декан", "ректор", "проректор",
+        "заведующ", "преподавател", "куратор", "секретар", "инспектор", "бухгалтер",
+        "заказчик", "исполнител", "контрагент", "поставщик", "покупател", "продавец",
+        "арендодател", "арендатор", "получател", "плательщик", "работодател", "свидетел",
+        "доверенн", "представител", "адресат", "нанимател", "подрядчик", "клиент",
+        "комисси", "ответственн", "претенз",
+        "director", "rector", "dean", "recipient", "customer", "contractor", "counterparty", "commission"
+    };
+
+    private static readonly Regex ForeignPartyWordRegex = new(
+        @"(?:^|[\s_\-.,;:()])(?:кому|зав\.?)(?=$|[\s_\-.,;:()])",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Проверяет, относится ли поле к другой стороне документа (руководителю, заказчику, контрагенту, адресату),
+    /// куда нельзя автоматически подставлять личные реквизиты владельца профиля.
+    /// </summary>
+    public static bool IsForeignPartyField(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+            return false;
+
+        var normalized = label.Trim().ToLowerInvariant();
+        if (ForeignPartyWordRegex.IsMatch(normalized))
+            return true;
+
+        return ForeignPartyMarkers.Any(marker => normalized.Contains(marker, StringComparison.Ordinal));
+    }
+
     // Что подставлять из профиля по названию поля
     public static ProfileSource GuessSource(string label)
     {
-        var l = label.ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(label) || IsForeignPartyField(label))
+            return ProfileSource.None;
+
+        var l = label.Trim().ToLowerInvariant();
 
         if (l.Contains("и.о") || l.Contains("и. о") || l.Contains("инициал") || l == "shortname")
             return ProfileSource.ShortName;
         if (l.Contains("фио") || l.Contains("ф.и.о") || l.Contains("фамили") || l.Contains("fullname") || l == "name")
             return ProfileSource.FullName;
+        if (l.Contains("наименование") || l.Contains("организаци") || l.Contains("предприяти") || l.Contains("компани") || l.Contains("вуз") || l.Contains("университет") || l.Contains("учреждение") || l == "university")
+            return ProfileSource.OrgName;
+        if (l.Contains("унп") || l.Contains("инн"))
+            return ProfileSource.Unp;
+        if (l.Contains("адрес") || l.Contains("address") || l == "homeaddress")
+            return ProfileSource.Address;
+        if (l.Contains("телефон") || l.Contains("тел.") || l.Contains("phone"))
+            return ProfileSource.Phone;
         if (l.Contains("паспорт") || l.Contains("passport"))
             return ProfileSource.Passport;
-        if (l.Contains("адрес") || l.Contains("address"))
-            return ProfileSource.Address;
+        if (l.Contains("счет") || l.Contains("счёт") || l.Contains("iban") || l.Contains("расчетн") || l.Contains("расчётн"))
+            return ProfileSource.Account;
 
         return ProfileSource.None;
     }
@@ -346,29 +396,22 @@ public static class TemplateEngine
     /// <summary>
     /// Автоподстановка значения поля из профиля: базовые реквизиты или CustomFields.
     /// Если в шаблоне встречается поле [Название] или {{Field}} и его нет в базовом профиле, но есть в CustomFields — подставляется.
+    /// Поля другой стороны (руководитель, заказчик, контрагент) из базового профиля не заполняются.
     /// </summary>
     public static string? ResolveFromProfile(string label, ProfileData profile)
     {
-        var l = label.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(label))
+            return null;
 
-        if (l.Contains("и.о") || l.Contains("и. о") || l.Contains("инициал") || l == "shortname")
-            return TemplateCatalog.ShortName(profile.FullName);
-        if (l.Contains("фио") || l.Contains("ф.и.о") || l.Contains("фамилия") || l.Contains("фамили") || l.Contains("fullname") || l == "name")
-            return profile.FullName;
-        if (l.Contains("наименование") || l.Contains("организаци") || l.Contains("предприяти") || l.Contains("компани") || l.Contains("вуз") || l.Contains("университет") || l.Contains("учреждение") || l == "university")
-            return profile.OrgName;
-        if (l.Contains("унп") || l.Contains("инн"))
-            return profile.Unp;
-        if (l.Contains("адрес") || l.Contains("address") || l == "homeaddress")
-            return profile.Address;
-        if (l.Contains("телефон") || l.Contains("тел.") || l.Contains("phone"))
-            return profile.Phone;
-        if (l.Contains("паспорт") || l.Contains("passport"))
-            return profile.Passport;
-        if (l.Contains("счет") || l.Contains("счёт") || l.Contains("iban") || l.Contains("расчетн") || l.Contains("расчётн"))
-            return profile.Account;
+        var custom = ResolveCustomField(label, profile.CustomFields);
+        var source = GuessSource(label);
+        if (source != ProfileSource.None)
+        {
+            var value = TemplateCatalog.FromProfile(source, profile);
+            return !string.IsNullOrWhiteSpace(value) || custom is null ? value : custom;
+        }
 
-        return ResolveCustomField(label, profile.CustomFields);
+        return custom;
     }
 
     /// <summary>
@@ -403,13 +446,13 @@ public static class TemplateEngine
             throw new IOException("Выберите другое имя для готового документа. Этот путь ведёт к исходному шаблону.");
 
         var optionalFields = template.Fields.Where(field => field.IsOptional).Select(field => field.Id).ToHashSet();
-        string Value(string label)
+        string Value(string label, FioCase fioCase)
         {
             var id = FieldId(label);
             if (values.TryGetValue(id, out var v) && !string.IsNullOrWhiteSpace(v))
-                return v.Trim();
+                return fioCase == FioCase.Nominative ? v.Trim() : RuFormat.DeclineFio(v.Trim(), fioCase);
             if (values.TryGetValue(label.Trim(), out var direct) && !string.IsNullOrWhiteSpace(direct))
-                return direct.Trim();
+                return fioCase == FioCase.Nominative ? direct.Trim() : RuFormat.DeclineFio(direct.Trim(), fioCase);
             return optionalFields.Contains(id) ? "" : Blank;
         }
 
@@ -509,7 +552,7 @@ public static class TemplateEngine
 
     // Подстановка в абзаце. Word часто режет «[Поле]» на несколько Run, поэтому работаем по символам:
     // значение кладём в первый затронутый Text, из остальных вырезаем свою часть. Форматирование сохраняется.
-    private static void FillParagraph(Paragraph p, Func<string, string> value)
+    private static void FillParagraph(Paragraph p, Func<string, FioCase, string> value)
     {
         var texts = OwnTexts(p);
         if (texts.Count == 0)
@@ -533,7 +576,8 @@ public static class TemplateEngine
         for (int k = matches.Count - 1; k >= 0; k--) {
             var m = matches[k];
             int s = m.Index, e = m.Index + m.Length;
-            var lines = value(ParseToken(m).Label).Replace("\r", "").Split('\n');
+            var parsed = ParseToken(m);
+            var lines = value(parsed.Label, parsed.Case).Replace("\r", "").Split('\n');
 
             int first = -1, last = -1;
             for (int i = 0; i < texts.Count; i++)
@@ -722,7 +766,8 @@ public static class TemplateEngine
                 foreach (Match m in Rx.Matches(text)) {
                     if (m.Index > last)
                         parts.Add(new PreviewPart(text[last..m.Index], null));
-                    parts.Add(new PreviewPart(m.Value, FieldId(ParseToken(m).Label)));
+                    var parsed = ParseToken(m);
+                    parts.Add(new PreviewPart(m.Value, FieldId(parsed.Label), parsed.Case));
                     last = m.Index + m.Length;
                 }
                 if (last < text.Length)

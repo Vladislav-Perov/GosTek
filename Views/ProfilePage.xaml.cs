@@ -40,12 +40,15 @@ public partial class ProfilePage : ContentPage
 
     private readonly List<FieldUi> _fields = new();
     private readonly List<CustomFieldUi> _customFields = new();
+    private List<ProfileEntry> _profiles = new();
+    private string _activeProfileId = "";
 
     // Снимок формы на момент загрузки/сохранения: по нему видно несохранённые правки
     private string _baseline = "";
     private bool _leaving;
     private bool _isUpdatingFields;
     private bool _isWideProfile;
+    private bool _switchingProfile;
 
     private void OnProfileSizeChanged(object? sender, EventArgs e)
     {
@@ -86,6 +89,8 @@ public partial class ProfilePage : ContentPage
         AddSectionLink("Организация", OrganizationSection);
         AddSectionLink("Банк", BankSection);
         AddSectionLink("Дополнительные", CustomSection);
+
+        ProfileChips.SelectionChanged += OnProfileChipSelected;
 
         // Проверка и прогресс пересчитываются при вводе; Enter переводит на следующее поле
         for (int i = 0; i < _fields.Count; i++) {
@@ -445,7 +450,13 @@ public partial class ProfilePage : ContentPage
     // ===== Загрузка =====
     private async Task LoadAsync()
     {
-        var (profile, status) = await ProfileStorage.LoadWithStatusAsync();
+        var (profiles, activeId, status) = await ProfileStorage.LoadAllAsync();
+        _profiles = profiles.ToList();
+        _activeProfileId = activeId;
+        var activeEntry = _profiles.FirstOrDefault(p => p.Id == activeId) ?? _profiles[0];
+        var profile = activeEntry.Data;
+
+        RefreshProfileChips();
 
         _isUpdatingFields = true;
         try {
@@ -483,6 +494,121 @@ public partial class ProfilePage : ContentPage
                 "Не удалось прочитать сохранённый профиль: возможно, данные повреждены или перенесены с другого устройства. " +
                 "Если сохранить новые данные, старые будут заменены.",
                 DialogKind.Warning);
+    }
+
+    private void RefreshProfileChips()
+    {
+        var titles = _profiles.Select(p => p.Name).Append("+ Новый").ToArray();
+        int activeIndex = _profiles.FindIndex(p => p.Id == _activeProfileId);
+        if (activeIndex < 0)
+            activeIndex = 0;
+
+        ProfileChips.SetItems(titles, activeIndex);
+        DeleteProfileButton.IsVisible = _profiles.Count > 1;
+    }
+
+    private async void OnProfileChipSelected(object? sender, int index)
+    {
+        if (_switchingProfile)
+            return;
+
+        _switchingProfile = true;
+        try
+        {
+            if (index == _profiles.Count)
+            {
+                RefreshProfileChips();
+                if (HasUnsaved && !await AskLeaveAsync())
+                    return;
+
+                var name = await Dialogs.PromptAsync(
+                    "Новый профиль",
+                    "Укажите название профиля, например «Личный», «ИП» или «Работа».",
+                    "Создать",
+                    "Отмена",
+                    placeholder: "Название профиля",
+                    maxLength: 40);
+
+                if (string.IsNullOrWhiteSpace(name))
+                    return;
+
+                await ProfileStorage.CreateProfileAsync(name);
+                await LoadAsync();
+                Toast.Show($"Создан профиль «{name.Trim()}»", "user");
+                return;
+            }
+
+            if (index < 0 || index >= _profiles.Count)
+                return;
+
+            var target = _profiles[index];
+            if (target.Id == _activeProfileId)
+                return;
+
+            if (HasUnsaved && !await AskLeaveAsync())
+            {
+                RefreshProfileChips();
+                return;
+            }
+
+            await ProfileStorage.SetActiveProfileAsync(target.Id);
+            await LoadAsync();
+        }
+        finally
+        {
+            _switchingProfile = false;
+        }
+    }
+
+    private async void OnRenameProfileClicked(object? sender, EventArgs e)
+    {
+        HapticHelper.Click();
+        var current = _profiles.FirstOrDefault(p => p.Id == _activeProfileId);
+        if (current is null)
+            return;
+
+        var newName = await Dialogs.PromptAsync(
+            "Переименовать профиль",
+            "Введите новое название профиля.",
+            "Сохранить",
+            "Отмена",
+            placeholder: "Название профиля",
+            initialValue: current.Name,
+            maxLength: 40);
+
+        if (string.IsNullOrWhiteSpace(newName) || string.Equals(newName.Trim(), current.Name, StringComparison.Ordinal))
+            return;
+
+        if (await ProfileStorage.RenameProfileAsync(current.Id, newName))
+        {
+            await LoadAsync();
+            Toast.Show("Профиль переименован", "user");
+        }
+    }
+
+    private async void OnDeleteProfileClicked(object? sender, EventArgs e)
+    {
+        HapticHelper.Click();
+        if (_profiles.Count <= 1)
+            return;
+
+        var current = _profiles.FirstOrDefault(p => p.Id == _activeProfileId);
+        if (current is null)
+            return;
+
+        if (!await Dialogs.ConfirmAsync(
+                $"Удалить профиль «{current.Name}»?",
+                "Реквизиты этого профиля будут стёрты с устройства.",
+                "Удалить",
+                DialogKind.Delete,
+                danger: true))
+            return;
+
+        if (await ProfileStorage.DeleteProfileAsync(current.Id))
+        {
+            await LoadAsync();
+            Toast.Show("Профиль удалён", "trash");
+        }
     }
 
     // Значения из формы. normalize = true: в виде для сохранения (паспорт, счёт)

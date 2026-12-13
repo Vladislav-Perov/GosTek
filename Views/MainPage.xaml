@@ -22,14 +22,10 @@
                 </VerticalStackLayout>
 
                 <Border StrokeThickness="1" Stroke="{DynamicResource CardStroke}"
-                        BackgroundColor="{DynamicResource CardBg}" StrokeShape="RoundRectangle 12"
+                        BackgroundColor="{DynamicResource CardBg}" StrokeShape="RoundRectangle 14"
                         Padding="22,22,24,24" MinimumHeightRequest="172">
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="10">
-                        <Border WidthRequest="52" HeightRequest="52" VerticalOptions="Start" StrokeThickness="0"
-                                StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource ActionBg}">
-                            <vctrl:IconView Icon="{AppThemeBinding Light=draft-filled, Dark=pen}"
-                                            IconColor="ActionText" Size="25" />
-                        </Border>
+                        <vctrl:MilkMascotView Pose="Greet" Size="72" VerticalOptions="Start" />
                         <VerticalStackLayout Grid.Column="1" Spacing="8">
                             <Label x:Name="DashboardStatus" Text="Новый документ" FontSize="13"
                                    TextColor="{DynamicResource TextSecondary}" />
@@ -40,8 +36,8 @@
                         </VerticalStackLayout>
                         <Button Grid.Row="1" Grid.ColumnSpan="2" x:Name="DashboardAction" Text="Создать документ"
                                 Clicked="OnDashboardActionClicked" FontSize="14" HorizontalOptions="End"
-                                MinimumWidthRequest="154" BackgroundColor="{DynamicResource ActionBg}"
-                                TextColor="{DynamicResource ActionText}" FontAttributes="Bold" CornerRadius="8" />
+                                MinimumWidthRequest="164" BackgroundColor="{DynamicResource ActionBg}"
+                                TextColor="{DynamicResource ActionText}" BorderWidth="0" FontAttributes="Bold" />
                     </Grid>
                 </Border>
 
@@ -52,7 +48,8 @@
                       ColumnSpacing="17" RowSpacing="12">
 
                     <Border Grid.Column="{OnPlatform Android=0, Default=0}" Grid.Row="{OnPlatform Android=0, Default=0}"
-                            StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+                            StyleClass="HoverCard"
+                            StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardBg}" Padding="17" MinimumHeightRequest="135">
                         <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
                             <vctrl:IconView Icon="files" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
@@ -67,7 +64,8 @@
                     </Border>
 
                     <Border Grid.Column="{OnPlatform Android=0, Default=1}" Grid.Row="{OnPlatform Android=1, Default=0}"
-                            StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+                            StyleClass="HoverCard"
+                            StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardBg}" Padding="17" MinimumHeightRequest="135">
                         <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
                             <vctrl:IconView Icon="scan-line" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
@@ -82,7 +80,8 @@
                     </Border>
 
                     <Border Grid.Column="{OnPlatform Android=0, Default=2}" Grid.Row="{OnPlatform Android=2, Default=0}"
-                            StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+                            StyleClass="HoverCard"
+                            StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardBg}" Padding="17" MinimumHeightRequest="135">
                         <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
                             <vctrl:IconView Icon="clipboard-check" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />

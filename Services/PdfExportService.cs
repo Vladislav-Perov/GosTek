@@ -76,10 +76,13 @@ public static class PdfExportService
         Stream outputStream, DocumentFormatting? formatting)
     {
         var optionalFields = fields.Where(field => field.IsOptional).Select(field => field.Id).ToHashSet();
-        string GetValue(string fieldId)
+        string GetValue(string fieldId, FioCase fioCase = FioCase.Nominative)
         {
             if (values.TryGetValue(fieldId, out var v) && !string.IsNullOrWhiteSpace(v))
-                return v.Trim();
+            {
+                var trimmed = v.Trim();
+                return fioCase == FioCase.Nominative ? trimmed : RuFormat.DeclineFio(trimmed, fioCase);
+            }
             return optionalFields.Contains(fieldId) ? "" : BlankPlaceholder;
         }
 
@@ -132,7 +135,7 @@ public static class PdfExportService
                                 foreach (var part in para.Parts)
                                 {
                                     string content = part.FieldId is not null
-                                        ? GetValue(part.FieldId)
+                                        ? GetValue(part.FieldId, part.Case)
                                         : part.Text;
 
                                     if (string.IsNullOrEmpty(content))

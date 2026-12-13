@@ -36,25 +36,55 @@ public partial class TemplatesPage : ContentPage
         InitializeComponent();
 
         CategoryChips.SelectionChanged += OnCategoryChanged;
+
+#if WINDOWS
+        var drop = new DropGestureRecognizer();
+        drop.Drop += OnDropFile;
+        TemplatesRootGrid.GestureRecognizers.Add(drop);
+#endif
     }
 
-    internal static async Task<bool> ImportAsync(Button button)
+    internal enum ImportOutcome { Cancelled, TemplateAdded, PackageImported }
+
+    internal static async Task<ImportOutcome> ImportWithOutcomeAsync(Button button)
     {
         if (!button.IsEnabled)
-            return false;
+            return ImportOutcome.Cancelled;
 
         button.IsEnabled = false;
         try
         {
-            return await TemplateImport.PickAndSaveAsync() is not null;
+            var file = await DocumentPicker.PickFileAsync("Добавить шаблон (.docx) или пакет (.zip)", DocumentPicker.TemplateOrPackageFiles);
+            if (file is null)
+                return ImportOutcome.Cancelled;
+
+            if (GostekPackageService.IsPackageExtension(file.FileName))
+            {
+                await using var pkgStream = await file.OpenReadAsync();
+                return await PackageExportPage.ImportStreamAsync(pkgStream)
+                    ? ImportOutcome.PackageImported
+                    : ImportOutcome.Cancelled;
+            }
+
+            if (!string.Equals(Path.GetExtension(file.FileName), ".docx", StringComparison.OrdinalIgnoreCase))
+            {
+                await Dialogs.AlertAsync("Неподдерживаемый формат",
+                    "Выберите шаблон Word (.docx) или пакет шаблонов (.zip).",
+                    DialogKind.Warning);
+                return ImportOutcome.Cancelled;
+            }
+
+            await using var source = await file.OpenReadAsync();
+            await TemplateImport.SaveAsync(SettingsService.TemplatesFolder, file.FileName, source);
+            return ImportOutcome.TemplateAdded;
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);
             await Dialogs.AlertAsync("Не удалось добавить шаблон",
-                "Выберите доступный файл Word (.docx). Проверьте, что в папку шаблонов можно сохранять файлы.",
+                "Выберите доступный файл Word (.docx) или пакет (.zip). Проверьте, что в папку шаблонов можно сохранять файлы.",
                 DialogKind.Danger);
-            return false;
+            return ImportOutcome.Cancelled;
         }
         finally
         {
@@ -62,17 +92,74 @@ public partial class TemplatesPage : ContentPage
         }
     }
 
+    internal static async Task<bool> ImportAsync(Button button)
+        => await ImportWithOutcomeAsync(button) != ImportOutcome.Cancelled;
+
     private async void OnImportClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button button || !await ImportAsync(button))
+        if (sender is not Button button)
+            return;
+
+        var outcome = await ImportWithOutcomeAsync(button);
+        if (outcome == ImportOutcome.Cancelled)
             return;
 
         _isFavoriteFilter = false;
         _isRecentFilter = false;
-        _category = TemplateImport.Category;
+        _category = outcome == ImportOutcome.TemplateAdded ? TemplateImport.Category : null;
         SearchEntry.Text = "";
         _query = "";
         await ReloadTemplatesAsync();
+    }
+
+    private async void OnPackagesClicked(object? sender, EventArgs e)
+    {
+        HapticHelper.Click();
+        await PackageExportPage.ShowMenuAsync(async () =>
+        {
+            _isFavoriteFilter = false;
+            _isRecentFilter = false;
+            _category = null;
+            SearchEntry.Text = "";
+            _query = "";
+            await ReloadTemplatesAsync();
+        });
+    }
+
+    private async void OnDropFile(object? sender, DropEventArgs e)
+    {
+        try
+        {
+            var text = (await e.Data.GetTextAsync())?.Trim().Trim('"');
+            if (string.IsNullOrWhiteSpace(text) || !File.Exists(text))
+                return;
+
+            if (GostekPackageService.IsPackageExtension(text))
+            {
+                await using var stream = new FileStream(text, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                if (await PackageExportPage.ImportStreamAsync(stream))
+                {
+                    _isFavoriteFilter = false;
+                    _isRecentFilter = false;
+                    _category = null;
+                    await ReloadTemplatesAsync();
+                }
+            }
+            else if (text.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
+            {
+                await using var stream = new FileStream(text, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                await TemplateImport.SaveAsync(SettingsService.TemplatesFolder, Path.GetFileName(text), stream);
+                _isFavoriteFilter = false;
+                _isRecentFilter = false;
+                _category = TemplateImport.Category;
+                await ReloadTemplatesAsync();
+                Toast.Show("Шаблон импортирован", "check_ok");
+            }
+        }
+        catch (Exception ex)
+        {
+            await Dialogs.AlertAsync("Не удалось импортировать файл", ex.Message, DialogKind.Danger);
+        }
     }
 
     private void OnFavoritesChanged()

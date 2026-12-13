@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GosTek — Интерактивный прототип интерфейса и настроек</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=PT+Serif:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-ui: 'Golos Text', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-doc: 'PT Serif', Georgia, 'Times New Roman', serif;
+
+    /* Вычисляются и обновляются через Настройки -> Цвета */
+    --backdrop: #E2E5EB;
+    --bg: #F4F1E8;
+    --surface: #FFFFFF;
+    --surface-2: #F7F4EC;
+    --rail: #EBE7DC;
+    --rail-ink: #1C222B;
+    --rail-muted: #5B6472;
+    --rail-line: #DCD6C6;
+    --rail-hover: rgba(28, 34, 43, 0.06);
+    --rail-active: #FFFFFF;
+
+    --ink: #1C222B;
+    --ink-2: #596272;
+    --line: #DFD9CA;
+    --line-strong: #C9C1AE;
+
+    --accent: #0D6B57;
+    --accent-hover: #0B5948;
+    --on-accent: #FFFFFF;
+    --accent-soft: #E1F0EB;
+    --accent-border: #B8DCCE;
+
+    --good: #166B46;
+    --good-soft: #E2F2EA;
+    --warn: #8F5400;
+    --warn-soft: #FCEFD5;
+    --bad: #B42318;
+    --bad-soft: #FBE6E4;
+
+    --radius-card: 12px;
+    --radius-btn: 9px;
+    --shadow-app: 0 22px 54px -22px rgba(18, 24, 34, 0.28), 0 0 0 1px rgba(18, 24, 34, 0.06);
+    --shadow-card: 0 1px 2px rgba(18, 24, 34, 0.04);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--backdrop);
+    color: var(--ink);
+    font: 14px/1.45 var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    transition: background .2s ease, color .15s ease;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .ic {
+    width: 18px; height: 18px; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 1.75;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .ic.sm { width: 15px; height: 15px; }
+  .ic.lg { width: 22px; height: 22px; }
+
+  /* Верхняя компактная панель среды прототипа */
+  .env-bar {
+    position: sticky; top: 0; z-index: 30;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .env-inner {
+    max-width: 1360px; margin: 0 auto; padding: 9px 18px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .env-title { display: flex; align-items: center; gap: 10px; }
+  .env-mark {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: var(--accent); color: var(--on-accent);
+    display: grid; place-items: center; font-weight: 700; font-size: 12px; letter-spacing: -0.02em;
+  }
+  .env-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .seg {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--ink-2);
+    padding: 5px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: background .12s ease, color .12s ease;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active {
+    background: var(--surface); color: var(--ink); font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08), inset 0 0 0 1px var(--line);
+  }
+
+  .stage {
+    max-width: 1360px; margin: 0 auto; padding: 18px 18px 28px;
+    display: flex; justify-content: center;
+  }
+
+  /* =====================================================================
+     ОБОЛОЧКА ПРИЛОЖЕНИЯ (WINDOWS / ANDROID)
+     ===================================================================== */
+  .app-shell {
+    position: relative;
+    width: 100%; height: calc(100vh - 102px); min-height: 640px; max-height: 860px;
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--shadow-app);
+    display: grid;
+    grid-template-columns: 244px 1fr;
+    transition: width .22s ease, max-width .22s ease, border-radius .22s ease;
+  }
+  .app-shell.mobile {
+    max-width: 406px; height: 790px; max-height: 790px;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    border-radius: 36px;
+    border: 7px solid #1C222B;
+  }
+
+  /* Левый рельс Windows */
+  .rail {
+    background: var(--rail); color: var(--rail-ink);
+    border-right: 1px solid var(--rail-line);
+    padding: 16px 12px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    overflow-y: auto;
+  }
+  .rail-head {
+    display: flex; align-items: center; gap: 10px; padding: 2px 6px 10px;
+    border-bottom: 1px solid var(--rail-line);
+  }
+  .brand-doc-mark {
+    width: 24px; height: 28px; border-radius: 4px;
+    background: var(--accent); color: var(--on-accent);
+    display: grid; place-items: center; font-weight: 700; font-size: 10px;
+    clip-path: polygon(0 0, 68% 0, 100% 26%, 100% 100%, 0 100%);
+  }
+  .brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+  .rail-sub { font-size: 11.5px; color: var(--rail-muted); }
+
+  .nav-list { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+  .nav-btn {
+    width: 100%; border: 0; background: transparent; color: var(--rail-muted);
+    padding: 9px 10px; border-radius: var(--radius-btn); cursor: pointer;
+    display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 13.5px;
+    text-align: left; transition: background .12s ease, color .12s ease;
+  }
+  .nav-btn:hover { background: var(--rail-hover); color: var(--rail-ink); }
+  .nav-btn.active {
+    background: var(--rail-active); color: var(--rail-ink); font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--accent), 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .nav-badge {
+    margin-left: auto; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+    padding: 1px 7px; border-radius: 99px;
+    background: var(--rail-hover); color: var(--rail-muted);
+  }
+  .nav-btn.active .nav-badge { background: var(--accent-soft); color: var(--accent); }
+
+  .rail-foot { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--rail-line); }
+  .profile-mini {
+    width: 100%; padding: 9px 10px; border-radius: var(--radius-btn);
+    background: var(--rail-active); border: 1px solid var(--rail-line);
+    color: var(--rail-ink); cursor: pointer;
+    display: flex; align-items: center; gap: 9px; text-align: left;
+    transition: border-color .12s ease;
+  }
+  .profile-mini:hover { border-color: var(--accent); }
+  .avatar-badge {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--accent-soft); color: var(--accent);
+    font-weight: 700; font-size: 12px; display: grid; place-items: center; flex: none;
+  }
+
+  /* Мобильная шапка и нижняя панель (Android) */
+  .mob-top, .mob-nav { display: none; }
+  .app-shell.mobile .rail { display: none; }
+  .app-shell.mobile .mob-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 11px 14px; border-bottom: 1px solid var(--line); background: var(--surface);
+  }
+  .app-shell.mobile .mob-nav {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px 10px; border-top: 1px solid var(--line); background: var(--surface);
+  }
+  .mob-nav button {
+    border: 0; background: transparent; color: var(--ink-2);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 10.5px; font-weight: 500; padding: 5px 2px; cursor: pointer; border-radius: 8px;
+  }
+  .mob-nav button.active { color: var(--accent); font-weight: 600; }
+
+  /* Основная рабочая область */
+  .workspace {
+    background: var(--bg);
+    padding: 24px 28px 28px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .app-shell.mobile .workspace { padding: 14px 14px 18px; gap: 14px; }
+
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .page-head h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+  .app-shell.mobile .page-head h1 { font-size: 20px; }
+  .page-head p { margin: 4px 0 0; color: var(--ink-2); font-size: 13.5px; }
+  .head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Кнопки — строгие, тактильные, без «ИИ-градиентов» */
+  .btn {
+    border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--ink);
+    border-radius: var(--radius-btn);
+    padding: 8px 13px; min-height: 36px;
+    font-weight: 600; font-size: 13px; line-height: 1.2;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    box-shadow: var(--shadow-card);
+    transition: background .12s ease, border-color .12s ease, transform .08s ease, opacity .12s ease;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); }
+  .btn:active:not(:disabled) { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn.primary {
+    border-color: var(--accent);
+    background: var(--accent); color: var(--on-accent);
+  }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+  .btn.soft {
+    border-color: var(--accent-border);
+    background: var(--accent-soft); color: var(--accent);
+    box-shadow: none;
+  }
+  .btn.soft:hover:not(:disabled) { filter: brightness(0.96); }
+
+  .btn.danger {
+    border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+    background: var(--surface); color: var(--bad);
+  }
+  .btn.danger:hover:not(:disabled) { background: var(--bad-soft); border-color: var(--bad); }
+
+  .btn.ghost {
+    border-color: transparent; background: transparent; box-shadow: none; padding: 7px 10px;
+  }
+  .btn.ghost:hover:not(:disabled) { background: var(--surface-2); border-color: var(--line); }
+
+  .btn.sm { min-height: 30px; padding: 5px 10px; font-size: 12.5px; }
+  .icon-btn {
+    width: 34px; height: 34px; padding: 0; border-radius: var(--radius-btn);
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+    display: grid; place-items: center; cursor: pointer; flex: none;
+    transition: background .12s ease, border-color .12s ease, color .12s ease;
+  }
+  .icon-btn:hover { background: var(--surface-2); border-color: var(--line-strong); color: var(--ink); }
+  .icon-btn.fav-on { color: #C27B0A; border-color: color-mix(in srgb, #C27B0A 45%, var(--line)); background: #FEF6E6; }
+
+  /* Карточки и сетки */
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-card); padding: 16px 18px;
+    box-shadow: var(--shadow-card);
+  }
+  .card-title { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+  .card-sub { font-size: 12.5px; color: var(--ink-2); margin: 0; }
+  .divider { height: 1px; background: var(--line); margin: 12px 0; border: 0; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .app-shell.mobile .grid-2,
+  .app-shell.mobile .grid-3 { grid-template-columns: 1fr; }
+
+  .action-tile {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: var(--radius-card); padding: 14px; cursor: pointer;
+    display: flex; align-items: flex-start; gap: 12px; text-align: left;
+    box-shadow: var(--shadow-card);
+    transition: border-color .12s ease, background .12s ease, transform .08s ease;
+  }
+  .action-tile:hover { border-color: var(--accent); background: var(--surface-2); }
+  .action-tile:active { transform: scale(0.99); }
+  .tile-ico {
+    width: 36px; height: 36px; border-radius: var(--radius-btn);
+    background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; flex: none;
+  }
+  .tile-title { font-weight: 600; font-size: 14px; display: block; }
+  .tile-sub { font-size: 12px; color: var(--ink-2); display: block; margin-top: 2px; }
+
+  .hero-card,
+  .score-card {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center;
+  }
+  .app-shell.mobile .hero-card,
+  .app-shell.mobile .score-card { grid-template-columns: 1fr; gap: 12px; }
+
+  /* Бейджи, чипы, строки */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge.good { background: var(--good-soft); color: var(--good); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.bad { background: var(--bad-soft); color: var(--bad); }
+  .badge.neutral { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+    border-radius: 8px; padding: 6px 11px; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: all .12s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip:hover { border-color: var(--line-strong); color: var(--ink); }
+  .chip.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+
+  .search-wrap {
+    display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 40px;
+    border-radius: var(--radius-btn); border: 1px solid var(--line-strong); background: var(--surface);
+  }
+  .search-wrap:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .search-wrap input {
+    border: 0; background: transparent; width: 100%; padding: 8px 0; outline: none; font-size: 13.5px;
+  }
+
+  .list-stack { display: flex; flex-direction: column; gap: 8px; }
+  .tpl-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-card); transition: border-color .12s ease;
+  }
+  .tpl-row:hover { border-color: var(--accent); }
+  .tpl-row-main { flex: 1; min-width: 0; cursor: pointer; }
+  .tpl-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .tpl-meta { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+
+  /* Редактор формы и лист A4 */
+  .split-form { display: grid; grid-template-columns: 1.04fr 0.96fr; gap: 16px; align-items: start; }
+  .app-shell.mobile .split-form { grid-template-columns: 1fr; }
+
+  .field-box { margin-bottom: 12px; }
+  .field-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .field-head label { font-size: 12.5px; font-weight: 600; }
+  .field-input, .field-textarea, .field-select {
+    width: 100%; padding: 9px 11px; border-radius: var(--radius-btn);
+    border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink);
+    font-size: 13.5px; transition: border-color .12s ease, background .12s ease;
+  }
+  .field-textarea { min-height: 82px; resize: vertical; line-height: 1.45; }
+  .field-input:focus, .field-textarea:focus, .field-select:focus {
+    outline: 2px solid var(--accent); outline-offset: -1px; background: var(--surface); border-color: transparent;
+  }
+  .field-input.flash-hl, .field-textarea.flash-hl {
+    box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent);
+  }
+  .field-hint { font-size: 11.5px; color: var(--ink-2); margin-top: 4px; }
+  .field-hint.err { color: var(--bad); }
+
+  .help-bar {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    border-radius: var(--radius-card); background: var(--surface);
+    border: 1px solid var(--accent-border);
+  }
+  .help-bar .sep { width: 1px; height: 24px; background: var(--accent-border); flex: none; }
+
+  .a4-frame {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 14px;
+  }
+  .a4-sheet {
+    background: #FFFFFF; color: #1B1F27; border: 1px solid #D3D8E2;
+    border-radius: 4px; padding: 24px 22px; font-family: var(--font-doc);
+    box-shadow: 0 8px 24px -14px rgba(0,0,0,0.22);
+    font-size: 12.8px; line-height: 1.55;
+  }
+  .a4-fill {
+    background: #EEF6F2; color: #0B4F3E; padding: 1px 4px; border-radius: 3px; font-weight: 700;
+  }
+  .a4-gap {
+    background: #F2F4F7; color: #6B7485; padding: 1px 5px; border-radius: 3px; font-style: italic;
+  }
+
+  /* Проверка ГОСТ */
+  .progress-track {
+    height: 8px; border-radius: 99px; background: var(--surface-2);
+    border: 1px solid var(--line); overflow: hidden; margin-top: 10px;
+  }
+  .progress-fill { height: 100%; background: var(--good); transition: width .25s ease; }
+
+  .issue-row {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    padding: 11px 14px; border-radius: var(--radius-card);
+    border: 1px solid var(--line); background: var(--surface);
+  }
+  .issue-row.fixed { background: var(--surface-2); opacity: 0.72; }
+  .issue-row.fixed .issue-name { text-decoration: line-through; }
+
+  /* Настройки и выбор цвета */
+  .swatch-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 11px; border-radius: var(--radius-btn);
+    border: 1px solid var(--line-strong); background: var(--surface);
+    cursor: pointer; font-size: 12.5px; font-weight: 500;
+  }
+  .swatch-btn.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+  .swatch-dot { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.16); flex: none; }
+
+  .color-custom-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px;
+  }
+  input[type="color"].color-wheel {
+    width: 38px; height: 36px; padding: 2px; border-radius: var(--radius-btn);
+    border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer;
+  }
+
+  /* =====================================================================
+     ВНУТРЕННИЕ ДИАЛОГИ И ЧАТ ГОСТИКА
+     ===================================================================== */
+  .modal-backdrop {
+    position: absolute; inset: 0; z-index: 50;
+    background: rgba(15, 20, 28, 0.45);
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .app-shell.mobile .modal-backdrop { align-items: flex-end; padding: 0; }
+
+  .modal-box {
+    width: 100%; max-width: 540px; max-height: 88%;
+    background: var(--surface); border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card); box-shadow: 0 24px 60px rgba(0,0,0,0.32);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .app-shell.mobile .modal-box {
+    max-width: 100%; border-radius: 18px 18px 0 0; max-height: 86%;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line);
+  }
+  .modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .modal-foot {
+    padding: 12px 18px; border-top: 1px solid var(--line); background: var(--surface-2);
+    display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
+  }
+
+  .app-toast {
+    position: absolute; left: 50%; bottom: 20px; z-index: 60;
+    transform: translate(-50%, 14px);
+    background: var(--ink); color: var(--surface);
+    padding: 9px 15px; border-radius: var(--radius-btn);
+    font-size: 13px; font-weight: 500;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+    display: inline-flex; align-items: center; gap: 8px; max-width: 90%;
+  }
+  .app-shell.mobile .app-toast { bottom: 72px; }
+  .app-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Чат с Гостиком */
+  .chat-msg {
+    padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; max-width: 88%;
+  }
+  .chat-msg.bot { background: var(--surface-2); border: 1px solid var(--line); align-self: flex-start; }
+  .chat-msg.user { background: var(--accent); color: var(--on-accent); align-self: flex-end; }
+
+  /* Имитация окна проводника Windows внутри модалки */
+  .explorer-box {
+    border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden;
+    background: var(--surface);
+  }
+  .explorer-list {
+    min-height: 140px; max-height: 185px; overflow-y: auto; padding: 6px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .explorer-file {
+    width: 100%; border: 1px solid transparent; background: transparent; color: var(--ink);
+    padding: 7px 10px; border-radius: 6px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
+  }
+  .explorer-file:hover { background: var(--surface-2); }
+  .explorer-file.sel { background: var(--accent-soft); border-color: var(--accent-border); }
+  .explorer-foot {
+    padding: 9px 12px; border-top: 1px solid var(--line); background: var(--surface-2);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
+  /* Галерея поз Гостика в окне */
+  .pose-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .pose-tile {
+    border: 1px solid var(--line); background: var(--surface-2); border-radius: var(--radius-card);
+    padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    cursor: pointer; text-align: center;
+  }
+  .pose-tile:hover, .pose-tile.active { border-color: var(--accent); background: var(--surface); }
+
+  /* Анимации SVG Гостика */
+  @keyframes sheetFloat { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(-1deg); } }
+  @keyframes eyeBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+  @keyframes handWave { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-16deg); } 55% { transform: rotate(7deg); } }
+  @keyframes magnifierScan { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(5px, -6px); } }
+  @keyframes penWrite { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 30% { transform: translate(-2px, 2px) rotate(-5deg); } 70% { transform: translate(3px, -1px) rotate(4deg); } }
+  @keyframes badgePop { 0% { transform: scale(0.84); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+  .gostik-anim .ml-eyes { animation: eyeBlink 4.2s ease-in-out infinite; transform-origin: 50% 42%; }
+  .gostik-anim.anim-float .ml-body { animation: sheetFloat 2.4s ease-in-out infinite; transform-origin: center; }
+  .gostik-anim.anim-wave .ml-body { animation: sheetFloat 2.8s ease-in-out infinite; transform-origin: center; }
+  .gostik-anim.anim-wave .ml-wave-arm { animation: handWave 1.6s ease-in-out infinite; transform-origin: 35px 68px; }
+  .gostik-anim.anim-scan .ml-magnifier { animation: magnifierScan 1.5s ease-in-out infinite; }
+  .gostik-anim.anim-write .ml-pen-arm { animation: penWrite 1.1s ease-in-out infinite; transform-origin: 42px 72px; }
+  .gostik-anim.anim-pop .ml-done-badge { animation: badgePop 1.5s ease-in-out infinite; transform-origin: 86px 76px; }
+</style>
+</head>
+<body>
+
+<header class="env-bar">
+  <div class="env-inner">
+    <div class="env-title">
+      <div class="env-mark">ГТ</div>
+      <div>
+        <div style="font-weight:700;font-size:14px;">GosTek · Интерактивный прототип</div>
+        <div style="font-size:11.5px;color:var(--ink-2);">Все кнопки, расчёты, пакеты .zip, Гостик и настройка цветов работают</div>
+      </div>
+    </div>
+
+    <div class="env-controls">
+      <div class="seg" id="deviceSwitch">
+        <button type="button" class="active" data-d="desktop">Windows ПК</button>
+        <button type="button" data-d="mobile">Android</button>
+      </div>
+      <div class="seg" id="themeSwitch">
+        <button type="button" class="active" data-t="light">Светлая</button>
+        <button type="button" data-t="dark">Тёмная</button>
+      </div>
+      <button type="button" class="btn sm" id="jumpColorsBtn"></button>
+      <button type="button" class="btn sm" id="openGostikStudioBtn"></button>
+    </div>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="app-shell" id="appShell">
+    <!-- Боковая панель Windows -->
+    <aside class="rail">
+      <div>
+        <div class="rail-head">
+          <div class="brand-doc-mark">GT</div>
+          <div>
+            <div class="brand-name">GosTek</div>
+            <div class="rail-sub">Документы и ГОСТ</div>
+          </div>
+        </div>
+        <nav class="nav-list" id="desktopNav"></nav>
+      </div>
+
+      <div class="rail-foot">
+        <button type="button" class="nav-btn" data-nav="settings" id="desktopSettingsBtn"></button>
+        <button type="button" class="profile-mini" data-nav="profile" id="railProfileBtn">
+          <div class="avatar-badge" id="railAvatar">ИП</div>
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="railProfileName">ИП Иванов И.И.</div>
+            <div class="rail-sub">Сменить профиль</div>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Шапка Android -->
+    <div class="mob-top">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="brand-doc-mark" style="width:20px;height:24px;font-size:9px;">GT</div>
+        <strong style="font-size:15.5px;" id="mobTitle">Главная</strong>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="btn sm soft" id="mobProfileBtn"></button>
+        <button type="button" class="icon-btn" id="mobSettingsBtn" aria-label="Настройки"></button>
+      </div>
+    </div>
+
+    <!-- Рабочая область -->
+    <section class="workspace" id="workspace"></section>
+
+    <!-- Нижняя панель Android -->
+    <nav class="mob-nav" id="mobileNav"></nav>
+
+    <!-- Модальное окно внутри приложения -->
+    <div class="modal-backdrop" id="appModal" role="dialog" aria-modal="true">
+      <div class="modal-box" id="modalBox"></div>
+    </div>
+
+    <!-- Уведомление внутри приложения -->
+    <div class="app-toast" id="appToast"></div>
+  </div>
+</main>
+
+<script>
+// =========================================================================
+// ВЕКТОРНЫЕ ИКОНКИ (без сторонних зависимостей и эмодзи)
+// =========================================================================
+const SVG_PATHS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  templates: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+  fields: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  check: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-4 14.4-4 16 0"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.7 1.7-1.5 0-.4-.2-.7-.4-1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h2c2.8 0 5-2.2 5-5 0-5.4-4.5-9.8-9.5-9.8z"/>',
+  zip: '<path d="M21 8v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8"/><path d="M23 4H1v4h22z"/><path d="M10 12h4"/>',
+  upload: '<path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 19h16"/>',
+  download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/>',
+  folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  star: '<polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/>',
+  starFill: '<polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2" fill="currentColor"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  ok: '<path d="m5 12 5 5L20 7"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  arrowR: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
+};
+
+function icon(name, cls = '') {
+  return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${SVG_PATHS[name] || ''}</svg>`;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// =========================================================================
+// ЛОКАЛЬНОЕ СКЛОНЕНИЕ ФИО (Р.п., Д.п. и сокращение инициалов)
+// =========================================================================
+function isLikelyFemaleSurname(s) {
+  const l = s.toLowerCase();
+  return l.endsWith('ова') || l.endsWith('ева') || l.endsWith('ёва') || l.endsWith('ина') || l.endsWith('ына') || l.endsWith('ская') || l.endsWith('цкая') || l.endsWith('ая');
+}
+
+function isLikelyFemalePatronymic(p) {
+  const l = p.toLowerCase();
+  return l.endsWith('на');
+}
+
+function declineWord(word, formCase, female, role) {
+  if (!word || word.length < 2 || word.endsWith('.')) return word;
+  const parts = word.split('-');
+  if (parts.length > 1) return parts.map(p => declineWord(p, formCase, female, role)).join('-');
+
+  const l = word.toLowerCase();
+  if (role === 'surname') {
+    if (l.endsWith('о') || l.endsWith('е') || l.endsWith('и') || l.endsWith('у') || l.endsWith('ю') ||
+        l.endsWith('ых') || l.endsWith('их') || l.endsWith('енко') || l.endsWith('ко')) return word;
+    if (female && (l.endsWith('ук') || l.endsWith('юк') || l.endsWith('ич') || l.endsWith('ович') || l.endsWith('евич'))) return word;
+    if (female) {
+      if (l.endsWith('ова') || l.endsWith('ева') || l.endsWith('ёва') || l.endsWith('ина') || l.endsWith('ына')) {
+        const stem = word.slice(0, -1);
+        return formCase === 'vin' ? stem + 'у' : stem + 'ой';
+      }
+      if (l.endsWith('ая')) return word.slice(0, -2) + (formCase === 'vin' ? 'ую' : 'ой');
+      return word;
+    } else {
+      if (l.endsWith('ова') || l.endsWith('ева') || l.endsWith('ина')) return word;
+      if (l.endsWith('ов') || l.endsWith('ев') || l.endsWith('ёв') || l.endsWith('ин') || l.endsWith('ын')) {
+        return formCase === 'rod' || formCase === 'vin' ? word + 'а' : word + 'у';
+      }
+      if (l.endsWith('ий')) return word.slice(0, -2) + (formCase === 'dat' ? 'ому' : 'ого');
+      if (l.endsWith('ый') || l.endsWith('ой')) return word.slice(0, -2) + (formCase === 'dat' ? 'ому' : 'ого');
+      if (l.endsWith('й')) return word.slice(0, -1) + (formCase === 'dat' ? 'ю' : 'я');
+      if (/[бвгджзклмнпрстфхцчшщ]$/i.test(l)) return word + (formCase === 'dat' ? 'у' : 'а');
+    }
+  }
+
+  if (role === 'name') {
+    if (female) {
+      if (l.endsWith('ия')) return word.slice(0, -1) + (formCase === 'vin' ? 'ю' : 'и');
+      if (l.endsWith('а')) return word.slice(0, -1) + (formCase === 'rod' ? 'ы' : formCase === 'dat' ? 'е' : 'у');
+      if (l.endsWith('я')) return word.slice(0, -1) + (formCase === 'rod' ? 'и' : formCase === 'dat' ? 'е' : 'ю');
+      if (l.endsWith('ь')) return word.slice(0, -1) + 'и';
+      return word;
+    } else {
+      if (l.endsWith('й')) return word.slice(0, -1) + (formCase === 'dat' ? 'ю' : 'я');
+      if (l.endsWith('ь')) return word.slice(0, -1) + (formCase === 'dat' ? 'ю' : 'я');
+      if (l.endsWith('а') || l.endsWith('я')) {
+        const stem = word.slice(0, -1);
+        return formCase === 'rod' ? stem + 'и' : formCase === 'dat' ? stem + 'е' : stem + 'у';
+      }
+      if (/[бвгджзклмнпрстфхцчшщ]$/i.test(l)) return word + (formCase === 'dat' ? 'у' : 'а');
+    }
+  }
+
+  if (role === 'patronymic') {
+    if (female) {
+      if (l.endsWith('на')) return word.slice(0, -1) + (formCase === 'rod' ? 'ы' : formCase === 'dat' ? 'е' : 'у');
+    } else {
+      if (l.endsWith('ич')) return word + (formCase === 'dat' ? 'у' : 'а');
+    }
+  }
+  return word;
+}
+
+function declineFio(fio, formCase) {
+  const parts = String(fio || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (formCase === 'im') return parts.join(' ');
+  const female = (parts[2] && isLikelyFemalePatronymic(parts[2])) || isLikelyFemaleSurname(parts[0]);
+  return parts.map((p, idx) => declineWord(p, formCase, female, idx === 0 ? 'surname' : idx === 1 ? 'name' : 'patronymic')).join(' ');
+}
+
+function shortFio(fio) {
+  const p = String(fio || '').trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return '';
+  return p[0] + (p[1] ? ' ' + p[1][0] + '.' : '') + (p[2] ? ' ' + p[2][0] + '.' : '');
+}
+
+// =========================================================================
+// МАТЕМАТИКА ЦВЕТОВ И ТЕМИЗАЦИЯ ДЛЯ НАСТРОЕК
+// =========================================================================
+function parseHex(hex) {
+  const clean = String(hex || '').trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+}
+
+function toHex(r, g, b) {
+  const c = n => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+
+function mixHex(hexA, hexB, weightB) {
+  const a = parseHex(hexA) || [13, 107, 87];
+  const b = parseHex(hexB) || [255, 255, 255];
+  const w = Math.max(0, Math.min(1, weightB));
+  return toHex(a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w);
+}
+
+function relativeLuminance(hex) {
+  const rgb = parseHex(hex) || [0, 0, 0];
+  const lin = rgb.map(v => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+const ACCENT_PRESETS = [
+  { id: 'emerald', name: 'Изумруд ГОСТ', light: '#0D6B57', dark: '#35C69A' },
+  { id: 'vest',    name: 'Жилет Гостика', light: '#243B5C', dark: '#729CE8' },
+  { id: 'cobalt',  name: 'Деловой синий', light: '#1D4ED8', dark: '#60A5FA' },
+  { id: 'slate',   name: 'Графит',        light: '#2D3440', dark: '#A6B0BF' },
+  { id: 'amber',   name: 'Тёплая охра',   light: '#B26B00', dark: '#F2B84B' },
+  { id: 'terra',   name: 'Печатный бордо', light: '#9E382E', dark: '#EB867B' },
+];
+
+const SURFACE_PRESETS = {
+  paper: {
+    name: 'Бумажный',
+    light: { backdrop: '#E1DDD2', bg: '#F4F1E8', surface: '#FFFFFF', surface2: '#F7F4EC', rail: '#EBE6D9', ink: '#1D222B', ink2: '#5B6270', line: '#DFD9CA', lineStrong: '#C8C0AD' },
+    dark:  { backdrop: '#0F1013', bg: '#16171B', surface: '#1F2127', surface2: '#272A32', rail: '#191B20', ink: '#F2EFE6', ink2: '#A3AAB6', line: '#333742', lineStrong: '#464C5A' }
+  },
+  office: {
+    name: 'Нейтральный офис',
+    light: { backdrop: '#DCE1E9', bg: '#F0F2F6', surface: '#FFFFFF', surface2: '#F4F6F9', rail: '#E7EBF1', ink: '#171C26', ink2: '#586274', line: '#D9DFE9', lineStrong: '#BCC6D6' },
+    dark:  { backdrop: '#0C0F14', bg: '#12161E', surface: '#1A202B', surface2: '#232B39', rail: '#151A23', ink: '#EDF1F7', ink2: '#98A4B8', line: '#2E3747', lineStrong: '#414D63' }
+  },
+  cool: {
+    name: 'Холодный сланец',
+    light: { backdrop: '#D7E0EB', bg: '#EAEFF5', surface: '#FFFFFF', surface2: '#F1F5FA', rail: '#F7FAFD', ink: '#122036', ink2: '#52617A', line: '#D5DEE9', lineStrong: '#B7C5D6' },
+    dark:  { backdrop: '#090D13', bg: '#0E141D', surface: '#161F2C', surface2: '#1F2B3C', rail: '#111824', ink: '#EBF2FA', ink2: '#94A4BA', line: '#28364A', lineStrong: '#3B4E68' }
+  },
+  clean: {
+    name: 'Тёмный рельс',
+    light: { backdrop: '#DFE3EA', bg: '#F4F5F8', surface: '#FFFFFF', surface2: '#F3F5F8', rail: '#1E2738', ink: '#181E29', ink2: '#5A6375', line: '#DCDEE5', lineStrong: '#C2C7D2', railDarkAlways: true },
+    dark:  { backdrop: '#0B0D12', bg: '#12151C', surface: '#1A1E28', surface2: '#222836', rail: '#101319', ink: '#EFF2F8', ink2: '#9AA3B5', line: '#2C3240', lineStrong: '#41495E' }
+  }
+};
+
+// =========================================================================
+// ПЕРСОНАЖ ГОСТИК (SVG ПОЗЫ)
+// =========================================================================
+function renderGostik(pose = 'greet', anim = 'anim-float', size = 84) {
+  const animCls = state.settings.reduceMotion ? '' : `gostik-anim ${anim}`;
+  const browL = pose === 'inspector' || pose === 'blocks' ? 'M38 30 L48 33' : 'M38 32 Q43 29 48 31';
+  const browR = pose === 'inspector' || pose === 'blocks' ? 'M64 30 L54 33' : 'M54 31 Q59 29 64 32';
+  const mouth = pose === 'greet' || pose === 'analytics'
+    ? '<path d="M46 47 Q51 53 56 47 Z" fill="#8E2D26" stroke="#222938" stroke-width="1.6"/>'
+    : pose === 'inspector' || pose === 'blocks'
+      ? '<path d="M47 48 L55 48" stroke="#222938" stroke-width="1.8" stroke-linecap="round"/>'
+      : '<path d="M46 47 Q51 51 56 47" fill="none" stroke="#222938" stroke-width="1.8" stroke-linecap="round"/>';
+
+  let props = '';
+  if (pose === 'base') {
+    props = `<path d="M34 62 Q27 72 31 82" fill="none" stroke="#222938" stroke-width="4.4" stroke-linecap="round"/>
+      <path d="M68 62 Q75 72 71 80" fill="none" stroke="#222938" stroke-width="4.4" stroke-linecap="round"/>
+      <rect x="66" y="70" width="16" height="20" rx="3" fill="#2A3649" stroke="#1E2532" stroke-width="1.8"/>
+      <path d="M71 70 L71 67 L77 67 L77 70" fill="none" stroke="#1E2532" stroke-width="1.6"/>`;
+  } else if (pose === 'template' || pose === 'work') {
+    props = `<g class="ml-pen-arm"><path d="M34 62 Q23 70 30 75" fill="none" stroke="#222938" stroke-width="4.4" stroke-linecap="round"/>
+      <line x1="25" y1="67" x2="36" y2="79" stroke="#C0392B" stroke-width="2.4" stroke-linecap="round"/></g>
+      <path d="M68 62 Q76 71 69 78" fill="none" stroke="#222938" stroke-width="4.4" stroke-linecap="round"/>
+      <rect x="55" y="64" width="22" height="26" rx="3" fill="#FFFDF6" stroke="#222938" stroke-width="1.8"/>
+      <rect x="61" y="62" width="10" height="4" rx="1.5" fill="#9E7B4F"/>
+      <line x1="60" y1="72" x2="72" y2="72" stroke="#8C95A6" stroke-width="1.8"/>
+      <line x1="60" y1="78" x2="70" y2="78" stroke="#8C95A6" stroke-width="1.8"/>
+      <line x1="60" y1="84" x2="68" y2="84" stroke="#1F6B48" stroke-width="1.8"/>`;
+  } else if (pose === 'greet') {
+    props = `<g class="ml-wave-arm"><path d="M35 63 Q20 57 18 44" fill="none" stroke="#222938" stroke-width="4.4" stroke-linecap="round"/>
+      <circle cx="17" cy="42" r="3.4" fill="#FAF5E8" stroke="#222938" stroke-width="1.6"/></g>
+      <path d="M68 62 Q74 72 70 80" fill="none" stroke="#222938" stroke-width="4.4" stroke-linecap="round"/>
+      <rect x="65" y="70" width="15" height="19" rx="2.5" fill="#2A3649" stroke="#1E2532" stroke-width="1.8"/>`;
+  } else if (pose === 'blocks') {
+    props = `<path d="M34 62 Q28 70 36 74" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M68 62 Q76 70 72 74" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <rect x="40" y="62" width="44" height="30" rx="4" fill="#FFFDF7" stroke="#222938" stroke-width="1.8"/>
+      <rect x="44" y="66" width="18" height="10" rx="2" fill="#E8DFCE"/>
+      <rect x="65" y="66" width="14" height="10" rx="2" fill="#D5CBB7"/>
+      <rect x="44" y="79" width="35" height="8" rx="2" fill="#EFE8D9"/>`;
+  } else if (pose === 'inspector') {
+    props = `<path d="M34 62 Q27 56 36 50" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M68 62 Q78 68 72 76" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <rect x="59" y="61" width="22" height="27" rx="3" fill="#FFFDF6" stroke="#222938" stroke-width="1.8"/>
+      <line x1="63" y1="68" x2="77" y2="68" stroke="#9AA3B5" stroke-width="1.6"/>
+      <line x1="63" y1="74" x2="75" y2="74" stroke="#9AA3B5" stroke-width="1.6"/>
+      <g class="ml-magnifier"><circle cx="71" cy="73" r="8" fill="#E6F4EE" fill-opacity="0.72" stroke="#1F6B48" stroke-width="2.2"/>
+      <line x1="77" y1="79" x2="84" y2="86" stroke="#222938" stroke-width="2.8" stroke-linecap="round"/></g>`;
+  } else if (pose === 'analytics') {
+    props = `<path d="M34 62 Q26 70 31 80" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M68 62 Q78 58 84 48" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <rect x="70" y="18" width="28" height="22" rx="4" fill="#FFFDF7" stroke="#222938" stroke-width="1.8"/>
+      <polyline points="74,34 80,28 85,31 93,23" fill="none" stroke="#1F6B48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="82" y1="49" x2="88" y2="39" stroke="#222938" stroke-width="2" stroke-linecap="round"/>`;
+  } else if (pose === 'sign') {
+    props = `<g class="ml-pen-arm"><path d="M34 62 Q27 72 38 74" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <line x1="39" y1="76" x2="54" y2="66" stroke="#222938" stroke-width="2.4" stroke-linecap="round"/></g>
+      <path d="M68 62 Q78 70 72 76" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <rect x="54" y="59" width="25" height="31" rx="3" fill="#FFFDF7" stroke="#222938" stroke-width="1.8"/>
+      <line x1="59" y1="67" x2="74" y2="67" stroke="#9AA3B5" stroke-width="1.6"/>
+      <line x1="59" y1="73" x2="72" y2="73" stroke="#9AA3B5" stroke-width="1.6"/>
+      <path d="M59 83 Q63 79 67 83 T74 82" fill="none" stroke="#1F6B48" stroke-width="1.8" stroke-linecap="round"/>`;
+  } else {
+    props = `<path d="M34 62 Q24 69 30 78" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M68 62 Q78 58 80 50" fill="none" stroke="#222938" stroke-width="4.2" stroke-linecap="round"/>
+      <rect x="67" y="42" width="25" height="33" rx="3" fill="#FFFDF7" stroke="#222938" stroke-width="1.8"/>
+      <line x1="71" y1="50" x2="87" y2="50" stroke="#9AA3B5" stroke-width="1.6"/>
+      <line x1="71" y1="56" x2="84" y2="56" stroke="#9AA3B5" stroke-width="1.6"/>
+      <g class="ml-done-badge"><circle cx="86" cy="76" r="10" fill="#1F6B48" stroke="#FFFFFF" stroke-width="2"/>
+      <path d="M81.5 76 L84.8 79.5 L90.8 72.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  }
+
+  return `<svg width="${size}" height="${size}" viewBox="0 0 110 112" class="${animCls}" aria-hidden="true">
+    <ellipse cx="52" cy="105" rx="22" ry="4" fill="rgba(0,0,0,0.12)"/>
+    <g class="ml-body">
+      <line x1="45" y1="88" x2="45" y2="100" stroke="#1E2634" stroke-width="5" stroke-linecap="round"/>
+      <line x1="58" y1="88" x2="58" y2="100" stroke="#1E2634" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="43" cy="101" rx="5.5" ry="2.6" fill="#1E2634"/>
+      <ellipse cx="60" cy="101" rx="5.5" ry="2.6" fill="#1E2634"/>
+      <path d="M32 16 L60 16 L71 27 L71 86 Q71 90 67 90 L36 90 Q32 90 32 86 Z" fill="#FAF5E8" stroke="#222938" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M60 16 L60 27 L71 27 Z" fill="#E6DEC8" stroke="#222938" stroke-width="2" stroke-linejoin="round"/>
+      <path d="${browL}" fill="none" stroke="#222938" stroke-width="2" stroke-linecap="round"/>
+      <path d="${browR}" fill="none" stroke="#222938" stroke-width="2" stroke-linecap="round"/>
+      <g class="ml-eyes">
+        <rect x="37" y="34" width="12" height="9" rx="3" fill="#FFFFFF" fill-opacity="0.7" stroke="#222938" stroke-width="2"/>
+        <rect x="53" y="34" width="12" height="9" rx="3" fill="#FFFFFF" fill-opacity="0.7" stroke="#222938" stroke-width="2"/>
+        <line x1="49" y1="38" x2="53" y2="38" stroke="#222938" stroke-width="2"/>
+        <circle cx="43" cy="38.5" r="1.7" fill="#222938"/>
+        <circle cx="59" cy="38.5" r="1.7" fill="#222938"/>
+      </g>
+      ${mouth}
+      <path d="M32 57 L71 57 L71 85 Q71 90 67 90 L36 90 Q32 90 32 85 Z" fill="#2B3B54" stroke="#222938" stroke-width="2"/>
+      <polygon points="44,57 59,57 51.5,73" fill="#FFFFFF"/>
+      <polygon points="50,58 53,58 54,70 51.5,75 49,70" fill="#B2352C"/>
+      <circle cx="51.5" cy="79" r="1.2" fill="#D5DCE8"/>
+      <circle cx="51.5" cy="84" r="1.2" fill="#D5DCE8"/>
+      ${props}
+    </g>
+  </svg>`;
+}
+
+// =========================================================================
+// СОСТОЯНИЕ ПРИЛОЖЕНИЯ (ЕДИНЫЙ ИСТОЧНИК ПРАВДЫ)
+// =========================================================================
+const DEFAULT_APPEARANCE = {
+  theme: 'light',
+  accentPreset: 'emerald',
+  customAccentHex: '#0D6B57',
+  surfaceId: 'paper',
+  radius: 9,
+};
+
+function loadSavedAppearance() {
+  try {
+    const raw = localStorage.getItem('gostek_proto_appearance_v1');
+    if (raw) return { ...DEFAULT_APPEARANCE, ...JSON.parse(raw) };
+  } catch { }
+  return { ...DEFAULT_APPEARANCE };
+}
+
+const state = {
+  screen: 'home',
+  device: 'desktop',
+  appearance: loadSavedAppearance(),
+  settings: {
+    showHelpBar: true,
+    reduceMotion: false,
+    preferPdf: false,
+    conflictMode: 'ask', // 'number' | 'overwrite' | 'ask'
+    afterSave: 'ask',    // 'ask' | 'open' | 'nothing'
+    saveFolder: 'C:\\Users\\User\\Documents\\GosTek',
+    templatesFolder: 'C:\\Users\\User\\Documents\\GosTek\\Шаблоны',
+  },
+  profiles: [
+    {
+      id: 'p_ip',
+      name: 'ИП Иванов И.И.',
+      shortBadge: 'ИП',
+      fio: 'Иванов Иван Иванович',
+      passport: 'MP 2417879',
+      address: 'г. Минск, ул. Немига, д. 14, кв. 8',
+      phone: '+375 29 123-45-67',
+      email: 'ivanov.ip@mail.by',
+      orgName: 'ИП Иванов Иван Иванович',
+      unp: '191234567',
+      account: 'BY20UNBS30130000000000000933',
+    },
+    {
+      id: 'p_personal',
+      name: 'Личный (студент)',
+      shortBadge: 'Л',
+      fio: 'Петров Алексей Сергеевич',
+      passport: 'KH 3901422',
+      address: 'г. Минск, ул. Свердлова, д. 13а, комн. 402',
+      phone: '+375 33 654-11-22',
+      email: 'a.petrov@bstu.by',
+      orgName: 'БГТУ, факультет ИТ',
+      unp: '',
+      account: '',
+    },
+    {
+      id: 'p_ooo',
+      name: 'ООО «Вектор»',
+      shortBadge: 'Ю',
+      fio: 'Соколова Мария Викторовна',
+      passport: 'MC 1184503',
+      address: 'г. Брест, ул. Советская, д. 45, оф. 12',
+      phone: '+375 29 888-77-66',
+      email: 'info@vektor.by',
+      orgName: 'ООО «Вектор»',
+      unp: '291045678',
+      account: 'BY14ALFA30122000001020000001',
+    }
+  ],
+  activeProfileId: 'p_ip',
+  templates: [
+    {
+      id: 'tpl_spravka',
+      title: 'Заявление о выдаче справки',
+      category: 'Учёба',
+      fav: true,
+      desc: 'Заявление на имя руководителя / декана с автосклонением заявителя.',
+      recipientDefault: 'Декану факультета ИТ БГТУ',
+      docTitle: 'ЗАЯВЛЕНИЕ',
+      fields: [
+        { key: 'recipient', label: 'Кому (должность и организация)', source: 'foreign', required: true, hint: 'Чужая сторона — профиль не перезаписывает это поле' },
+        { key: 'recipientFio', label: 'ФИО руководителя (кому)', source: 'foreign', required: false, hint: 'Заполняется вручную' },
+        { key: 'fio', label: 'ФИО заявителя', source: 'fio', required: true, hint: 'Автосклонение на листе: [ФИО|род] и [ФИО|дат]' },
+        { key: 'address', label: 'Адрес проживания', source: 'address', required: false },
+        { key: 'reason', label: 'Причина / куда требуется справка', source: 'text', required: true, ai: true, defaultVal: 'для предъявления по месту работы родителей' },
+      ],
+      renderA4: vals => {
+        const to = vals.recipient ? esc(vals.recipient) : '<span class="a4-gap">[Кому]</span>';
+        const toFio = vals.recipientFio ? '<br>' + esc(declineFio(vals.recipientFio, 'dat')) : '';
+        const fromRod = vals.fio ? `<span class="a4-fill" title="[ФИО|род]">${esc(declineFio(vals.fio, 'rod'))}</span>` : '<span class="a4-gap">[ФИО заявителя]</span>';
+        const fromDat = vals.fio ? `<span class="a4-fill" title="[ФИО|дат]">${esc(declineFio(vals.fio, 'dat'))}</span>` : '<span class="a4-gap">[Кому выдать]</span>';
+        const addr = vals.address ? `<br>${esc(vals.address)}` : '';
+        const reason = vals.reason ? esc(vals.reason) : '<span class="a4-gap">[Укажите основание или воспользуйтесь чатом Гостика]</span>';
+        const sign = vals.fio ? esc(shortFio(vals.fio)) : 'И. И. Фамилия';
+        return `
+          <div style="margin-left:44%;margin-bottom:20px;">
+            ${to}${toFio}<br>
+            от ${fromRod}${addr}
+          </div>
+          <div style="text-align:center;font-weight:700;letter-spacing:.05em;margin-bottom:12px;">ЗАЯВЛЕНИЕ</div>
+          <p style="text-indent:28px;margin:0 0 12px;text-align:justify;">
+            Прошу выдать справку, подтверждающую моё обучение, ${fromDat}, ${reason}.
+          </p>
+          <div style="margin-top:28px;display:flex;justify-content:space-between;font-size:12px;">
+            <span>13.12.2026</span>
+            <span>_____________ / ${sign}</span>
+          </div>`;
+      }
+    },
+    {
+      id: 'tpl_obyasn',
+      title: 'Объяснительная записка',
+      category: 'Кадры',
+      fav: false,
+      desc: 'Стандартная форма с помощью Гостика в составлении текста причины.',
+      recipientDefault: 'Директору ООО «БелСтандарт»',
+      docTitle: 'ОБЪЯСНИТЕЛЬНАЯ ЗАПИСКА',
+      fields: [
+        { key: 'recipient', label: 'Кому (руководителю)', source: 'foreign', required: true },
+        { key: 'recipientFio', label: 'ФИО руководителя', source: 'foreign', required: false },
+        { key: 'fio', label: 'ФИО сотрудника', source: 'fio', required: true },
+        { key: 'dateEvent', label: 'Дата события', source: 'none', required: true, defaultVal: '11.12.2026' },
+        { key: 'textBody', label: 'Текст объяснительной', source: 'text', required: true, ai: true, defaultVal: '' },
+      ],
+      renderA4: vals => {
+        const to = vals.recipient ? esc(vals.recipient) : '<span class="a4-gap">[Кому]</span>';
+        const toFio = vals.recipientFio ? '<br>' + esc(declineFio(vals.recipientFio, 'dat')) : '';
+        const fromRod = vals.fio ? `<span class="a4-fill">${esc(declineFio(vals.fio, 'rod'))}</span>` : '<span class="a4-gap">[ФИО]</span>';
+        const dt = vals.dateEvent ? esc(vals.dateEvent) : '<span class="a4-gap">[Дата]</span>';
+        const body = vals.textBody ? esc(vals.textBody) : '<span class="a4-gap">[Опишите причину вручную или с помощью Гостика]</span>';
+        const sign = vals.fio ? esc(shortFio(vals.fio)) : 'И. И. Фамилия';
+        return `
+          <div style="margin-left:44%;margin-bottom:18px;">
+            ${to}${toFio}<br>
+            ${fromRod}
+          </div>
+          <div style="text-align:center;font-weight:700;letter-spacing:.04em;margin-bottom:4px;">ОБЪЯСНИТЕЛЬНАЯ ЗАПИСКА</div>
+          <div style="text-align:center;font-style:italic;margin-bottom:12px;">по факту события от ${dt}</div>
+          <p style="text-indent:28px;margin:0 0 12px;text-align:justify;">${body}</p>
+          <div style="margin-top:26px;display:flex;justify-content:space-between;font-size:12px;">
+            <span>13.12.2026</span>
+            <span>_____________ / ${sign}</span>
+          </div>`;
+      }
+    },
+    {
+      id: 'tpl_dogovor',
+      title: 'Договор оказания услуг (ИП)',
+      category: 'Договоры',
+      fav: true,
+      desc: 'Защита полей заказчика, автоподстановка УНП и расчётного счёта IBAN.',
+      recipientDefault: 'ОАО «СтройИнвест»',
+      docTitle: 'ДОГОВОР ОКАЗАНИЯ УСЛУГ № 14',
+      fields: [
+        { key: 'orgName', label: 'Исполнитель (наименование)', source: 'orgName', required: true },
+        { key: 'fio', label: 'ФИО исполнителя', source: 'fio', required: true },
+        { key: 'unp', label: 'УНП исполнителя', source: 'unp', required: true },
+        { key: 'account', label: 'Счёт IBAN (BY)', source: 'account', required: true },
+        { key: 'counterparty', label: 'Заказчик (чужая сторона)', source: 'foreign', required: true, defaultVal: 'ООО «Альфа-Тех»' },
+        { key: 'recipientFio', label: 'ФИО представителя Заказчика', source: 'foreign', required: false, hint: 'Защищено от замены вашим профилем' },
+      ],
+      renderA4: vals => {
+        const exec = vals.orgName ? `<span class="a4-fill">${esc(vals.orgName)}</span>` : '<span class="a4-gap">[Исполнитель]</span>';
+        const unp = vals.unp ? `<span class="a4-fill">${esc(vals.unp)}</span>` : '<span class="a4-gap">[УНП]</span>';
+        const iban = vals.account ? `<span class="a4-fill">${esc(vals.account)}</span>` : '<span class="a4-gap">[IBAN]</span>';
+        const cust = vals.counterparty ? esc(vals.counterparty) : '<span class="a4-gap">[Заказчик]</span>';
+        const custFio = vals.recipientFio ? ` в лице ${esc(declineFio(vals.recipientFio, 'rod'))}` : '';
+        return `
+          <div style="text-align:center;font-weight:700;letter-spacing:.04em;margin-bottom:4px;">ДОГОВОР № 14</div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:12px;"><span>г. Минск</span><span>13.12.2026</span></div>
+          <p style="text-indent:24px;margin:0 0 10px;text-align:justify;">
+            ${exec} (УНП ${unp}), именуемый далее «Исполнитель», и ${cust}${custFio}, именуемое далее «Заказчик», заключили настоящий договор.
+          </p>
+          <div style="margin-top:18px;border-top:1px solid #D3D8E2;padding-top:10px;font-size:11.5px;">
+            <strong>Реквизиты Исполнителя:</strong> УНП ${unp}, р/с ${iban}.
+          </div>`;
+      }
+    },
+    {
+      id: 'tpl_mns',
+      title: 'Выписка из данных учёта (МНС 18.17-1)',
+      category: 'Госбланки МНС',
+      fav: false,
+      desc: 'Официальная процедура МНС РБ. Локальное заполнение без передачи в сеть.',
+      recipientDefault: 'Инспекция МНС по Московскому р-ну г. Минска',
+      docTitle: 'ЗАЯВЛЕНИЕ (18.17-1)',
+      fields: [
+        { key: 'recipient', label: 'Инспекция МНС (куда)', source: 'foreign', required: true },
+        { key: 'fio', label: 'ФИО заявителя', source: 'fio', required: true },
+        { key: 'unp', label: 'УНП плательщика', source: 'unp', required: false },
+        { key: 'phone', label: 'Контактный телефон', source: 'phone', required: true },
+      ],
+      renderA4: vals => {
+        const to = vals.recipient ? esc(vals.recipient) : '<span class="a4-gap">[ИМНС]</span>';
+        const fioRod = vals.fio ? `<span class="a4-fill">${esc(declineFio(vals.fio, 'rod'))}</span>` : '<span class="a4-gap">[ФИО]</span>';
+        const unp = vals.unp ? esc(vals.unp) : '—';
+        const ph = vals.phone ? `<span class="a4-fill">${esc(vals.phone)}</span>` : '<span class="a4-gap">[Телефон]</span>';
+        return `
+          <div style="margin-left:42%;margin-bottom:16px;">В ${to}<br>от ${fioRod}<br>УНП: ${unp}<br>Тел.: ${ph}</div>
+          <div style="text-align:center;font-weight:700;margin-bottom:10px;">ЗАЯВЛЕНИЕ о выдаче выписки (18.17-1)</div>
+          <p style="text-indent:24px;margin:0;text-align:justify;">Прошу выдать выписку из данных учёта налоговых органов в отношении ${fioRod}.</p>`;
+      }
+    }
+  ],
+  activeTemplateId: 'tpl_spravka',
+  templateSearch: '',
+  templateFilter: 'Все',
+  formValues: {},
+  formSources: {}, // 'profile' | 'manual'
+  customRules: [
+    { id: 'master', title: 'Основной ГОСТ (СТБ 6.38 / общий)', builtIn: true },
+    { id: 'bgtu', title: 'Стандарт оформления БГТУ', builtIn: true },
+    { id: 'contract', title: 'Договорная документация РБ', builtIn: true }
+  ],
+  checkDocIndex: 0,
+  checkDocs: [
+    {
+      name: 'Курсовая_работа_ИТ.docx',
+      size: '48 КБ • 64 абзаца',
+      ruleId: 'master',
+      issues: [
+        { id: 'i1', title: 'Поля страницы', desc: 'Левое поле 20 мм вместо 30 мм; правое 15 мм вместо 10–15 мм.', canFix: true, status: 'open' },
+        { id: 'i2', title: 'Шрифт основного текста', desc: 'Обнаружены фрагменты Calibri 11 пт вместо Times New Roman 14 пт.', canFix: true, status: 'open' },
+        { id: 'i3', title: 'Межстрочный интервал', desc: 'В 18 абзацах интервал 1.15 вместо полуторного (1.5).', canFix: true, status: 'open' },
+        { id: 'i4', title: 'Абзацный отступ', desc: 'Нет красной строки 1,25 см в 6 абзацах раздела 2.', canFix: true, status: 'open' },
+        { id: 'i5', title: 'Список использованных источников', desc: 'Раздел не обнаружен — добавляется автором вручную в Word.', canFix: false, status: 'manual' },
+      ]
+    },
+    {
+      name: 'Договор_подряда_2026.docx',
+      size: '31 КБ • 38 абзацев',
+      ruleId: 'contract',
+      issues: [
+        { id: 'c1', title: 'Выравнивание основного текста', desc: 'Выравнивание по левому краю в 9 пунктах вместо по ширине.', canFix: true, status: 'open' },
+        { id: 'c2', title: 'Цвет текста', desc: 'Тёмно-серый оттенок #333333 вместо чёрного (#000000).', canFix: true, status: 'open' },
+      ]
+    }
+  ],
+  zipDraft: {
+    name: 'Пакет_кафедры',
+    selectedTemplateIds: new Set(['tpl_spravka', 'tpl_obyasn']),
+    selectedRuleIds: new Set(['bgtu']),
+  },
+  savedFiles: {},
+  tempCacheCount: 4
+};
+
+// Инициализируем форму значениями первого шаблона и активного профиля
+function activeProfile() {
+  return state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0];
+}
+
+function activeTemplate() {
+  return state.templates.find(t => t.id === state.activeTemplateId) || state.templates[0];
+}
+
+function resolveProfileFieldValue(profile, source) {
+  if (!profile) return '';
+  switch (source) {
+    case 'fio': return profile.fio;
+    case 'address': return profile.address;
+    case 'phone': return profile.phone;
+    case 'email': return profile.email;
+    case 'orgName': return profile.orgName;
+    case 'unp': return profile.unp;
+    case 'account': return profile.account;
+    default: return '';
+  }
+}
+
+function initFormForTemplate(tpl, fillFromProfile = true) {
+  const prof = activeProfile();
+  state.activeTemplateId = tpl.id;
+  const values = {};
+  const sources = {};
+  for (const f of tpl.fields) {
+    if (fillFromProfile && f.source && f.source !== 'foreign' && f.source !== 'none' && f.source !== 'text') {
+      const pVal = resolveProfileFieldValue(prof, f.source);
+      if (pVal) {
+        values[f.key] = pVal;
+        sources[f.key] = 'profile';
+        continue;
+      }
+    }
+    if (f.source === 'foreign' && f.key === 'recipient' && tpl.recipientDefault) {
+      values[f.key] = tpl.recipientDefault;
+      sources[f.key] = 'manual';
+    } else {
+      values[f.key] = f.defaultVal || '';
+      sources[f.key] = 'manual';
+    }
+  }
+  state.formValues = values;
+  state.formSources = sources;
+}
+initFormForTemplate(activeTemplate(), true);
+
+// =========================================================================
+// ПРИМЕНЕНИЕ ЦВЕТОВ И ТЕМЫ (живой движок CSS)
+// =========================================================================
+function applyAppearance() {
+  const ap = state.appearance;
+  const dark = ap.theme === 'dark';
+  const surfPack = (SURFACE_PRESETS[ap.surfaceId] || SURFACE_PRESETS.paper)[dark ? 'dark' : 'light'];
+
+  let accent = ap.customAccentHex;
+  if (ap.accentPreset && ap.accentPreset !== 'custom') {
+    const preset = ACCENT_PRESETS.find(p => p.id === ap.accentPreset);
+    if (preset) accent = dark ? preset.dark : preset.light;
+  }
+  if (!parseHex(accent)) accent = dark ? '#35C69A' : '#0D6B57';
+
+  const onAccent = relativeLuminance(accent) > 0.36 ? '#151922' : '#FFFFFF';
+  const accentHover = mixHex(accent, dark ? '#FFFFFF' : '#000000', 0.14);
+  const accentSoft = mixHex(surfPack.surface, accent, dark ? 0.22 : 0.13);
+  const accentBorder = mixHex(surfPack.surface, accent, dark ? 0.42 : 0.30);
+
+  const railDark = Boolean(surfPack.railDarkAlways) || dark;
+  const railInk = railDark ? '#EEF2F8' : surfPack.ink;
+  const railMuted = railDark ? '#9DA7BA' : surfPack.ink2;
+  const railLine = railDark ? 'rgba(255,255,255,0.10)' : surfPack.line;
+  const railHover = railDark ? 'rgba(255,255,255,0.08)' : 'rgba(18,24,34,0.06)';
+  const railActive = railDark ? 'rgba(255,255,255,0.13)' : surfPack.surface;
+
+  const rBtn = Number(ap.radius) || 9;
+  const rCard = Math.max(8, rBtn + 3);
+
+  const root = document.documentElement.style;
+  root.setProperty('--backdrop', surfPack.backdrop);
+  root.setProperty('--bg', surfPack.bg);
+  root.setProperty('--surface', surfPack.surface);
+  root.setProperty('--surface-2', surfPack.surface2);
+  root.setProperty('--rail', surfPack.rail);
+  root.setProperty('--rail-ink', railInk);
+  root.setProperty('--rail-muted', railMuted);
+  root.setProperty('--rail-line', railLine);
+  root.setProperty('--rail-hover', railHover);
+  root.setProperty('--rail-active', railActive);
+  root.setProperty('--ink', surfPack.ink);
+  root.setProperty('--ink-2', surfPack.ink2);
+  root.setProperty('--line', surfPack.line);
+  root.setProperty('--line-strong', surfPack.lineStrong);
+  root.setProperty('--accent', accent);
+  root.setProperty('--accent-hover', accentHover);
+  root.setProperty('--on-accent', onAccent);
+  root.setProperty('--accent-soft', accentSoft);
+  root.setProperty('--accent-border', accentBorder);
+  root.setProperty('--good', dark ? '#6ED4A5' : '#166B46');
+  root.setProperty('--good-soft', dark ? '#183326' : '#E2F2EA');
+  root.setProperty('--warn', dark ? '#F2BF68' : '#8F5400');
+  root.setProperty('--warn-soft', dark ? '#382B14' : '#FCEFD5');
+  root.setProperty('--bad', dark ? '#FF948A' : '#B42318');
+  root.setProperty('--bad-soft', dark ? '#3D1C1A' : '#FBE6E4');
+  root.setProperty('--radius-btn', rBtn + 'px');
+  root.setProperty('--radius-card', rCard + 'px');
+
+  try { localStorage.setItem('gostek_proto_appearance_v1', JSON.stringify(ap)); } catch { }
+}
+
+// =========================================================================
+// УВЕДОМЛЕНИЯ И ВНУТРЕННИЕ МОДАЛЬНЫЕ ОКНА
+// =========================================================================
+let toastTimer = null;
+function showToast(text, ic = 'ok') {
+  const el = document.getElementById('appToast');
+  el.innerHTML = `${icon(ic, 'sm')}<span>${esc(text)}</span>`;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function openModal(title, bodyHtml, footHtml = '', onBind = null) {
+  const backdrop = document.getElementById('appModal');
+  const box = document.getElementById('modalBox');
+  box.innerHTML = `
+    <div class="modal-head">
+      <h3>${esc(title)}</h3>
+      <button type="button" class="icon-btn" id="modalCloseX" aria-label="Закрыть">${icon('close', 'sm')}</button>
+    </div>
+    <div class="modal-body">${bodyHtml}</div>
+    ${footHtml ? `<div class="modal-foot">${footHtml}</div>` : ''}
+  `;
+  backdrop.classList.add('open');
+  document.getElementById('modalCloseX').onclick = closeModal;
+  backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
+  if (onBind) onBind(box);
+}
+
+function closeModal() {
+  document.getElementById('appModal').classList.remove('open');
+}
+
+// =========================================================================
+// ИМИТАЦИЯ ПРОВОДНИКА WINDOWS И МАСТЕРА .ZIP
+// =========================================================================
+function openWindowsPickerDialog(mode) {
+  const isZipOnly = mode === 'zipOnly';
+  const files = [
+    { name: 'Пакет_кафедры_БГТУ.zip', type: 'zip', size: '184 КБ', summary: { pkgName: 'Пакет кафедры БГТУ', templates: ['Справка о стипендии', 'Заявление на общежитие'], rules: ['Правила кафедры ПОИТ'] } },
+    { name: 'Сборник_договоров_ИП.zip', type: 'zip', size: '92 КБ', summary: { pkgName: 'Сборник договоров ИП', templates: ['Акт выполненных работ'], rules: [] } },
+    { name: 'Уведомление_о_смене_адреса.docx', type: 'docx', size: '24 КБ' },
+    { name: 'Пояснительная_записка_шаблон.docx', type: 'docx', size: '41 КБ' },
+    { name: 'Смета_проекта.xlsx', type: 'other', size: '18 КБ' }
+  ];
+
+  const filterOptions = isZipOnly
+    ? [
+        { id: 'zip', label: 'Пакеты ZIP (*.zip)' },
+        { id: 'all', label: 'Все файлы (*.*)' }
+      ]
+    : [
+        { id: 'supported', label: 'Все поддерживаемые (*.docx; *.zip)' },
+        { id: 'docx', label: 'Документы Word (*.docx)' },
+        { id: 'zip', label: 'Пакеты ZIP (*.zip)' },
+        { id: 'all', label: 'Все файлы (*.*)' }
+      ];
+
+  let activeFilter = filterOptions[0].id;
+  let selectedIdx = 0;
+
+  function visibleFiles() {
+    return files.filter(f => {
+      if (activeFilter === 'all') return true;
+      if (activeFilter === 'zip') return f.type === 'zip';
+      if (activeFilter === 'docx') return f.type === 'docx';
+      return f.type === 'zip' || f.type === 'docx';
+    });
+  }
+
+  openModal(
+    isZipOnly ? 'Открытие — Выберите пакет (.zip)' : 'Открытие — Импорт DOCX или ZIP',
+    `
+      <div style="font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:6px;">
+        ${icon('folder', 'sm')} <span>Этот компьютер &rsaquo; Загрузки (Downloads)</span>
+      </div>
+      <div class="explorer-box">
+        <div class="explorer-list" id="expFileList"></div>
+        <div class="explorer-foot">
+          <span style="font-size:12px;color:var(--ink-2);" id="expSelectedName">Файл не выбран</span>
+          <select class="field-select" id="expFilterSelect" style="width:auto;min-width:220px;padding:6px 10px;font-size:12.5px;">
+            ${filterOptions.map(o => `<option value="${o.id}">${esc(o.label)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-2);">
+        Нативный проводник: формат <code>.gostek</code> полностью исключён из списка фильтров.
+      </div>
+    `,
+    `<button type="button" class="btn" id="expCancel">Отмена</button>
+     <button type="button" class="btn primary" id="expOpenBtn">Открыть</button>`,
+    () => {
+      function drawExplorer() {
+        const list = visibleFiles();
+        if (selectedIdx >= list.length) selectedIdx = 0;
+        const host = document.getElementById('expFileList');
+        host.innerHTML = list.map((f, i) => `
+          <button type="button" class="explorer-file ${i === selectedIdx ? 'sel' : ''}" data-idx="${i}">
+            <span style="display:flex;align-items:center;gap:8px;">
+              ${icon(f.type === 'zip' ? 'zip' : 'file', 'sm')}
+              <span>${esc(f.name)}</span>
+            </span>
+            <span style="font-size:11.5px;color:var(--ink-2);">${esc(f.size)}</span>
+          </button>`).join('') || '<div style="padding:18px;text-align:center;color:var(--ink-2);font-size:12.5px;">Нет файлов для выбранного фильтра</div>';
+
+        const current = list[selectedIdx];
+        document.getElementById('expSelectedName').textContent = current ? current.name : 'Файл не выбран';
+        document.getElementById('expOpenBtn').disabled = !current;
+
+        host.querySelectorAll('.explorer-file').forEach(btn => {
+          btn.onclick = () => { selectedIdx = Number(btn.dataset.idx); drawExplorer(); };
+          btn.ondblclick = () => document.getElementById('expOpenBtn').click();
+        });
+      }
+
+      drawExplorer();
+      document.getElementById('expFilterSelect').onchange = e => {
+        activeFilter = e.target.value;
+        selectedIdx = 0;
+        drawExplorer();
+      };
+      document.getElementById('expCancel').onclick = closeModal;
+      document.getElementById('expOpenBtn').onclick = () => {
+        const picked = visibleFiles()[selectedIdx];
+        if (!picked) return;
+        if (picked.type === 'other') {
+          showToast('Выберите корректный файл .docx или архив .zip', 'close');
+          return;
+        }
+        if (picked.type === 'docx') {
+          const id = 'tpl_' + Date.now();
+          state.templates.unshift({
+            id,
+            title: picked.name.replace(/\.docx$/i, '').replace(/_/g, ' '),
+            category: 'Мои шаблоны',
+            fav: false,
+            desc: 'Импортирован из проводника (OpenXML проверен).',
+            recipientDefault: 'Руководителю организации',
+            docTitle: 'ДОКУМЕНТ',
+            fields: [
+              { key: 'recipient', label: 'Кому', source: 'foreign', required: true },
+              { key: 'fio', label: 'ФИО заявителя', source: 'fio', required: true },
+              { key: 'reason', label: 'Текст обращения', source: 'text', required: true, ai: true, defaultVal: '' },
+            ],
+            renderA4: vals => `<div style="margin-left:44%;margin-bottom:16px;">${esc(vals.recipient || '')}<br>от ${esc(declineFio(vals.fio || '', 'rod'))}</div><p>${esc(vals.reason || '')}</p>`
+          });
+          closeModal();
+          state.screen = 'templates';
+          state.templateFilter = 'Мои шаблоны';
+          render();
+          showToast(`Шаблон «${picked.name}» добавлен`, 'ok');
+          return;
+        }
+        // ZIP-пакет
+        const sum = picked.summary;
+        let added = 0;
+        sum.templates.forEach((tTitle, idx) => {
+          if (!state.templates.some(t => t.title === tTitle)) {
+            added++;
+            state.templates.unshift({
+              id: `pkg_tpl_${Date.now()}_${idx}`,
+              title: tTitle,
+              category: 'Из пакета ZIP',
+              fav: false,
+              desc: `Импортировано из ${picked.name}`,
+              recipientDefault: 'Деканату / Руководству',
+              docTitle: tTitle.toUpperCase(),
+              fields: [
+                { key: 'recipient', label: 'Кому', source: 'foreign', required: true },
+                { key: 'fio', label: 'ФИО заявителя', source: 'fio', required: true },
+                { key: 'phone', label: 'Телефон', source: 'phone', required: false },
+              ],
+              renderA4: vals => `<div style="margin-left:44%;margin-bottom:14px;">${esc(vals.recipient || '')}<br>от ${esc(declineFio(vals.fio || '', 'rod'))}</div><p>Документ по шаблону «${esc(tTitle)}». Контакт: ${esc(vals.phone || '—')}.</p>`
+            });
+          }
+        });
+        sum.rules.forEach((rTitle, idx) => {
+          if (!state.customRules.some(r => r.title === rTitle)) {
+            state.customRules.push({ id: `rule_${Date.now()}_${idx}`, title: rTitle, builtIn: false });
+          }
+        });
+        closeModal();
+        state.screen = 'templates';
+        state.templateFilter = 'Все';
+        render();
+        showToast(`Пакет ${picked.name}: добавлено шаблонов — ${added || sum.templates.length}`, 'ok');
+      };
+    }
+  );
+}
+
+function openPackageWizard() {
+  openModal(
+    'Собрать или импортировать пакет (.zip)',
+    `
+      <div class="field-box" style="margin-bottom:0;">
+        <div class="field-head"><label for="zipNameInp">Название архива (.zip)</label></div>
+        <input class="field-input" id="zipNameInp" value="${esc(state.zipDraft.name)}" />
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:13px;">Шаблоны (.docx)</strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn sm ghost" id="zipSelAll">Выбрать все</button>
+            <button type="button" class="btn sm ghost" id="zipSelNone">Снять</button>
+          </div>
+        </div>
+        <div id="zipTplChecks" style="display:flex;flex-direction:column;gap:5px;max-height:145px;overflow-y:auto;"></div>
+      </div>
+      <div>
+        <strong style="font-size:13px;display:block;margin-bottom:6px;">Правила ГОСТ</strong>
+        <div id="zipRuleChecks" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+    `,
+    `<button type="button" class="btn" id="zipImportFromWiz">${icon('upload', 'sm')} Импортировать .zip</button>
+     <button type="button" class="btn primary" id="zipBuildBtn">${icon('download', 'sm')} Сохранить пакет .zip</button>`,
+    () => {
+      function renderChecks() {
+        const tHost = document.getElementById('zipTplChecks');
+        tHost.innerHTML = state.templates.map(t => {
+          const checked = state.zipDraft.selectedTemplateIds.has(t.id) ? 'checked' : '';
+          return `<label style="display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;cursor:pointer;">
+            <input type="checkbox" data-ztpl="${t.id}" ${checked} />
+            <span style="font-size:13px;">${esc(t.title)}</span>
+            <span class="badge neutral" style="margin-left:auto;">${esc(t.category)}</span>
+          </label>`;
+        }).join('');
+
+        const rHost = document.getElementById('zipRuleChecks');
+        rHost.innerHTML = state.customRules.map(r => {
+          const checked = state.zipDraft.selectedRuleIds.has(r.id) ? 'checked' : '';
+          return `<label style="display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;cursor:pointer;">
+            <input type="checkbox" data-zrule="${r.id}" ${checked} />
+            <span style="font-size:13px;">${esc(r.title)}</span>
+          </label>`;
+        }).join('');
+
+        tHost.querySelectorAll('input').forEach(cb => cb.onchange = () => {
+          if (cb.checked) state.zipDraft.selectedTemplateIds.add(cb.dataset.ztpl);
+          else state.zipDraft.selectedTemplateIds.delete(cb.dataset.ztpl);
+        });
+        rHost.querySelectorAll('input').forEach(cb => cb.onchange = () => {
+          if (cb.checked) state.zipDraft.selectedRuleIds.add(cb.dataset.zrule);
+          else state.zipDraft.selectedRuleIds.delete(cb.dataset.zrule);
+        });
+      }
+
+      renderChecks();
+      document.getElementById('zipNameInp').oninput = e => state.zipDraft.name = e.target.value;
+      document.getElementById('zipSelAll').onclick = () => {
+        state.templates.forEach(t => state.zipDraft.selectedTemplateIds.add(t.id));
+        renderChecks();
+      };
+      document.getElementById('zipSelNone').onclick = () => {
+        state.zipDraft.selectedTemplateIds.clear();
+        renderChecks();
+      };
+      document.getElementById('zipImportFromWiz').onclick = () => openWindowsPickerDialog('zipOnly');
+      document.getElementById('zipBuildBtn').onclick = () => {
+        const cntT = state.zipDraft.selectedTemplateIds.size;
+        const cntR = state.zipDraft.selectedRuleIds.size;
+        if (cntT === 0 && cntR === 0) {
+          showToast('Отметьте хотя бы один шаблон или правило', 'close');
+          return;
+        }
+        const safeName = (state.zipDraft.name.trim() || 'Пакет_GosTek').replace(/[^\wа-яА-ЯёЁ_-]+/g, '_') + '.zip';
+        const fullPath = `${state.settings.saveFolder}\\${safeName}`;
+        openModal(
+          'Пакет .zip сохранён',
+          `
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div>${renderGostik('done', 'anim-pop', 66)}</div>
+              <div>
+                <div style="font-weight:600;margin-bottom:4px;">Архив готов к передаче</div>
+                <div style="font-size:12.5px;color:var(--ink-2);">Шаблонов: ${cntT} · Правил ГОСТ: ${cntR}</div>
+                <div style="font-size:12px;color:var(--ink-2);margin-top:6px;word-break:break-all;"><code>${esc(fullPath)}</code></div>
+              </div>
+            </div>
+          `,
+          `<button type="button" class="btn" id="zipCloseDone">Закрыть</button>
+           <button type="button" class="btn primary" id="zipRevealBtn">${icon('folder', 'sm')} Показать в проводнике</button>`,
+          () => {
+            document.getElementById('zipCloseDone').onclick = closeModal;
+            document.getElementById('zipRevealBtn').onclick = () => {
+              closeModal();
+              showToast(`Проводник открыт: выделен ${safeName}`, 'folder');
+            };
+          }
+        );
+      };
+    }
+  );
+}
+
+function openGostikGalleryModal() {
+  const poses = [
+    { id: 'base', name: 'Основной', anim: 'anim-float', desc: 'Спокойное присутствие на экране' },
+    { id: 'greet', name: 'Приветствие', anim: 'anim-wave', desc: 'Встречает на главном экране' },
+    { id: 'template', name: 'За работой', anim: 'anim-write', desc: 'Экран загрузки и панель подсказок' },
+    { id: 'blocks', name: 'Макет А4', anim: 'anim-float', desc: 'Предпросмотр и оформление' },
+    { id: 'inspector', name: 'Инспектор', anim: 'anim-scan', desc: 'Поиск ошибок ГОСТ' },
+    { id: 'analytics', name: 'Индекс %', anim: 'anim-float', desc: 'Оценка соответствия стандарту' },
+    { id: 'sign', name: 'Подписание', anim: 'anim-write', desc: 'Склонение ФИО и подготовка' },
+    { id: 'done', name: 'Готово', anim: 'anim-pop', desc: 'Документ проверен или сохранён' }
+  ];
+  let sel = 'greet';
+  openModal(
+    'Персонаж «Гостик» — позы и анимации',
+    `
+      <div style="display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface-2);">
+        <div id="gStage">${renderGostik('greet', 'anim-wave', 92)}</div>
+        <div>
+          <strong id="gStageTitle">Приветствие</strong>
+          <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;" id="gStageDesc">Встречает на главном экране</div>
+        </div>
+      </div>
+      <div class="pose-grid" id="gPoseGrid">
+        ${poses.map(p => `
+          <button type="button" class="pose-tile ${p.id === sel ? 'active' : ''}" data-pose="${p.id}">
+            ${renderGostik(p.id, 'anim-float', 64)}
+            <strong style="font-size:12.5px;">${p.name}</strong>
+          </button>`).join('')}
+      </div>
+    `,
+    `<button type="button" class="btn primary" id="gClose">Готово</button>`,
+    () => {
+      document.getElementById('gClose').onclick = closeModal;
+      document.querySelectorAll('#gPoseGrid .pose-tile').forEach(btn => {
+        btn.onclick = () => {
+          sel = btn.dataset.pose;
+          const p = poses.find(x => x.id === sel);
+          document.querySelectorAll('#gPoseGrid .pose-tile').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('gStage').innerHTML = renderGostik(p.id, p.anim, 92);
+          document.getElementById('gStageTitle').textContent = p.name;
+          document.getElementById('gStageDesc').textContent = p.desc;
+        };
+      });
+    }
+  );
+}
+
+// =========================================================================
+// ЧАТ ГОСТИКА ДЛЯ ПОЛЕЙ ТЕКСТА
+// =========================================================================
+function openGostikChatModal(fieldKey) {
+  const tpl = activeTemplate();
+  const field = tpl.fields.find(f => f.key === fieldKey);
+  const examples = fieldKey === 'textBody'
+    ? ['Опоздал из-за задержки транспорта на 25 минут', 'Не успел сдать отчёт в срок по болезни (справка есть)']
+    : ['для оформления банковской карты', 'для получения льготного проездного документа'];
+
+  const messages = [
+    { who: 'bot', text: `Я Гостик. Помогу подготовить текст для поля «${field ? field.label : 'Текст'}». Опишите ситуацию своими словами или выберите пример.` }
+  ];
+
+  openModal(
+    'Гостик — помощь с текстом поля',
+    `
+      <div id="chatStream" style="display:flex;flex-direction:column;gap:8px;min-height:160px;max-height:240px;overflow-y:auto;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;" id="chatExamples">
+        ${examples.map((ex, i) => `<button type="button" class="chip" data-ex="${i}">${esc(ex)}</button>`).join('')}
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-end;">
+        <textarea class="field-textarea" id="chatInputBox" placeholder="Опишите ситуацию…" style="min-height:48px;"></textarea>
+        <button type="button" class="btn primary" id="chatSendBtn" style="min-height:48px;">Отправить</button>
+      </div>
+    `,
+    `<button type="button" class="btn" id="chatCancel">Закрыть</button>
+     <button type="button" class="btn soft" id="chatApplyBtn" disabled>Вставить в документ</button>`,
+    () => {
+      let lastGenerated = '';
+      function drawChat() {
+        const host = document.getElementById('chatStream');
+        host.innerHTML = messages.map(m => `<div class="chat-msg ${m.who}">${esc(m.text)}</div>`).join('');
+        host.scrollTop = host.scrollHeight;
+        document.getElementById('chatApplyBtn').disabled = !lastGenerated;
+      }
+      drawChat();
+
+      document.querySelectorAll('#chatExamples .chip').forEach(ch => {
+        ch.onclick = () => { document.getElementById('chatInputBox').value = examples[Number(ch.dataset.ex)]; };
+      });
+      document.getElementById('chatSendBtn').onclick = () => {
+        const prompt = document.getElementById('chatInputBox').value.trim();
+        if (!prompt) return;
+        messages.push({ who: 'user', text: prompt });
+        document.getElementById('chatInputBox').value = '';
+        lastGenerated = fieldKey === 'textBody'
+          ? `Настоящим сообщаю, что указанное событие произошло по следующей уважительной причине: ${prompt.charAt(0).toLowerCase() + prompt.slice(1)}. Обязуюсь не допускать подобных ситуаций в дальнейшем.`
+          : `${prompt.charAt(0).toLowerCase() + prompt.slice(1)} (с последующим подтверждением при необходимости)`;
+        messages.push({ who: 'bot', text: lastGenerated });
+        drawChat();
+      };
+      document.getElementById('chatCancel').onclick = closeModal;
+      document.getElementById('chatApplyBtn').onclick = () => {
+        state.formValues[fieldKey] = lastGenerated;
+        state.formSources[fieldKey] = 'manual';
+        closeModal();
+        render();
+        showToast('Текст от Гостика вставлен в форму', 'ok');
+      };
+    }
+  );
+}
+
+// =========================================================================
+// ОТРИСОВКА ЭКРАНОВ
+// =========================================================================
+const NAV_ITEMS = [
+  { id: 'home', label: 'Главная', mobLabel: 'Главная', icon: 'home' },
+  { id: 'templates', label: 'Шаблоны', mobLabel: 'Шаблоны', icon: 'templates' },
+  { id: 'fields', label: 'Форма', mobLabel: 'Форма', icon: 'fields' },
+  { id: 'check', label: 'Проверка ГОСТ', mobLabel: 'ГОСТ', icon: 'check' },
+  { id: 'profile', label: 'Профили', mobLabel: 'Профиль', icon: 'profile' },
+];
+
+function syncChrome() {
+  const desktopNav = document.getElementById('desktopNav');
+  desktopNav.innerHTML = NAV_ITEMS.map(n => `
+    <button type="button" class="nav-btn ${state.screen === n.id ? 'active' : ''}" data-nav="${n.id}">
+      ${icon(n.icon)}
+      <span>${n.label}</span>
+      ${n.id === 'templates' ? `<span class="nav-badge">${state.templates.length}</span>` : ''}
+      ${n.id === 'profile' ? `<span class="nav-badge">${state.profiles.length}</span>` : ''}
+    </button>`).join('');
+
+  const settingsBtn = document.getElementById('desktopSettingsBtn');
+  settingsBtn.className = `nav-btn ${state.screen === 'settings' ? 'active' : ''}`;
+  settingsBtn.innerHTML = `${icon('settings')}<span>Настройки и цвета</span>`;
+
+  const mobNav = document.getElementById('mobileNav');
+  mobNav.innerHTML = NAV_ITEMS.map(n => `
+    <button type="button" class="${state.screen === n.id ? 'active' : ''}" data-nav="${n.id}">
+      ${icon(n.icon)}
+      <span>${n.mobLabel}</span>
+    </button>`).join('');
+
+  const prof = activeProfile();
+  document.getElementById('railAvatar').textContent = prof.shortBadge;
+  document.getElementById('railProfileName').textContent = prof.name;
+  document.getElementById('mobProfileBtn').textContent = prof.shortBadge + ' · ' + prof.name.split(' ')[0];
+
+  const titles = { home: 'Главная', templates: 'Шаблоны', fields: 'Заполнение формы', check: 'Проверка ГОСТ', profile: 'Профили', settings: 'Настройки' };
+  document.getElementById('mobTitle').textContent = titles[state.screen] || 'GosTek';
+
+  document.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.onclick = () => { state.screen = btn.dataset.nav; render(); };
+  });
+}
+
+function renderHome(ws) {
+  const prof = activeProfile();
+  const tpl = activeTemplate();
+  const filledCount = tpl.fields.filter(f => (state.formValues[f.key] || '').trim().length > 0).length;
+  const favs = state.templates.filter(t => t.fav);
+
+  ws.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Главная</h1>
+        <p>Локальное заполнение документов, склонение ФИО, проверка ГОСТ и перенос пакетов .zip.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn" id="homeSwitchProfBtn">${icon('profile', 'sm')} Профиль: ${esc(prof.name)}</button>
+      </div>
+    </div>
+
+    <div class="card hero-card">
+      <div>${renderGostik('greet', 'anim-wave', 76)}</div>
+      <div style="min-width:0;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <span class="badge good">Активный черновик</span>
+          <span style="font-size:12px;color:var(--ink-2);">Заполнено полей: ${filledCount} из ${tpl.fields.length}</span>
+        </div>
+        <div style="font-size:18px;font-weight:700;margin-bottom:4px;">${esc(tpl.title)}</div>
+        <div style="font-size:13px;color:var(--ink-2);">
+          Профиль «${esc(prof.name)}» подставлен автоматически, поля чужой стороны защищены от перезаписи.
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn primary" id="homeContinueBtn">Продолжить ${icon('arrowR', 'sm')}</button>
+        <button type="button" class="btn sm" id="homeResetDraftBtn">Начать с чистого листа</button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <button type="button" class="action-tile" id="tileTemplates">
+        <span class="tile-ico">${icon('templates')}</span>
+        <span>
+          <span class="tile-title">Шаблоны (${state.templates.length})</span>
+          <span class="tile-sub">Каталог бланков и импорт .docx</span>
+        </span>
+      </button>
+      <button type="button" class="action-tile" id="tileCheck">
+        <span class="tile-ico">${icon('check')}</span>
+        <span>
+          <span class="tile-title">Проверка по ГОСТ</span>
+          <span class="tile-sub">Индекс % + справка о проверке</span>
+        </span>
+      </button>
+      <button type="button" class="action-tile" id="tileZip">
+        <span class="tile-ico">${icon('zip')}</span>
+        <span>
+          <span class="tile-title">Пакеты .zip</span>
+          <span class="tile-sub">Собрать или импортировать архив</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+        <div>
+          <div class="card-title">Избранные шаблоны</div>
+          <p class="card-sub">Отметьте звёздочкой нужные бланки в каталоге для быстрого открытия</p>
+        </div>
+        <button type="button" class="btn sm" id="homeAllTplsBtn">Весь каталог</button>
+      </div>
+      <div class="list-stack" id="homeFavList">
+        ${favs.length ? favs.map(t => `
+          <div class="tpl-row">
+            <div class="tpl-row-main" data-open-tpl="${t.id}">
+              <div class="tpl-title">${esc(t.title)} <span class="badge neutral">${esc(t.category)}</span></div>
+              <div class="tpl-meta">${esc(t.desc)}</div>
+            </div>
+            <button type="button" class="btn sm soft" data-open-tpl="${t.id}">Заполнить</button>
+          </div>`).join('') : '<div style="font-size:13px;color:var(--ink-2);">Избранных шаблонов пока нет.</div>'}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('homeContinueBtn').onclick = () => { state.screen = 'fields'; render(); };
+  document.getElementById('homeResetDraftBtn').onclick = () => {
+    initFormForTemplate(activeTemplate(), true);
+    showToast('Черновик сброшен до значений профиля', 'reset');
+    render();
+  };
+  document.getElementById('homeSwitchProfBtn').onclick = () => { state.screen = 'profile'; render(); };
+  document.getElementById('tileTemplates').onclick = () => { state.screen = 'templates'; render(); };
+  document.getElementById('tileCheck').onclick = () => { state.screen = 'check'; render(); };
+  document.getElementById('tileZip').onclick = openPackageWizard;
+  document.getElementById('homeAllTplsBtn').onclick = () => { state.screen = 'templates'; render(); };
+  ws.querySelectorAll('[data-open-tpl]').forEach(el => {
+    el.onclick = () => {
+      const t = state.templates.find(x => x.id === el.dataset.openTpl);
+      if (t) { initFormForTemplate(t, true); state.screen = 'fields'; render(); }
+    };
+  });
+}
+
+function renderTemplates(ws) {
+  const categories = ['Все', 'Избранное', ...Array.from(new Set(state.templates.map(t => t.category)))];
+  const q = state.templateSearch.trim().toLowerCase();
+  const filtered = state.templates.filter(t => {
+    if (state.templateFilter === 'Избранное' && !t.fav) return false;
+    else if (state.templateFilter !== 'Все' && state.templateFilter !== 'Избранное' && t.category !== state.templateFilter) return false;
+    if (!q) return true;
+    return t.title.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q);
+  });
+
+  ws.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Шаблоны</h1>
+        <p>Выберите бланк для заполнения или обменяйтесь подборкой через обычный архив .zip.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn" id="tplPkgBtn">${icon('zip', 'sm')} Пакет .zip</button>
+        <button type="button" class="btn primary" id="tplImportBtn">${icon('upload', 'sm')} Импорт DOCX / ZIP</button>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:11px;padding:13px 15px;">
+      <div class="search-wrap">
+        ${icon('search', 'sm')}
+        <input id="tplSearchInput" placeholder="Поиск по названию, категории или описанию…" value="${esc(state.templateSearch)}" />
+        ${state.templateSearch ? `<button type="button" class="btn sm ghost" id="tplClearSearch">${icon('close', 'sm')}</button>` : ''}
+      </div>
+      <div class="chip-row" id="tplCats">
+        ${categories.map(c => `<button type="button" class="chip ${state.templateFilter === c ? 'active' : ''}" data-cat="${esc(c)}">${c === 'Избранное' ? 'Избранное' : esc(c)}</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="list-stack" id="tplList">
+      ${filtered.length ? filtered.map(t => `
+        <div class="tpl-row">
+          <button type="button" class="icon-btn ${t.fav ? 'fav-on' : ''}" data-fav="${t.id}" aria-label="Избранное">
+            ${icon(t.fav ? 'starFill' : 'star', 'sm')}
+          </button>
+          <div class="tpl-row-main" data-open="${t.id}">
+            <div class="tpl-title">
+              <span>${esc(t.title)}</span>
+              <span class="badge neutral">${esc(t.category)}</span>
+            </div>
+            <div class="tpl-meta">${esc(t.desc)} · Полей: ${t.fields.length}</div>
+          </div>
+          <button type="button" class="btn sm" data-open="${t.id}">Открыть ${icon('arrowR', 'sm')}</button>
+        </div>`).join('')
+      : `<div class="card" style="text-align:center;padding:28px;">
+          <div style="margin-bottom:8px;">${renderGostik('inspector', 'anim-scan', 68)}</div>
+          <div style="font-weight:600;">По запросу шаблоны не найдены</div>
+          <div style="font-size:12.5px;color:var(--ink-2);margin:4px 0 12px;">Сбросьте фильтр или импортируйте новый .docx / .zip файл</div>
+          <button type="button" class="btn sm" id="tplResetFilters">Сбросить фильтры</button>
+        </div>`}
+    </div>
+  `;
+
+  document.getElementById('tplPkgBtn').onclick = openPackageWizard;
+  document.getElementById('tplImportBtn').onclick = () => openWindowsPickerDialog('both');
+  const sInp = document.getElementById('tplSearchInput');
+  sInp.oninput = e => {
+    state.templateSearch = e.target.value;
+    const pos = sInp.selectionStart;
+    renderTemplates(ws);
+    const next = document.getElementById('tplSearchInput');
+    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+  };
+  const clrBtn = document.getElementById('tplClearSearch');
+  if (clrBtn) clrBtn.onclick = () => { state.templateSearch = ''; renderTemplates(ws); };
+  ws.querySelectorAll('#tplCats .chip').forEach(ch => ch.onclick = () => { state.templateFilter = ch.dataset.cat; renderTemplates(ws); });
+  ws.querySelectorAll('[data-fav]').forEach(btn => btn.onclick = () => {
+    const t = state.templates.find(x => x.id === btn.dataset.fav);
+    if (t) { t.fav = !t.fav; renderTemplates(ws); showToast(t.fav ? 'Добавлено в избранное' : 'Убрано из избранного', 'starFill'); }
+  });
+  ws.querySelectorAll('[data-open]').forEach(el => el.onclick = () => {
+    const t = state.templates.find(x => x.id === el.dataset.open);
+    if (t) { initFormForTemplate(t, true); state.screen = 'fields'; render(); }
+  });
+  const resetBtn = document.getElementById('tplResetFilters');
+  if (resetBtn) resetBtn.onclick = () => { state.templateSearch = ''; state.templateFilter = 'Все'; renderTemplates(ws); };
+}
+
+function renderFields(ws) {
+  const tpl = activeTemplate();
+  const prof = activeProfile();
+  const firstMissing = tpl.fields.find(f => f.required && !(state.formValues[f.key] || '').trim());
+
+  ws.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>${esc(tpl.title)}</h1>
+        <p>${esc(tpl.desc)}</p>
+      </div>
+      <div class="head-actions">
+        <select class="field-select" id="fieldsTplSelect" style="width:auto;max-width:240px;">
+          ${state.templates.map(t => `<option value="${t.id}" ${t.id === tpl.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}
+        </select>
+        <button type="button" class="btn" id="exportPdfBtn">${icon('download', 'sm')} Экспорт PDF</button>
+        <button type="button" class="btn primary" id="exportDocxBtn">${icon('download', 'sm')} Сохранить .docx</button>
+      </div>
+    </div>
+
+    ${state.settings.showHelpBar ? `
+      <div class="help-bar">
+        <div style="flex:none;">${renderGostik('work', 'anim-float', 38)}</div>
+        <div class="sep"></div>
+        <div style="flex:1;min-width:0;">
+          <strong style="font-size:13px;">Гостик</strong>
+          <span id="helpStatusText" style="font-size:12.5px;color:var(--ink-2);margin-left:6px;">
+            ${firstMissing ? `Не заполнено: ${esc(firstMissing.label)}` : 'Все обязательные поля заполнены'}
+          </span>
+        </div>
+        <button type="button" class="btn sm soft" id="helpJumpBtn" ${firstMissing ? '' : 'disabled'}>
+          ${firstMissing ? 'К пустому полю' : 'Готово'}
+        </button>
+      </div>
+    ` : ''}
+
+    <div class="split-form">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+          <div>
+            <div class="card-title">Реквизиты документа</div>
+            <p class="card-sub">Поля чужой стороны не заменяются вашим профилем</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <select class="field-select" id="fieldsProfileSel" style="width:auto;padding:6px 9px;font-size:12.5px;">
+              ${state.profiles.map(p => `<option value="${p.id}" ${p.id === prof.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+            </select>
+            <button type="button" class="btn sm soft" id="applyProfileBtn">Заполнить</button>
+          </div>
+        </div>
+
+        <div id="fieldsInputsHost">
+          ${tpl.fields.map(f => {
+            const val = state.formValues[f.key] || '';
+            const isFromProf = state.formSources[f.key] === 'profile';
+            const badge = f.source === 'foreign'
+              ? '<span class="badge neutral">чужая сторона</span>'
+              : isFromProf
+                ? '<span class="badge good">из профиля</span>'
+                : f.required && !val.trim()
+                  ? '<span class="badge warn">обязательное</span>'
+                  : '';
+            const aiBtn = f.ai
+              ? `<button type="button" class="btn sm soft" data-ai-field="${f.key}">${icon('chat', 'sm')} Помощь Гостика</button>`
+              : '';
+            const inputEl = f.source === 'text'
+              ? `<textarea class="field-textarea" id="inp_${f.key}" data-fkey="${f.key}" placeholder="Введите текст…">${esc(val)}</textarea>`
+              : `<input class="field-input" id="inp_${f.key}" data-fkey="${f.key}" value="${esc(val)}" placeholder="Введите значение…" />`;
+            return `
+              <div class="field-box">
+                <div class="field-head">
+                  <label for="inp_${f.key}">${esc(f.label)}${f.required ? ' *' : ''}</label>
+                  <div style="display:flex;align-items:center;gap:6px;">${aiBtn}${badge}</div>
+                </div>
+                ${inputEl}
+                ${f.hint ? `<div class="field-hint">${esc(f.hint)}</div>` : ''}
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="a4-frame">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:12.5px;font-weight:600;color:var(--ink-2);">Предпросмотр листа А4 (живое склонение ФИО)</span>
+          <span class="badge neutral">Times New Roman · 14 пт</span>
+        </div>
+        <div class="a4-sheet" id="a4PreviewHost">${tpl.renderA4(state.formValues)}</div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('fieldsTplSelect').onchange = e => {
+    const next = state.templates.find(x => x.id === e.target.value);
+    if (next) { initFormForTemplate(next, true); renderFields(ws); }
+  };
+  document.getElementById('fieldsProfileSel').onchange = e => {
+    state.activeProfileId = e.target.value;
+    syncChrome();
+  };
+  document.getElementById('applyProfileBtn').onclick = () => {
+    const p = activeProfile();
+    let updated = 0;
+    for (const f of tpl.fields) {
+      if (f.source === 'foreign' || f.source === 'none' || f.source === 'text') continue;
+      const currentVal = (state.formValues[f.key] || '').trim();
+      if (!currentVal || state.formSources[f.key] === 'profile') {
+        const nextVal = resolveProfileFieldValue(p, f.source);
+        if (nextVal) {
+          state.formValues[f.key] = nextVal;
+          state.formSources[f.key] = 'profile';
+          updated++;
+        }
+      }
+    }
+    renderFields(ws);
+    showToast(`Заполнено полей из профиля «${p.name}»: ${updated}`, 'ok');
+  };
+
+  ws.querySelectorAll('[data-fkey]').forEach(inp => {
+    inp.oninput = () => {
+      state.formValues[inp.dataset.fkey] = inp.value;
+      state.formSources[inp.dataset.fkey] = 'manual';
+      document.getElementById('a4PreviewHost').innerHTML = tpl.renderA4(state.formValues);
+      const nextMissing = tpl.fields.find(f => f.required && !(state.formValues[f.key] || '').trim());
+      const st = document.getElementById('helpStatusText');
+      const hb = document.getElementById('helpJumpBtn');
+      if (st) st.textContent = nextMissing ? `Не заполнено: ${nextMissing.label}` : 'Все обязательные поля заполнены';
+      if (hb) {
+        hb.disabled = !nextMissing;
+        hb.textContent = nextMissing ? 'К пустому полю' : 'Готово';
+        hb.onclick = nextMissing ? () => {
+          const t = document.getElementById('inp_' + nextMissing.key);
+          if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus(); t.classList.add('flash-hl'); setTimeout(() => t.classList.remove('flash-hl'), 1200); }
+        } : null;
+      }
+    };
+  });
+  ws.querySelectorAll('[data-ai-field]').forEach(btn => {
+    btn.onclick = () => openGostikChatModal(btn.dataset.aiField);
+  });
+
+  const helpBtn = document.getElementById('helpJumpBtn');
+  if (helpBtn && firstMissing) {
+    helpBtn.onclick = () => {
+      const target = document.getElementById('inp_' + firstMissing.key);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.focus();
+        target.classList.add('flash-hl');
+        setTimeout(() => target.classList.remove('flash-hl'), 1200);
+      }
+    };
+  }
+
+  function finalizeExportDoc(finalName) {
+    state.savedFiles[finalName] = (state.savedFiles[finalName] || 0) + 1;
+    const path = `${state.settings.saveFolder}\\${finalName}`;
+    if (state.settings.afterSave === 'nothing') {
+      showToast(`Сохранено: ${finalName}`, 'ok');
+      return;
+    }
+    if (state.settings.afterSave === 'open') {
+      showToast(`Сохранено и открывается: ${finalName}`, 'file');
+      return;
+    }
+    openModal(
+      'Документ сохранён',
+      `
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div>${renderGostik('done', 'anim-pop', 66)}</div>
+          <div>
+            <div style="font-weight:600;">Файл ${esc(finalName)} готов</div>
+            <div style="font-size:12px;color:var(--ink-2);margin-top:4px;word-break:break-all;"><code>${esc(path)}</code></div>
+          </div>
+        </div>
+      `,
+      `<button type="button" class="btn" id="docDlgClose">Закрыть</button>
+       <button type="button" class="btn primary" id="docDlgOpen">Открыть файл</button>`,
+      () => {
+        document.getElementById('docDlgClose').onclick = closeModal;
+        document.getElementById('docDlgOpen').onclick = () => {
+          closeModal();
+          showToast(`Открытие ${finalName}`, 'file');
+        };
+      }
+    );
+  }
+
+  function handleExportDoc(ext) {
+    const missing = tpl.fields.filter(f => f.required && !(state.formValues[f.key] || '').trim());
+    if (missing.length) {
+      showToast(`Заполните поле: ${missing[0].label}`, 'close');
+      const target = document.getElementById('inp_' + missing[0].key);
+      if (target) target.focus();
+      return;
+    }
+    const baseStem = tpl.title.replace(/\s+/g, '_');
+    const baseName = baseStem + ext;
+    if (state.savedFiles[baseName]) {
+      if (state.settings.conflictMode === 'number') {
+        const idx = state.savedFiles[baseName];
+        finalizeExportDoc(`${baseStem} (${idx})${ext}`);
+        state.savedFiles[baseName] = idx + 1;
+        return;
+      }
+      if (state.settings.conflictMode === 'ask') {
+        openModal(
+          `Файл «${baseName}» уже есть`,
+          `<div>Что сделать с новым документом при сохранении?</div>`,
+          `<button type="button" class="btn" id="cfCancel">Отмена</button>
+           <button type="button" class="btn danger" id="cfOverwrite">Заменить</button>
+           <button type="button" class="btn primary" id="cfNumber">Добавить номер</button>`,
+          () => {
+            document.getElementById('cfCancel').onclick = closeModal;
+            document.getElementById('cfOverwrite').onclick = () => { closeModal(); finalizeExportDoc(baseName); };
+            document.getElementById('cfNumber').onclick = () => {
+              const idx = state.savedFiles[baseName];
+              state.savedFiles[baseName] = idx + 1;
+              closeModal();
+              finalizeExportDoc(`${baseStem} (${idx})${ext}`);
+            };
+          }
+        );
+        return;
+      }
+    }
+    finalizeExportDoc(baseName);
+  }
+  document.getElementById('exportDocxBtn').onclick = () => handleExportDoc('.docx');
+  document.getElementById('exportPdfBtn').onclick = () => handleExportDoc('.pdf');
+}
+
+function calcCompliance(doc) {
+  const total = doc.issues.length || 1;
+  const open = doc.issues.filter(i => i.status === 'open').length;
+  const manual = doc.issues.filter(i => i.status === 'manual').length;
+  const before = Math.max(12, Math.round(100 - (total * 13)));
+  const penaltyNow = open * 13 + manual * 4;
+  const after = Math.max(before, Math.min(100, 100 - penaltyNow));
+  return { before, after, openCount: open, fixedCount: doc.issues.filter(i => i.status === 'fixed').length };
+}
+
+function renderCheck(ws) {
+  const doc = state.checkDocs[state.checkDocIndex] || state.checkDocs[0];
+  const score = calcCompliance(doc);
+  const rule = state.customRules.find(r => r.id === doc.ruleId) || state.customRules[0];
+
+  ws.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Проверка по ГОСТ</h1>
+        <p>Локальный анализ OpenXML, автоматическое исправление и отчёт в процентах.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn" id="chkReportBtn">${icon('file', 'sm')} Справка о проверке</button>
+        <button type="button" class="btn primary" id="chkSaveCopyBtn">${icon('download', 'sm')} Сохранить копию</button>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 15px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="tile-ico" style="width:34px;height:34px;">${icon('file', 'sm')}</span>
+        <div>
+          <strong style="font-size:13.5px;">${esc(doc.name)}</strong>
+          <div style="font-size:12px;color:var(--ink-2);">${esc(doc.size)}</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <select class="field-select" id="chkDocSel" style="width:auto;padding:6px 10px;font-size:12.5px;">
+          ${state.checkDocs.map((d, idx) => `<option value="${idx}" ${idx === state.checkDocIndex ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}
+        </select>
+        <select class="field-select" id="chkRuleSel" style="width:auto;padding:6px 10px;font-size:12.5px;">
+          ${state.customRules.map(r => `<option value="${r.id}" ${r.id === rule.id ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div class="card score-card">
+      <div>${renderGostik(score.openCount === 0 ? 'done' : 'analytics', score.openCount === 0 ? 'anim-pop' : 'anim-float', 72)}</div>
+      <div style="min-width:0;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:15px;">Индекс соответствия стандарту «${esc(rule.title)}»</strong>
+          <span class="badge ${score.after >= 90 ? 'good' : 'warn'}">${score.after}%</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;">
+          Было: <strong>${score.before}%</strong> &rarr; Стало: <strong>${score.after}%</strong> · Исправлено: ${score.fixedCount}, осталось авто-пунктов: ${score.openCount}
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${score.after}%;"></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button type="button" class="btn primary sm" id="chkFixAllBtn" ${score.openCount === 0 ? 'disabled' : ''}>Исправить всё (${score.openCount})</button>
+        <button type="button" class="btn sm" id="chkResetBtn">Сбросить</button>
+      </div>
+    </div>
+
+    <div class="list-stack">
+      ${doc.issues.map(item => `
+        <div class="issue-row ${item.status === 'fixed' ? 'fixed' : ''}">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong class="issue-name" style="font-size:13.5px;">${esc(item.title)}</strong>
+              ${item.status === 'fixed'
+                ? '<span class="badge good">Исправлено</span>'
+                : item.status === 'rejected'
+                  ? '<span class="badge neutral">Отклонено</span>'
+                  : item.canFix
+                    ? '<span class="badge bad">Нарушение</span>'
+                    : '<span class="badge warn">Вручную</span>'}
+            </div>
+            <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">${esc(item.desc)}</div>
+          </div>
+          ${item.canFix && item.status === 'open' ? `
+            <div style="display:flex;gap:6px;flex:none;">
+              <button type="button" class="btn sm" data-reject="${item.id}">Отклонить</button>
+              <button type="button" class="btn sm primary" data-fix="${item.id}">Исправить</button>
+            </div>` : ''}
+        </div>`).join('')}
+    </div>
+  `;
+
+  document.getElementById('chkDocSel').onchange = e => { state.checkDocIndex = Number(e.target.value); renderCheck(ws); };
+  document.getElementById('chkRuleSel').onchange = e => { doc.ruleId = e.target.value; renderCheck(ws); };
+  document.getElementById('chkFixAllBtn').onclick = () => {
+    doc.issues.forEach(i => { if (i.canFix && i.status === 'open') i.status = 'fixed'; });
+    renderCheck(ws);
+    showToast('Автоматические нарушения ГОСТ исправлены', 'ok');
+  };
+  document.getElementById('chkResetBtn').onclick = () => {
+    doc.issues.forEach(i => { if (i.canFix) i.status = 'open'; });
+    renderCheck(ws);
+    showToast('Состояние проверки сброшено', 'reset');
+  };
+  ws.querySelectorAll('[data-fix]').forEach(btn => btn.onclick = () => {
+    const it = doc.issues.find(i => i.id === btn.dataset.fix);
+    if (it) { it.status = 'fixed'; renderCheck(ws); }
+  });
+  ws.querySelectorAll('[data-reject]').forEach(btn => btn.onclick = () => {
+    const it = doc.issues.find(i => i.id === btn.dataset.reject);
+    if (it) { it.status = 'rejected'; renderCheck(ws); }
+  });
+
+  document.getElementById('chkReportBtn').onclick = () => {
+    const lines = [
+      `СПРАВКА О ПРОВЕРКЕ ГОСТ · GosTek`,
+      `Документ: ${doc.name}`,
+      `Стандарт: ${rule.title}`,
+      `Соответствие: ${score.before}% -> ${score.after}%`,
+      ``,
+      `Результаты по пунктам:`,
+      ...doc.issues.map(i => ` - [${i.status === 'fixed' ? 'ИСПРАВЛЕНО' : i.status === 'rejected' ? 'ОТКЛОНЕНО' : i.canFix ? 'НЕ ИСПРАВЛЕНО' : 'ВРУЧНУЮ'}] ${i.title}: ${i.desc}`)
+    ].join('\n');
+    openModal(
+      'Справка о проверке ГОСТ',
+      `<pre style="margin:0;padding:12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:12px;white-space:pre-wrap;">${esc(lines)}</pre>`,
+      `<button type="button" class="btn" id="repCopy">${icon('copy', 'sm')} Скопировать</button>
+       <button type="button" class="btn primary" id="repSaveTxt">${icon('download', 'sm')} Сохранить .txt</button>`,
+      () => {
+        document.getElementById('repCopy').onclick = async () => {
+          try { await navigator.clipboard.writeText(lines); } catch { }
+          showToast('Справка скопирована в буфер обмена', 'copy');
+        };
+        document.getElementById('repSaveTxt').onclick = () => {
+          closeModal();
+          showToast('Сохранено: Справка_о_проверке.txt', 'ok');
+        };
+      }
+    );
+  };
+
+  document.getElementById('chkSaveCopyBtn').onclick = () => {
+    showToast(`Исправленная копия «${doc.name}» сохранена (${score.after}%)`, 'ok');
+  };
+}
+
+function renderProfile(ws) {
+  const prof = activeProfile();
+  const unpValid = !prof.unp || /^\d{9}$/.test(prof.unp.trim());
+
+  ws.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Профили</h1>
+        <p>Без паролей и облака: переключайте личные данные, ИП и организации в один клик.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn" id="profRenameBtn">${icon('edit', 'sm')} Переименовать</button>
+        <button type="button" class="btn danger" id="profDeleteBtn" ${state.profiles.length <= 1 ? 'disabled' : ''}>${icon('trash', 'sm')} Удалить</button>
+        <button type="button" class="btn primary" id="profNewBtn">${icon('plus', 'sm')} Новый профиль</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:12px 15px;">
+      <div style="font-size:12px;color:var(--ink-2);margin-bottom:8px;">Активный профиль для автозаполнения шаблонов</div>
+      <div class="chip-row" id="profChips">
+        ${state.profiles.map(p => `<button type="button" class="chip ${p.id === prof.id ? 'active' : ''}" data-pid="${p.id}">${esc(p.name)}</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:10px;">Личные данные</div>
+        <div class="field-box"><div class="field-head"><label>ФИО полностью</label></div><input class="field-input" data-pfield="fio" value="${esc(prof.fio)}" /></div>
+        <div class="field-box"><div class="field-head"><label>Паспорт</label></div><input class="field-input" data-pfield="passport" value="${esc(prof.passport)}" /></div>
+        <div class="field-box"><div class="field-head"><label>Адрес проживания</label></div><input class="field-input" data-pfield="address" value="${esc(prof.address)}" /></div>
+        <div class="field-box" style="margin-bottom:0;"><div class="field-head"><label>Телефон</label></div><input class="field-input" data-pfield="phone" value="${esc(prof.phone)}" /></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:10px;">Организация и банк (РБ)</div>
+        <div class="field-box"><div class="field-head"><label>Наименование ИП / ЮЛ</label></div><input class="field-input" data-pfield="orgName" value="${esc(prof.orgName)}" /></div>
+        <div class="field-box">
+          <div class="field-head"><label>УНП (9 цифр)</label></div>
+          <input class="field-input" data-pfield="unp" value="${esc(prof.unp)}" />
+          <div class="field-hint ${unpValid ? '' : 'err'}" id="unpHint">${unpValid ? 'Контрольная длина 9 цифр' : 'УНП должен состоять из 9 цифр'}</div>
+        </div>
+        <div class="field-box"><div class="field-head"><label>Расчётный счёт IBAN</label></div><input class="field-input" data-pfield="account" value="${esc(prof.account)}" /></div>
+        <div class="field-box" style="margin-bottom:0;"><div class="field-head"><label>Электронная почта</label></div><input class="field-input" data-pfield="email" value="${esc(prof.email)}" /></div>
+      </div>
+    </div>
+  `;
+
+  ws.querySelectorAll('#profChips .chip').forEach(ch => ch.onclick = () => {
+    state.activeProfileId = ch.dataset.pid;
+    initFormForTemplate(activeTemplate(), true);
+    render();
+    showToast(`Активный профиль: ${activeProfile().name}`, 'ok');
+  });
+
+  ws.querySelectorAll('[data-pfield]').forEach(inp => inp.oninput = () => {
+    const key = inp.dataset.pfield;
+    prof[key] = inp.value;
+    if (key === 'unp') {
+      const ok = !inp.value.trim() || /^\d{9}$/.test(inp.value.trim());
+      const hint = document.getElementById('unpHint');
+      hint.className = 'field-hint ' + (ok ? '' : 'err');
+      hint.textContent = ok ? 'Контрольная длина 9 цифр' : 'УНП должен состоять из 9 цифр';
+    }
+    syncChrome();
+  });
+
+  document.getElementById('profNewBtn').onclick = () => {
+    openModal(
+      'Новый профиль',
+      `<div class="field-box" style="margin:0;"><div class="field-head"><label for="newProfName">Название профиля</label></div><input class="field-input" id="newProfName" placeholder="Например: ИП или Работа" /></div>`,
+      `<button type="button" class="btn" id="npCancel">Отмена</button><button type="button" class="btn primary" id="npCreate">Создать</button>`,
+      () => {
+        const inp = document.getElementById('newProfName');
+        inp.focus();
+        document.getElementById('npCancel').onclick = closeModal;
+        document.getElementById('npCreate').onclick = () => {
+          const title = inp.value.trim();
+          if (!title) return;
+          const id = 'p_' + Date.now();
+          state.profiles.push({
+            id, name: title, shortBadge: title[0].toUpperCase(),
+            fio: '', passport: '', address: '', phone: '', email: '', orgName: '', unp: '', account: ''
+          });
+          state.activeProfileId = id;
+          closeModal();
+          render();
+          showToast(`Создан профиль «${title}»`, 'ok');
+        };
+      }
+    );
+  };
+
+  document.getElementById('profRenameBtn').onclick = () => {
+    openModal(
+      'Переименовать профиль',
+      `<div class="field-box" style="margin:0;"><div class="field-head"><label for="renProfName">Новое название</label></div><input class="field-input" id="renProfName" value="${esc(prof.name)}" /></div>`,
+      `<button type="button" class="btn" id="rpCancel">Отмена</button><button type="button" class="btn primary" id="rpSave">Сохранить</button>`,
+      () => {
+        const inp = document.getElementById('renProfName');
+        inp.focus();
+        document.getElementById('rpCancel').onclick = closeModal;
+        document.getElementById('rpSave').onclick = () => {
+          const t = inp.value.trim();
+          if (!t) return;
+          prof.name = t;
+          prof.shortBadge = t[0].toUpperCase();
+          closeModal();
+          render();
+          showToast('Профиль переименован', 'ok');
+        };
+      }
+    );
+  };
+
+  document.getElementById('profDeleteBtn').onclick = () => {
+    if (state.profiles.length <= 1) return;
+    openModal(
+      'Удалить профиль?',
+      `<div>Профиль «<strong>${esc(prof.name)}</strong>» будет удалён с этого устройства.</div>`,
+      `<button type="button" class="btn" id="dpCancel">Отмена</button><button type="button" class="btn danger" id="dpConfirm">Удалить</button>`,
+      () => {
+        document.getElementById('dpCancel').onclick = closeModal;
+        document.getElementById('dpConfirm').onclick = () => {
+          state.profiles = state.profiles.filter(x => x.id !== prof.id);
+          state.activeProfileId = state.profiles[0].id;
+          closeModal();
+          render();
+          showToast('Профиль удалён', 'trash');
+        };
+      }
+    );
+  };
+}
+
+function renderSettings(ws) {
+  const ap = state.appearance;
+  const dark = ap.theme === 'dark';
+  const currentHex = (ap.accentPreset && ap.accentPreset !== 'custom')
+    ? (ACCENT_PRESETS.find(p => p.id === ap.accentPreset)?.[dark ? 'dark' : 'light'] || ap.customAccentHex)
+    : ap.customAccentHex;
+
+  ws.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Настройки и оформление</h1>
+        <p>Подберите комфортные цвета интерфейса, скругление, параметры Гостика и сохранения файлов.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn" id="setResetColors">${icon('reset', 'sm')} Сбросить цвета</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Цвет и тема интерфейса</div>
+      <p class="card-sub" style="margin-bottom:12px;">Изменения сразу применяются ко всем кнопкам, карточкам и панелям</p>
+
+      <div style="margin-bottom:14px;">
+        <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Режим темы</div>
+        <div class="chip-row" id="setThemeChips">
+          <button type="button" class="chip ${ap.theme === 'light' ? 'active' : ''}" data-st="light">Светлая</button>
+          <button type="button" class="chip ${ap.theme === 'dark' ? 'active' : ''}" data-st="dark">Тёмная</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Основной акцентный цвет</div>
+        <div class="swatch-grid" id="setAccentSwatches">
+          ${ACCENT_PRESETS.map(p => `
+            <button type="button" class="swatch-btn ${ap.accentPreset === p.id ? 'active' : ''}" data-ap="${p.id}">
+              <span class="swatch-dot" style="background:${dark ? p.dark : p.light};"></span>
+              <span>${p.name}</span>
+            </button>`).join('')}
+        </div>
+        <div class="color-custom-row">
+          <label for="customColorPicker" style="font-size:12.5px;color:var(--ink-2);">Свой цвет:</label>
+          <input type="color" class="color-wheel" id="customColorPicker" value="${esc(currentHex)}" />
+          <input type="text" class="field-input" id="customColorHex" value="${esc(currentHex.toUpperCase())}" style="width:110px;padding:7px 9px;font-family:monospace;" maxlength="7" />
+          <span style="font-size:12px;color:var(--ink-2);">Контраст текста на кнопках подбирается автоматически</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Оттенок фона и панелей</div>
+          <div class="chip-row" id="setSurfaceChips">
+            ${Object.entries(SURFACE_PRESETS).map(([id, p]) => `<button type="button" class="chip ${ap.surfaceId === id ? 'active' : ''}" data-sf="${id}">${p.name}</button>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">Скругление углов (${ap.radius} px)</div>
+          <div class="chip-row" id="setRadiusChips">
+            <button type="button" class="chip ${ap.radius === 6 ? 'active' : ''}" data-rad="6">Строгое (6 px)</button>
+            <button type="button" class="chip ${ap.radius === 9 ? 'active' : ''}" data-rad="9">Стандарт (9 px)</button>
+            <button type="button" class="chip ${ap.radius === 14 ? 'active' : ''}" data-rad="14">Мягкое (14 px)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card-title">Помощник «Гостик» и шаблоны</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-weight:600;font-size:13.5px;">Панель подсказок «Гостик»</div>
+            <div style="font-size:12px;color:var(--ink-2);">Переход к незаполненным полям</div>
+          </div>
+          <button type="button" class="btn sm ${state.settings.showHelpBar ? 'soft' : ''}" id="toggleHelpBtn">
+            ${state.settings.showHelpBar ? 'Включён' : 'Выключен'}
+          </button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-weight:600;font-size:13.5px;">Анимация персонажа</div>
+            <div style="font-size:12px;color:var(--ink-2);">Плавное движение и моргание Гостика</div>
+          </div>
+          <button type="button" class="btn sm ${!state.settings.reduceMotion ? 'soft' : ''}" id="toggleMotionBtn">
+            ${!state.settings.reduceMotion ? 'Включена' : 'Отключена'}
+          </button>
+        </div>
+        <hr class="divider" style="margin:4px 0;">
+        <div style="font-size:12px;color:var(--ink-2);word-break:break-all;">Папка шаблонов: <code>${esc(state.settings.templatesFolder)}</code></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn sm" id="setOpenTplFolder">${icon('folder', 'sm')} Открыть папку в проводнике</button>
+          <button type="button" class="btn sm" id="setPkgBtn">${icon('zip', 'sm')} Пакеты .zip</button>
+          <button type="button" class="btn sm" id="setClearCacheBtn">${icon('trash', 'sm')} Очистить кэш (${state.tempCacheCount})</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card-title">Сохранение документов</div>
+        <div>
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:5px;">При совпадении имени файла</div>
+          <div class="chip-row" id="setConflictChips">
+            <button type="button" class="chip ${state.settings.conflictMode === 'number' ? 'active' : ''}" data-cm="number">Добавить номер</button>
+            <button type="button" class="chip ${state.settings.conflictMode === 'overwrite' ? 'active' : ''}" data-cm="overwrite">Заменить</button>
+            <button type="button" class="chip ${state.settings.conflictMode === 'ask' ? 'active' : ''}" data-cm="ask">Спросить</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:5px;">После сохранения документа</div>
+          <div class="chip-row" id="setAfterChips">
+            <button type="button" class="chip ${state.settings.afterSave === 'ask' ? 'active' : ''}" data-as="ask">Спросить</button>
+            <button type="button" class="chip ${state.settings.afterSave === 'open' ? 'active' : ''}" data-as="open">Открыть</button>
+            <button type="button" class="chip ${state.settings.afterSave === 'nothing' ? 'active' : ''}" data-as="nothing">Ничего</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--ink-2);word-break:break-all;">Папка сохранения: <code>${esc(state.settings.saveFolder)}</code></div>
+      </div>
+    </div>
+  `;
+
+  ws.querySelectorAll('#setThemeChips .chip').forEach(ch => ch.onclick = () => {
+    state.appearance.theme = ch.dataset.st;
+    applyAppearance();
+    render();
+  });
+
+  ws.querySelectorAll('#setAccentSwatches .swatch-btn').forEach(btn => btn.onclick = () => {
+    state.appearance.accentPreset = btn.dataset.ap;
+    applyAppearance();
+    render();
+  });
+
+  const picker = document.getElementById('customColorPicker');
+  const hexInp = document.getElementById('customColorHex');
+  picker.oninput = e => {
+    state.appearance.accentPreset = 'custom';
+    state.appearance.customAccentHex = e.target.value;
+    hexInp.value = e.target.value.toUpperCase();
+    applyAppearance();
+  };
+  picker.onchange = () => renderSettings(ws);
+  hexInp.oninput = e => {
+    if (parseHex(e.target.value)) {
+      state.appearance.accentPreset = 'custom';
+      state.appearance.customAccentHex = e.target.value;
+      picker.value = e.target.value;
+      applyAppearance();
+    }
+  };
+
+  ws.querySelectorAll('#setSurfaceChips .chip').forEach(ch => ch.onclick = () => {
+    state.appearance.surfaceId = ch.dataset.sf;
+    applyAppearance();
+    render();
+  });
+  ws.querySelectorAll('#setRadiusChips .chip').forEach(ch => ch.onclick = () => {
+    state.appearance.radius = Number(ch.dataset.rad);
+    applyAppearance();
+    render();
+  });
+  document.getElementById('setResetColors').onclick = () => {
+    state.appearance = { ...DEFAULT_APPEARANCE };
+    applyAppearance();
+    render();
+    showToast('Цвета и оформление сброшены', 'reset');
+  };
+
+  document.getElementById('toggleHelpBtn').onclick = () => {
+    state.settings.showHelpBar = !state.settings.showHelpBar;
+    renderSettings(ws);
+  };
+  document.getElementById('toggleMotionBtn').onclick = () => {
+    state.settings.reduceMotion = !state.settings.reduceMotion;
+    renderSettings(ws);
+  };
+  document.getElementById('setOpenTplFolder').onclick = () => {
+    showToast(`Проводник открыт: ${state.settings.templatesFolder}`, 'folder');
+  };
+  document.getElementById('setPkgBtn').onclick = openPackageWizard;
+  document.getElementById('setClearCacheBtn').onclick = () => {
+    const n = state.tempCacheCount;
+    state.tempCacheCount = 0;
+    renderSettings(ws);
+    showToast(n ? `Удалено временных файлов: ${n}` : 'Временных файлов нет', 'ok');
+  };
+  ws.querySelectorAll('#setConflictChips .chip').forEach(ch => ch.onclick = () => { state.settings.conflictMode = ch.dataset.cm; renderSettings(ws); });
+  ws.querySelectorAll('#setAfterChips .chip').forEach(ch => ch.onclick = () => { state.settings.afterSave = ch.dataset.as; renderSettings(ws); });
+}
+
+// =========================================================================
+// ГЛАВНЫЙ RENDER И ВНЕШНЯЯ ПАНЕЛЬ ПРОТОТИПА
+// =========================================================================
+function render() {
+  document.querySelectorAll('#themeSwitch button').forEach(b => b.classList.toggle('active', b.dataset.t === state.appearance.theme));
+  document.querySelectorAll('#deviceSwitch button').forEach(b => b.classList.toggle('active', b.dataset.d === state.device));
+  document.getElementById('appShell').classList.toggle('mobile', state.device === 'mobile');
+
+  syncChrome();
+  const ws = document.getElementById('workspace');
+  if (state.screen === 'home') renderHome(ws);
+  else if (state.screen === 'templates') renderTemplates(ws);
+  else if (state.screen === 'fields') renderFields(ws);
+  else if (state.screen === 'check') renderCheck(ws);
+  else if (state.screen === 'profile') renderProfile(ws);
+  else if (state.screen === 'settings') renderSettings(ws);
+}
+
+// Инициализация верхних кнопок среды
+document.getElementById('jumpColorsBtn').innerHTML = `${icon('palette', 'sm')} Цвета и тема`;
+document.getElementById('jumpColorsBtn').onclick = () => { state.screen = 'settings'; render(); };
+document.getElementById('openGostikStudioBtn').innerHTML = `${icon('profile', 'sm')} Образы Гостика`;
+document.getElementById('openGostikStudioBtn').onclick = openGostikGalleryModal;
+document.getElementById('mobSettingsBtn').innerHTML = icon('settings', 'sm');
+document.getElementById('mobSettingsBtn').onclick = () => { state.screen = 'settings'; render(); };
+document.getElementById('mobProfileBtn').onclick = () => { state.screen = 'profile'; render(); };
+
+document.querySelectorAll('#deviceSwitch button').forEach(btn => btn.onclick = () => { state.device = btn.dataset.d; render(); });
+document.querySelectorAll('#themeSwitch button').forEach(btn => btn.onclick = () => {
+  state.appearance.theme = btn.dataset.t;
+  applyAppearance();
+  render();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+});
+
+applyAppearance();
+render();
+</script>
+</body>
+</html>

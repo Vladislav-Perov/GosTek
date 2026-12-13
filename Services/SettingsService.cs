@@ -32,6 +32,7 @@ public static class SettingsService
     private const string KeyAfterSave = "set_after_save";
     private const string KeyTextGenerationConsent = "set_text_generation_consent_accepted";
     private const string KeyAiMaskSilent = "set_ai_mask_ambiguous_silent";
+    private const string KeyMascotAnimation = "set_mascot_animation";
 
     /// <summary>Изменилась любая настройка. На событие подписана панель настроек.</summary>
     public static event Action? Changed;
@@ -104,6 +105,31 @@ public static class SettingsService
     {
         get => Preferences.Default.Get(KeyFieldHelp, true);
         set => WriteFlag(KeyFieldHelp, value);
+    }
+
+    /// <summary>Показывать плавную анимацию персонажа «Гостик».</summary>
+    public static bool MascotAnimationEnabled
+    {
+        get
+        {
+            bool enabled = true;
+            try { enabled = Preferences.Default.Get(KeyMascotAnimation, true); }
+            catch { }
+            Helpers.AnimationHelper.ReduceMotionEnabled = !enabled;
+            return enabled;
+        }
+        set
+        {
+            Helpers.AnimationHelper.ReduceMotionEnabled = !value;
+            try { Preferences.Default.Set(KeyMascotAnimation, value); }
+            catch { }
+            NotifyChanged();
+        }
+    }
+
+    internal static void SyncAnimationPreference()
+    {
+        _ = MascotAnimationEnabled;
     }
 
     private static void WriteFlag(string key, bool value)

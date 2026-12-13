@@ -12,17 +12,18 @@ public sealed class ListHelpBar : ContentView
     {
         var image = new Image
         {
-            Source = "list_mascot_badge.png",
+            Source = "milk_mascot_work.png",
             Aspect = Aspect.AspectFit,
-            Scale = 1.8,
+            WidthRequest = 42,
+            HeightRequest = 42,
             InputTransparent = true
         };
-        var portrait = new Grid { WidthRequest = 43, HeightRequest = 43, IsClippedToBounds = true };
+        var portrait = new Grid { WidthRequest = 44, HeightRequest = 44 };
         portrait.Children.Add(image);
 
         var caption = new Label
         {
-            Text = "Ліст",
+            Text = "Гостик",
             FontSize = 15,
             FontAttributes = FontAttributes.Bold,
             VerticalOptions = LayoutOptions.Center

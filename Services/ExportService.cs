@@ -30,6 +30,10 @@ public static class ExportService
             name = name[..^5];
         if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
             name = name[..^4];
+        if (name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+            name = name[..^4];
+        if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            name = name[..^4];
         name = name.Trim();
         return string.IsNullOrWhiteSpace(name) ? fallback : name;
     }
@@ -71,6 +75,83 @@ public static class ExportService
 
     public static Task OpenFileAsync(string path)
         => Launcher.Default.OpenAsync(new OpenFileRequest("Документ", new ReadOnlyFile(path)));
+
+    public static Task RevealFileInExplorerAsync(string path)
+    {
+#if WINDOWS
+        var fullPath = Path.GetFullPath(path);
+        var folderPath = Path.GetDirectoryName(fullPath);
+
+        if (File.Exists(fullPath) && !fullPath.Contains('"', StringComparison.Ordinal))
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "explorer.exe", $"/select,\"{fullPath}\"") { UseShellExecute = true });
+        }
+        else if (!string.IsNullOrWhiteSpace(folderPath) && Directory.Exists(folderPath) && !folderPath.Contains('"', StringComparison.Ordinal))
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "explorer.exe", $"\"{folderPath}\"") { UseShellExecute = true });
+        }
+#endif
+        return Task.CompletedTask;
+    }
+
+    public static async Task AfterSavePackageAsync(SaveResult result)
+    {
+        var action = SettingsService.AfterSave;
+
+        if (OperatingSystem.IsWindows())
+        {
+            if (action == AfterSaveAction.Nothing)
+                return;
+
+            if (action == AfterSaveAction.Ask)
+            {
+                var choice = await Dialogs.ChoiceAsync(
+                    "Пакет .zip сохранён",
+                    result.Location,
+                    DialogKind.Success,
+                    new DialogButton("Показать в проводнике", DialogButtonStyle.Primary),
+                    new DialogButton("Закрыть"));
+
+                if (choice != 0)
+                    return;
+            }
+
+            try
+            {
+                await RevealFileInExplorerAsync(result.FilePath);
+            }
+            catch (Exception ex)
+            {
+                await Dialogs.AlertAsync("Не удалось открыть проводник", ex.Message, DialogKind.Danger);
+            }
+            return;
+        }
+
+        if (action == AfterSaveAction.Ask)
+        {
+            var choice = await Dialogs.ChoiceAsync(
+                "Пакет .zip сохранён",
+                result.Location,
+                DialogKind.Success,
+                new DialogButton("Поделиться", DialogButtonStyle.Primary),
+                new DialogButton("Открыть"),
+                new DialogButton("Закрыть"));
+            action = choice switch
+            {
+                0 => AfterSaveAction.Share,
+                1 => AfterSaveAction.Open,
+                _ => AfterSaveAction.Nothing
+            };
+        }
+
+        switch (action)
+        {
+            case AfterSaveAction.Share: await ShareFileAsync(result.FilePath); break;
+            case AfterSaveAction.Open: await OpenFileAsync(result.FilePath); break;
+        }
+    }
 
     public static async Task AfterSaveAsync(SaveResult result)
     {

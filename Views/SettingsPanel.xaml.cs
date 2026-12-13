@@ -309,8 +309,17 @@ public partial class SettingsPanel : ContentView
 
     private async void OnImportClicked(object? sender, EventArgs e)
     {
-        if (sender is Button button && await TemplatesPage.ImportAsync(button))
+        if (sender is Button button &&
+            await TemplatesPage.ImportWithOutcomeAsync(button) == TemplatesPage.ImportOutcome.TemplateAdded)
+        {
             await Alert("Шаблон добавлен", "Документ доступен в разделе «Шаблоны».", DialogKind.Success);
+        }
+    }
+
+    private async void OnPackagesClicked(object? sender, EventArgs e)
+    {
+        await SettingsOverlay.CloseAsync();
+        await PackageExportPage.ShowMenuAsync();
     }
 
     // ===== Папка шаблонов =====
@@ -348,9 +357,9 @@ public partial class SettingsPanel : ContentView
             return;
 
         try {
-            ProfileStorage.Clear();
+            await ProfileStorage.ClearAsync();
             DataCleared?.Invoke();
-            await Alert("Готово", "Профиль удалён.", DialogKind.Success);
+            await Alert("Готово", "Все профили удалены.", DialogKind.Success);
         } catch (Exception ex) {
             await Alert("Не удалось удалить", ex.Message, DialogKind.Danger);
         }
@@ -364,7 +373,7 @@ public partial class SettingsPanel : ContentView
             return;
 
         try {
-            ProfileStorage.Clear();
+            await ProfileStorage.ClearAsync();
             await DraftStore.ClearAsync();
             TemplatesPage.ClearRecent();
             FileSaveService.ClearTemp();

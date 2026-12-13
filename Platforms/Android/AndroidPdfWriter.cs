@@ -3,6 +3,7 @@ using Android.Graphics.Pdf;
 using Android.Text;
 using Android.Text.Style;
 using GosTek.Models;
+using GosTek.Services;
 using Alignment = Android.Text.Layout.Alignment;
 using Paint = Android.Graphics.Paint;
 using TextAlignment = Microsoft.Maui.TextAlignment;
@@ -17,7 +18,7 @@ internal static class AndroidPdfWriter
     private const int FooterHeight = 16;
 
     public static void Write(string title, IReadOnlyList<TemplateField> fields, IReadOnlyList<PreviewPara> paragraphs,
-        Func<string, string> getValue, Stream output, DocumentFormatting? formatting)
+        Func<string, FioCase, string> getValue, Stream output, DocumentFormatting? formatting)
     {
         static int Points(double mm) => (int)Math.Round(mm * 72 / 25.4);
         int left = Points(formatting?.LeftMm ?? 30);
@@ -146,7 +147,7 @@ internal static class AndroidPdfWriter
                     (false, true) => TypefaceStyle.Italic,
                     _ => TypefaceStyle.Normal,
                 };
-                var content = string.Concat(paragraph.Parts.Select(part => part.FieldId is { } id ? getValue(id) : part.Text));
+                var content = string.Concat(paragraph.Parts.Select(part => part.FieldId is { } id ? getValue(id, part.Case) : part.Text));
                 Draw(content, paragraph.Align, paragraph.Pt, style, 4);
             }
 
@@ -157,7 +158,7 @@ internal static class AndroidPdfWriter
                 foreach (var field in fields)
                 {
                     string label = $"{field.Label}: ";
-                    Draw(label + getValue(field.Id), TextAlignment.Start, 14, TypefaceStyle.Normal, 6, label.Length);
+                    Draw(label + getValue(field.Id, FioCase.Nominative), TextAlignment.Start, 14, TypefaceStyle.Normal, 6, label.Length);
                 }
             }
             FinishPage();

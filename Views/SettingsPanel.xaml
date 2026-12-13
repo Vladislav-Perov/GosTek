@@ -158,7 +158,8 @@
                                         </VerticalStackLayout>
                                     </Grid>
 
-                                    <Button Text="Добавить DOCX" Clicked="OnImportClicked" />
+                                    <Button Text="Добавить DOCX или ZIP" Clicked="OnImportClicked" />
+                                    <Button Text="Собрать / импортировать пакет (.zip)" Clicked="OnPackagesClicked" />
 
                                     <!-- Кнопка открыть папку (только Windows) -->
                                     <Border x:Name="OpenTemplatesButton"

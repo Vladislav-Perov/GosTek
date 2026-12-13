@@ -38,6 +38,8 @@ public partial class CheckPage : ContentPage
     private List<RuleSet> _allRules = new();
     private List<CheckIssue> _rawIssues = new(); // полный результат последней проверки
     private readonly HashSet<(IssueKind Kind, int Index, string Text)> _rejectedIssues = new(); // отклонённые элементы и карточки
+    private readonly List<string> _appliedFixes = new();
+    private int _initialScore = 100;
     private string? _status;
 
     private bool _busy;
@@ -262,7 +264,9 @@ public partial class CheckPage : ContentPage
             System.Diagnostics.Debug.WriteLine($"[PERF] Check (OnRuleChanged): {swCheck.ElapsedMilliseconds} ms, found {raw.Count} issues");
 
             _rejectedIssues.Clear();
+            _appliedFixes.Clear();
             _rawIssues = raw;
+            _initialScore = CheckReportService.CalculateComplianceScore(raw);
             _status = null;
 
             UpdateIssueGroupsInPlace(raw);
@@ -394,6 +398,7 @@ public partial class CheckPage : ContentPage
 
             if (changed > 0)
             {
+                RecordAppliedFix(item.Parent.Issue, item.Text);
                 HapticHelper.Success();
                 Toast.Show("Исправление применено", "check");
             }
@@ -455,6 +460,7 @@ public partial class CheckPage : ContentPage
 
             if (changed > 0)
             {
+                RecordAppliedFix(issue);
                 HapticHelper.Success();
                 Toast.Show("Исправление применено", "check");
             }
@@ -501,6 +507,8 @@ public partial class CheckPage : ContentPage
 
             if (changes > 0)
             {
+                foreach (var group in fixable)
+                    RecordAppliedFix(group.Issue);
                 HapticHelper.Success();
                 Toast.Show($"Исправлено замечаний: {changes}", "check_ok");
             }
@@ -643,6 +651,8 @@ public partial class CheckPage : ContentPage
         _workPath = null;
         _rawIssues.Clear();
         _rejectedIssues.Clear();
+        _appliedFixes.Clear();
+        _initialScore = 100;
         _status = null;
         CheckDocumentImport.DeleteWorkingCopy(path);
         UpdateIssueGroupsInPlace(_rawIssues);
@@ -753,7 +763,7 @@ public partial class CheckPage : ContentPage
 
         // Главная кнопка: исправить (если есть что), иначе снова выбрать
         if (fixable.Count > 0) {
-            PrimaryLabel.Text = $"Принять всё ({fixable.Count})";
+            PrimaryLabel.Text = $"Исправить всё ({fixable.Count})";
             SaveButton.IsVisible = false;
             Grid.SetColumnSpan(PrimaryButton, 2);
         } else {
@@ -765,6 +775,113 @@ public partial class CheckPage : ContentPage
         // Сообщение о статусе после правки
         StatusLabel.Text = _status;
         StatusLabel.IsVisible = _status is not null;
+
+        UpdateComplianceUi();
+    }
+
+    private void RecordAppliedFix(CheckIssue issue, string? itemText = null)
+    {
+        var diff = issue.HasDiff ? $" ({issue.Actual ?? "—"} → {issue.Expected ?? "—"})" : "";
+        var entry = string.IsNullOrWhiteSpace(itemText)
+            ? $"{issue.Title}{diff}"
+            : $"{issue.Title}{diff}: «{itemText}»";
+
+        if (!_appliedFixes.Contains(entry, StringComparer.Ordinal))
+            _appliedFixes.Add(entry);
+    }
+
+    private void UpdateComplianceUi()
+    {
+        int current = CheckReportService.CalculateComplianceScore(_rawIssues);
+        ComplianceScoreLabel.Text = $"{current}%";
+        ComplianceProgress.Progress = current / 100.0;
+
+        var (textKey, bgKey) = current >= 85
+            ? ("SuccessText", "SuccessBg")
+            : current >= 50
+                ? ("WarnColor", "WarnSoftBg")
+                : ("BadColor", "BadSoftBg");
+
+        ComplianceScoreLabel.SetDynamicResource(Label.TextColorProperty, textKey);
+        ComplianceBadge.SetDynamicResource(VisualElement.BackgroundColorProperty, bgKey);
+        ComplianceProgress.SetDynamicResource(ProgressBar.ProgressColorProperty, textKey);
+
+        if (_appliedFixes.Count > 0 || _initialScore != current)
+            ComplianceHintLabel.Text = $"Было: {_initialScore}% → Стало: {current}%";
+        else if (_rawIssues.Count == 0)
+            ComplianceHintLabel.Text = "Документ полностью соответствует выбранным правилам";
+        else
+            ComplianceHintLabel.Text = $"Обнаружено групп замечаний: {_rawIssues.Count}";
+    }
+
+    private async void OnReportClicked(object? sender, EventArgs e)
+    {
+        if (_busy || _workPath is null)
+            return;
+
+        HapticHelper.Click();
+        int current = CheckReportService.CalculateComplianceScore(_rawIssues);
+        var report = CheckReportService.BuildReport(
+            _sourceName,
+            CurrentRules,
+            _info,
+            _sourceSize,
+            _initialScore,
+            current,
+            _appliedFixes,
+            _rawIssues,
+            _rejectedIssues.Count);
+
+        var preview = report.Length > 1100 ? report[..1100] + "\n…" : report;
+        var choice = await Dialogs.ChoiceAsync(
+            "Справка о проверке",
+            preview,
+            DialogKind.Info,
+            new DialogButton("Скопировать", DialogButtonStyle.Primary),
+            new DialogButton("Сохранить .txt"),
+            new DialogButton("Закрыть"));
+
+        if (choice == 0)
+        {
+            await Clipboard.Default.SetTextAsync(report);
+            HapticHelper.Success();
+            Toast.Show("Справка скопирована", "check_ok");
+        }
+        else if (choice == 1)
+        {
+            SetBusy(true);
+            try
+            {
+                var stem = Path.GetFileNameWithoutExtension(_sourceName);
+                var safeName = ExportService.SafeFileName(stem + "_справка", "Документ_справка");
+                var tempTxt = Path.Combine(FileSaveService.CacheDirectory, $"report_{Guid.NewGuid():N}.txt");
+                Directory.CreateDirectory(FileSaveService.CacheDirectory);
+                await File.WriteAllTextAsync(tempTxt, report, System.Text.Encoding.UTF8);
+                try
+                {
+                    var result = await ExportService.SaveCopyAsync(tempTxt, safeName, ".txt");
+                    if (result is not null)
+                    {
+                        SetBusy(false);
+                        HapticHelper.Success();
+                        Toast.Show("Справка сохранена", "save");
+                        await ExportService.AfterSaveAsync(result);
+                    }
+                }
+                finally
+                {
+                    try { File.Delete(tempTxt); } catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                await Dialogs.AlertAsync("Не удалось сохранить справку", ex.Message, DialogKind.Danger);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
     }
 
     private async void OnDropFile(object? sender, DropEventArgs e)
@@ -808,6 +925,8 @@ public partial class CheckPage : ContentPage
             _info = imported.Info;
             _rawIssues = imported.Issues;
             _rejectedIssues.Clear();
+            _appliedFixes.Clear();
+            _initialScore = CheckReportService.CalculateComplianceScore(imported.Issues);
             CheckDocumentImport.DeleteWorkingCopy(previousPath);
 
             if (matchIndex >= 0)
