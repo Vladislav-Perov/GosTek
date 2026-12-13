@@ -4,6 +4,17 @@ import worker from "./worker.js";
 
 const env = { GROQ_API_KEY: "test-key", GENERATION_LIMIT: { limit: async () => ({ success: true }) } };
 
+test("writing task reaches the provider with Belarusian and comment instructions", async t => {
+  const message = "Умовы сустрэчы.\n\nЗадача Ліста. Правер лагічныя супярэчнасці.";
+  let messages;
+  mockProvider(t, { text: "Яўных супярэчнасцей няма.", question: null }, data => { messages = data.messages; });
+  const response = await worker.fetch(request({ kind: "document_text", message }), env);
+  assert.equal(response.status, 200);
+  assert.match(messages[0].content, /па-беларуску/);
+  assert.match(messages[0].content, /только комментарий/);
+  assert.equal(JSON.parse(messages[1].content).message, message);
+});
+
 for (const kind of ["explanation", "document_text"]) {
   test("both providers get the same task and factual constraints for " + kind, async t => {
     let primaryMessages;

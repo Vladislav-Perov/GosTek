@@ -444,6 +444,8 @@
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <FlexLayout Wrap="Wrap">
+                                <Button x:Name="ChatOptionsButton" Text="Параметры" FontSize="13"
+                                        Padding="10,4" Margin="0,0,6,0" Clicked="OnChatOptionsClicked" />
                                 <Button x:Name="ChatHistoryButton" Text="Варианты" IsVisible="False"
                                         FontSize="13" Padding="10,4" Margin="0,0,6,0"
                                         Clicked="OnChatHistoryClicked" />

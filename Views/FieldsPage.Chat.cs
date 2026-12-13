@@ -51,6 +51,8 @@ public partial class FieldsPage
             AddBotMessageBubble(explanation
                 ? "Я Ліст. Помогу составить объяснительную. Расскажите, что произошло и почему."
                 : "Я Ліст. Помогу подготовить текст для этого поля. Укажите вид документа и опишите ситуацию.");
+            panel.Messages.Add(ChatCaption(WritingOptions.Hint(GetDisplayLabel(field.Field.Label),
+                field.Field.TextGeneration!.Value)));
             panel.Messages.Add(ChatCaption("Примеры запросов"));
             foreach (var example in GenerationChat.Examples(field.Field.TextGeneration!.Value))
             {
@@ -66,6 +68,7 @@ public partial class FieldsPage
                         !await Dialogs.ConfirmAsync("Вставить пример?", "Текущий запрос будет заменён.", "Вставить"))
                         return;
                     panel.Chat.Select(null);
+                    panel.Chat.Options = new();
                     ChatInput.Text = example;
                     ChatInput.Focus();
                 };
@@ -82,10 +85,55 @@ public partial class FieldsPage
         return label;
     }
 
+    private static readonly string[] Tasks = ["Составить текст", "Исправить ошибки", "Деловой текст",
+        "Проверить логику", "Объяснить смысл"];
+
+    private async void OnChatOptionsClicked(object? sender, EventArgs e)
+    {
+        var panel = _panel;
+        if (_chatRequestCts is not null || _consentDialogOpen) return;
+        var options = panel.Chat.Options;
+        var layout = new VerticalStackLayout { Spacing = 6 };
+        Picker Choice(string title, string[] items, int index)
+        {
+            layout.Add(ChatCaption(title));
+            var picker = new Picker { Title = title, ItemsSource = items, SelectedIndex = index };
+            picker.SetDynamicResource(Picker.TextColorProperty, "TextPrimary");
+            SemanticProperties.SetDescription(picker, title);
+            layout.Add(picker);
+            return picker;
+        }
+        var mode = Choice("Задача", Tasks, (int)options.Mode);
+        var style = Choice("Стиль", ["По задаче", "Официальный", "Нейтральный", "Вежливый"], (int)options.Style);
+        var length = Choice("Объём", ["По задаче", "До 1 предложения", "До 3 предложений", "До 5 предложений"], (int)options.Length);
+        var language = Choice("Язык", ["Как в запросе", "Русский", "Беларуская"], (int)options.Language);
+        var count = Choice("Количество запросов", ["Один", "Два", "Три"], options.Count - 1);
+        void Update()
+        {
+            var proofread = mode.SelectedIndex == (int)WritingMode.Proofread;
+            style.IsEnabled = length.IsEnabled = language.IsEnabled = count.IsEnabled = !proofread;
+        }
+        mode.SelectedIndexChanged += (_, _) => Update();
+        Update();
+        var result = await Dialogs.PanelAsync("Параметры поля",
+            new ScrollView { Content = layout, HeightRequest = Math.Clamp(Height * .48, 150, 410) },
+            new DialogButton("Применить", DialogButtonStyle.Primary), new DialogButton("Отмена"));
+        if (result != 0 || !ReferenceEquals(panel, _panel) || _chatRequestCts is not null ||
+            new[] { mode, style, length, language, count }.Any(p => p.SelectedIndex < 0)) return;
+        panel.Chat.Options = mode.SelectedIndex == (int)WritingMode.Proofread
+            ? new(WritingMode.Proofread)
+            : new((WritingMode)mode.SelectedIndex, (WritingStyle)style.SelectedIndex,
+                (WritingLength)length.SelectedIndex, (WritingLanguage)language.SelectedIndex, count.SelectedIndex + 1);
+        RefreshChatControls();
+    }
+
     private void RefreshChatControls()
     {
         var chat = _panel.Chat;
+        ChatOptionsButton.Text = chat.Options == new WritingOptions() ? "Параметры"
+            : $"{Tasks[(int)chat.Options.Mode]} · ×{chat.Options.Count}";
         ChatInput.Placeholder = chat.Pending is not null ? "Ответьте на вопрос Ліста"
+            : chat.Options.Mode != WritingMode.Compose && chat.Selected is null ? "Введите исходный текст"
             : chat.Selected is not null ? "Что изменить в этом варианте?" : "Опишите ситуацию";
         ChatCounter.Text = chat.Remaining >= 0 ? $"Осталось {chat.Remaining}" : $"Сократите на {-chat.Remaining}";
         ChatCounter.SetDynamicResource(Label.TextColorProperty, chat.Remaining < 0 ? "BadColor" : "TextSecondary");

@@ -1779,11 +1779,13 @@ public partial class FieldsPage : ContentPage
         var previousText = prompt.PreviousText;
 
         var service = TextGenerationService.Instance;
-        TextGenerationService.PreparedRequest prepared;
+        TextGenerationService.PreparedRequest[] batch;
         _consentDialogOpen = true;
         try
         {
-            prepared = service.PrepareRequest(description, kind, previousText);
+            batch = Enumerable.Range(0, regenerate is null ? prompt.Options.Count : 1)
+                .Select(i => service.PrepareRequest(description, kind, previousText, prompt.Options, prompt.Index + i)).ToArray();
+            var prepared = batch[0];
             if (GenerationQuality.Clarify(prepared.Payload) is { } clarification)
             {
                 chat.Ask(prompt);
@@ -1799,6 +1801,12 @@ public partial class FieldsPage : ContentPage
                 $"Сообщение\n{prepared.Payload.Message}";
             if (prepared.Payload.PreviousText is { } revision)
                 preview += $"\n\nПредыдущий вариант\n{revision}";
+            if (batch.Length > 1)
+            {
+                preview = $"Запросов: {batch.Length}. Один и тот же текст будет отправлен для каждой формулировки. Ответы могут совпасть.\n\n" + preview;
+                foreach (var extra in batch.Skip(1))
+                    preview += $"\n\nСледующая задача{extra.Payload.Message[extra.Payload.OriginalMessage!.Length..]}";
+            }
 
             if (!await Dialogs.ConfirmAsync("Запрос к облачному помощнику", preview,
                 firstUse ? "Разрешить и отправить" : "Отправить", DialogKind.Info))
@@ -1829,37 +1837,50 @@ public partial class FieldsPage : ContentPage
         View? replyAnchor = null;
         try
         {
-            var result = await service.SendPreparedAsync(prepared, request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
-                return;
-
-            if (result.Question is { } question)
+            var received = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < batch.Length; i++)
             {
-                chat.Ask(prompt);
-                ChatInput.Text = string.Empty;
-                AddBotMessageBubble(question);
-                return;
-            }
+                var result = await service.SendPreparedAsync(batch[i], request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
+                    return;
 
-            var text = result.Text!;
-            var variant = chat.Add(prompt, text, regenerate);
-            ChatInput.Text = string.Empty;
-            var anchor = ChatCaption($"Ліст · Вариант {chat.Variants.Count}");
-            replyAnchor = anchor;
-            panel.Anchors.Add(anchor);
-            ChatMessagesStack.Add(anchor);
-            AddBotMessageBubble(text);
-            AddTextInsertionAction(field, text);
-            AddVariantTools(variant);
+                if (result.Question is { } question)
+                {
+                    chat.Ask(prompt);
+                    ChatInput.Text = string.Empty;
+                    AddBotMessageBubble(question);
+                    replyAnchor = null;
+                    return;
+                }
+
+                var text = result.Text!;
+                if (!received.Add(text)) continue;
+                var variant = chat.Add(prompt with { Index = prompt.Index + i }, text, regenerate);
+                ChatInput.Text = string.Empty;
+                var title = prompt.Options.IsComment ? "Комментарий" : "Вариант";
+                var anchor = ChatCaption($"Ліст · {title} {chat.Variants.Count}");
+                replyAnchor ??= anchor;
+                panel.Anchors.Add(anchor);
+                ChatMessagesStack.Add(anchor);
+                AddBotMessageBubble(text);
+                if (!prompt.Options.IsComment)
+                    AddTextInsertionAction(field, text);
+                AddVariantTools(variant);
+                RevealReply(panel, anchor);
+            }
+            if (received.Count < batch.Length)
+                AddBotMessageBubble("Совпадающие ответы показаны один раз.");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            replyAnchor = null;
             if (ReferenceEquals(panel, _panel))
                 AddBotMessageBubble("Генерация остановлена.");
         }
         catch (AiAssistantException ex)
         {
+            replyAnchor = null;
             if (request.IsCancellationRequested || !ReferenceEquals(_generationField, field))
                 return;
             AddErrorMessageBubble(ex.Message);

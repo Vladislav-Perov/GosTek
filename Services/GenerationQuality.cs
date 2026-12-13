@@ -40,9 +40,9 @@ internal static class GenerationQuality
 
     public static string? Clarify(GenerationRequest request)
     {
-        if (request.PreviousText is not null)
+        if (request.PreviousText is not null || request.Mode != Models.WritingMode.Compose)
             return null;
-        var message = request.Message.Trim();
+        var message = (request.OriginalMessage ?? request.Message).Trim();
         if (Vague.IsMatch(message))
             return request.Kind == "explanation" ? "Что произошло?" : "О чём должен быть текст документа?";
         return request.Kind == "explanation" && MissingCause.IsMatch(message)

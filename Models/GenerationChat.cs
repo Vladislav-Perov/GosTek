@@ -1,6 +1,10 @@
 namespace GosTek.Models;
 
-public sealed record ChatRequest(string Message, string? PreviousText);
+public sealed record ChatRequest(string Message, string? PreviousText)
+{
+    public WritingOptions Options { get; init; } = new();
+    public int Index { get; init; }
+}
 public sealed record ChatVariant(ChatRequest Request, string Text, string? CompareWith);
 
 // Живёт только в пределах одного поля открытой формы. В облако уходит лишь ChatRequest.
@@ -12,14 +16,17 @@ public sealed class GenerationChat
     public string? Pending { get; private set; }
     public string? Selected { get; private set; }
     private string Prefix => Pending is null ? "" : $"{Pending}\nУточнение: ";
-    public int Remaining => Services.TextGenerationService.MaxMessageLength - Prefix.Length - Draft.Length;
+    public WritingOptions Options { get; set; } = new();
+    public int Remaining => Services.TextGenerationService.MaxMessageLength - Prefix.Length - Draft.Length - Options.Reserved;
 
     public ChatRequest Compose(bool revision) =>
-        new(Prefix + Draft.Trim(), Selected ?? (revision ? _variants.LastOrDefault()?.Text : null));
+        new(Prefix + Draft.Trim(), Selected ?? (revision && Options.Mode == WritingMode.Compose
+            ? _variants.LastOrDefault(v => !v.Request.Options.IsComment)?.Text : null)) { Options = Options };
 
     public void Ask(ChatRequest request)
     {
         Pending = request.Message;
+        Options = request.Options;
         Selected = request.PreviousText;
         Draft = "";
     }

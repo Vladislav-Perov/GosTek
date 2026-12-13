@@ -26,7 +26,8 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         string message, TextGenerationKind kind, string? previousText, CancellationToken cancellationToken = default) =>
         await SendPreparedAsync(PrepareRequest(message, kind, previousText), cancellationToken);
 
-    internal PreparedRequest PrepareRequest(string message, TextGenerationKind kind, string? previousText)
+    internal PreparedRequest PrepareRequest(string message, TextGenerationKind kind, string? previousText,
+        WritingOptions? options = null, int index = 0)
     {
         if (endpoint is null || endpoint.Scheme != Uri.UriSchemeHttps)
             throw new AiAssistantException("Сервер генерации пока не настроен. Поле можно заполнить вручную.");
@@ -48,11 +49,14 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
 
         if (suspicious.Count > 0 && !PrivacyMasker.MaskAmbiguousSilent)
             throw new AiAssistantException("Уберите имена из запроса или включите автоматическую маскировку в настройках.");
+        var source = safeMessage;
+        safeMessage += options?.Instructions(index);
         if (safeMessage.Length > MaxMessageLength || safePrevious?.Length > MaxPreviousTextLength)
             throw new AiAssistantException("Сократите запрос и попробуйте ещё раз.");
 
         return new PreparedRequest(new GenerationRequest(
-            safeMessage, kind == TextGenerationKind.Explanation ? "explanation" : "document_text", safePrevious), replacements);
+            safeMessage, kind == TextGenerationKind.Explanation ? "explanation" : "document_text", safePrevious)
+            { OriginalMessage = source, Mode = options?.Mode ?? WritingMode.Compose }, replacements);
     }
 
     internal async Task<TextGenerationResult> SendPreparedAsync(PreparedRequest request, CancellationToken cancellationToken)
@@ -195,7 +199,11 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
 internal sealed record GenerationRequest(
     string Message,
     string Kind,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousText);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousText)
+{
+    [JsonIgnore] public string? OriginalMessage { get; init; }
+    [JsonIgnore] public WritingMode Mode { get; init; }
+}
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(GenerationRequest))]
