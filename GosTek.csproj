@@ -32,11 +32,26 @@
 		<NoWarn>$(NoWarn);NU1608;MSB3246;CS8669;XA0141</NoWarn>
 	</PropertyGroup>
 
-	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
-	  <AndroidPackageFormat>apk</AndroidPackageFormat>
-	  <AndroidKeyStore>False</AndroidKeyStore>
-	  <Debugger>Xamarin</Debugger>
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)'=='Release|net10.0-android'">
+	  <AndroidPackageFormats>apk</AndroidPackageFormats>
+	  <AndroidKeyStore Condition="'$(GosTekInternalApk)' != 'true'">true</AndroidKeyStore>
+	  <AndroidKeyStore Condition="'$(GosTekInternalApk)' == 'true'">false</AndroidKeyStore>
+	  <AndroidSigningKeyStore>$(GOSTEK_KEYSTORE_PATH)</AndroidSigningKeyStore>
+	  <AndroidSigningKeyAlias>$(GOSTEK_KEY_ALIAS)</AndroidSigningKeyAlias>
+	  <AndroidSigningStorePass>env:GOSTEK_SIGNING_PASSWORD</AndroidSigningStorePass>
+	  <AndroidSigningKeyPass>env:GOSTEK_SIGNING_PASSWORD</AndroidSigningKeyPass>
+	  <OutputPath Condition="'$(GosTekInternalApk)' == 'true'">bin\InternalAndroid\</OutputPath>
 	</PropertyGroup>
+
+	<Target Name="ValidateGosTekSigning" BeforeTargets="PrepareForBuild;_ResolveAndroidSigningKey"
+	        Condition="'$(Configuration)|$(TargetFramework)'=='Release|net10.0-android' And '$(DesignTimeBuild)' != 'true' And '$(GosTekInternalApk)' != 'true'">
+		<Error Condition="'$(AndroidKeyStore)' != 'true'" Text="Для выпуска GosTek требуется релизная подпись Android." />
+		<Error Condition="'$(AndroidSigningKeyStore)' == '' Or !Exists('$(AndroidSigningKeyStore)')"
+		       Text="Укажите файл ключа через GOSTEK_KEYSTORE_PATH. Для внутренней проверки используйте -p:GosTekInternalApk=true." />
+		<Error Condition="'$(AndroidSigningKeyAlias)' == ''" Text="Укажите GOSTEK_KEY_ALIAS для подписи Android." />
+		<Error Condition="$([System.String]::IsNullOrEmpty($([System.Environment]::GetEnvironmentVariable('GOSTEK_SIGNING_PASSWORD'))))"
+		       Text="Задайте GOSTEK_SIGNING_PASSWORD в окружении процесса сборки." />
+	</Target>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-android|AnyCPU'">
 	  <AndroidKeyStore>False</AndroidKeyStore>
