@@ -57,7 +57,9 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
 
     internal async Task<TextGenerationResult> SendPreparedAsync(PreparedRequest request, CancellationToken cancellationToken)
     {
-
+        cancellationToken.ThrowIfCancellationRequested();
+        if (GenerationQuality.Clarify(request.Payload) is { } clarification)
+            return new(null, clarification);
         try
         {
             var payload = JsonSerializer.SerializeToUtf8Bytes(request.Payload, TextGenerationJsonContext.Default.GenerationRequest);
@@ -74,7 +76,13 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
                 text?.Length > MaxPreviousTextLength || question?.Length > 500)
                 throw new AiAssistantException("Сервис вернул некорректный ответ. Попробуйте ещё раз.");
 
+            if (text is not null)
+                GenerationQuality.Validate(request.Payload, text);
             return new TextGenerationResult(Restore(text, request), Restore(question, request));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw new AiAssistantException("Не удалось проверить ответ. Попробуйте сократить запрос.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

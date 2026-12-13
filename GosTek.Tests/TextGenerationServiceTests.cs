@@ -78,7 +78,7 @@ public class TextGenerationServiceTests
         var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
 
         await Assert.ThrowsAsync<AiAssistantException>(() =>
-            service.GenerateAsync("Опоздал", TextGenerationKind.Explanation, null));
+            service.GenerateAsync("Опоздал из-за автобуса", TextGenerationKind.Explanation, null));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class TextGenerationServiceTests
         var service = new TextGenerationService(client, null);
 
         await Assert.ThrowsAsync<AiAssistantException>(() =>
-            service.GenerateAsync("Опоздал", TextGenerationKind.Explanation, null));
+            service.GenerateAsync("Опоздал из-за автобуса", TextGenerationKind.Explanation, null));
         Assert.Null(handler.Body);
     }
 
@@ -111,12 +111,74 @@ public class TextGenerationServiceTests
         var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
 
         var error = await Assert.ThrowsAsync<AiAssistantException>(() =>
-            service.GenerateAsync("Опоздал", TextGenerationKind.Explanation, null));
+            service.GenerateAsync("Опоздал из-за автобуса", TextGenerationKind.Explanation, null));
 
         Assert.Contains("HTTP 403", error.Message);
         Assert.Contains("abcdef0123456789-FRA", error.Message);
         Assert.DoesNotContain("Untrusted response", error.Message);
         Assert.True(handler.ContentLength > 0);
+    }
+
+    [Theory]
+    [InlineData("Помоги составить объяснительную.", TextGenerationKind.Explanation, "Что произошло?")]
+    [InlineData("Помогите мне написать объяснительную записку", TextGenerationKind.Explanation, "Что произошло?")]
+    [InlineData("Опоздал на занятие на 15 минут", TextGenerationKind.Explanation, "По какой причине это произошло?")]
+    [InlineData("Напиши заявление", TextGenerationKind.DocumentText, "О чём должен быть текст документа?")]
+    public async Task MissingDetailsAskOneQuestionLocally(string message, TextGenerationKind kind, string question)
+    {
+        using var handler = new CaptureHandler("{}");
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        var answer = await service.GenerateAsync(message, kind, null);
+        Assert.Equal(question, answer.Question);
+        Assert.Null(answer.Text);
+        Assert.Null(handler.Body);
+    }
+
+    [Theory]
+    [InlineData("Опоздал из-за автобуса", "Я опоздал сегодня из-за автобуса.", "даты")]
+    [InlineData("Встреча в 10:00", "Встреча в 10:30.", "числа")]
+    [InlineData("Задержка 5 минут", "Задержка составила 5 часов.", "единицы")]
+    [InlineData("Встреча 12 мая", "Встреча 12 июня.", "даты")]
+    [InlineData("Прошу выдать справку", "Прошу выдать справку Ивану.", "имя")]
+    [InlineData("Задержался в пути", "Я задержался из-за ремонта дороги.", "обстоятельства")]
+    [InlineData("Опоздал из-за автобуса", "Опоздал из-за семейных обстоятельств.", "обстоятельства")]
+    [InlineData("Опоздал из-за автобуса", "Обязуюсь впредь не опаздывать.", "обязательства")]
+    [InlineData("Опоздал из-за автобуса", "Приношу извинения за опоздание.", "извинения")]
+    [InlineData("Контакт test@example.com", "Уважаемый [EMAIL_1], перенесите встречу.", "обращение")]
+    [InlineData("Просьба до 2 слов", "Прошу перенести встречу.", "объёму")]
+    [InlineData("Опиши одним предложением", "Я опоздал. Автобус задержался.", "объёму")]
+    [InlineData("Ответ ровно 3 слова", "Прошу перенести.", "объёму")]
+    [InlineData("Объясни опоздание", "Я опоздал. Я опоздал.", "повторяется")]
+    [InlineData("Объясни опоздание", "Я задержался, что привело к опозданию.", "повторяется")]
+    [InlineData("Уведомление о встрече", "Привет, встреча отменена.", "стилю")]
+    [InlineData("Сократи", "Я опоздал.", "сокращении", "Я опоздал на занятие из-за автобуса.")]
+    [InlineData("Сократи", "Я согласен.", "сокращении", "Я не согласен на перенос встречи.")]
+    [InlineData("Сократи", "Я опоздал.", "сокращении", "Я опоздал на 15 минут.")]
+    [InlineData("Сократи", "Я опоздал на занятие.", "короче", "Я опоздал.")]
+    public async Task UnsafeVariantIsNotOffered(string message, string text, string reason, string? previous = null)
+    {
+        using var handler = new CaptureHandler(JsonSerializer.Serialize(new { text }));
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        var error = await Assert.ThrowsAsync<AiAssistantException>(() =>
+            service.GenerateAsync(message, TextGenerationKind.DocumentText, previous));
+        Assert.Contains(reason, error.Message);
+    }
+
+    [Theory]
+    [InlineData("Сократи до десяти слов", "Опоздал на 15 минут из‑за задержки автобуса.", "Я опоздал на занятие на 15 минут из-за задержки автобуса.")]
+    [InlineData("Сегодня встреча в 10:00. Перенести на 12:00", "Прошу перенести встречу с 10:00 на 12:00.", null)]
+    [InlineData("Добавь извинения за задержку", "Приношу извинения за задержку.", null)]
+    [InlineData("Контакт test@example.com", "Контакт для связи: [EMAIL_1].", null)]
+    [InlineData("Задержка 5 мин", "Задержка составила 5 минут.", null)]
+    public async Task GroundedVariantIsAccepted(string message, string text, string? previous)
+    {
+        using var handler = new CaptureHandler(JsonSerializer.Serialize(new { text }));
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        var answer = await service.GenerateAsync(message, TextGenerationKind.DocumentText, previous);
+        Assert.Equal(text.Replace("[EMAIL_1]", "test@example.com"), answer.Text);
     }
 
     private sealed class CaptureHandler(string response, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler

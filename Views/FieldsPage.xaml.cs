@@ -1791,6 +1791,15 @@ public partial class FieldsPage : ContentPage
         try
         {
             prepared = service.PrepareRequest(description, kind, previousText);
+            if (GenerationQuality.Clarify(prepared.Payload) is { } clarification)
+            {
+                _pendingDescription = description;
+                ChatInput.Text = string.Empty;
+                AddUserMessageBubble(message);
+                AddBotMessageBubble(clarification);
+                await ChatScrollView.ScrollToAsync(ChatMessagesStack, ScrollToPosition.End, true);
+                return;
+            }
             var firstUse = !SettingsService.TextGenerationConsentAccepted;
             var preview = "Проверьте текст перед отправкой. Маскирование может пропустить отдельные сведения.\n\n" +
                 $"Сообщение\n{prepared.Payload.Message}";
