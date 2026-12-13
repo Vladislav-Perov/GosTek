@@ -24,6 +24,9 @@ public static class SettingsService
 {
     private const string KeyFolder = "set_save_folder";
     private const string KeyTemplates = "set_templates_folder";
+    private const string KeyPreviewFit = "set_preview_fit_page";
+    private const string KeyPreferPdf = "set_prefer_pdf";
+    private const string KeyFieldHelp = "set_field_help";
     private const string KeyName = "set_name_mode";
     private const string KeyConflict = "set_conflict_mode";
     private const string KeyAfterSave = "set_after_save";
@@ -84,6 +87,32 @@ public static class SettingsService
     public static bool IsDefaultTemplatesFolder => string.IsNullOrWhiteSpace(Preferences.Default.Get(KeyTemplates, ""));
 
     public static bool IsDefaultFolder => string.IsNullOrWhiteSpace(Preferences.Default.Get(KeyFolder, ""));
+
+    public static bool FitPreviewPage
+    {
+        get => Preferences.Default.Get(KeyPreviewFit, true);
+        set => WriteFlag(KeyPreviewFit, value);
+    }
+
+    public static bool PreferPdf
+    {
+        get => Preferences.Default.Get(KeyPreferPdf, true);
+        set => WriteFlag(KeyPreferPdf, value);
+    }
+
+    public static bool ShowFieldHelp
+    {
+        get => Preferences.Default.Get(KeyFieldHelp, true);
+        set => WriteFlag(KeyFieldHelp, value);
+    }
+
+    private static void WriteFlag(string key, bool value)
+    {
+        if (Preferences.Default.Get(key, true) == value)
+            return;
+
+        Preferences.Default.Set(key, value);
+    }
 
     public static NameMode Name
     {

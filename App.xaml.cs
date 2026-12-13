@@ -21,6 +21,21 @@ namespace GosTek
         {
             var window = new Window(new AppShell());
 #if WINDOWS
+            var shell = (AppShell)window.Page;
+            var header = new Views.Controls.AppHeader { Section = "Главная" };
+            var titleBar = new TitleBar { HeightRequest = 54, LeadingContent = header };
+            titleBar.SetDynamicResource(VisualElement.BackgroundProperty, "HeaderBrush");
+            titleBar.SetDynamicResource(TitleBar.ForegroundColorProperty, "TextPrimary");
+            window.TitleBar = titleBar;
+            shell.Navigated += (_, _) => header.Section = shell.CurrentPage switch
+            {
+                Views.FieldsPage => "Документ в центре",
+                Views.TemplatesPage => "Шаблоны документов",
+                Views.ScanPage => "Оцифровка",
+                { } page => page.Title,
+                _ => "Главная"
+            };
+
             // Минимальные десктопные пропорции окна: 800x600
             window.MinimumWidth = 800;
             window.MinimumHeight = 600;

@@ -13,7 +13,7 @@
              xmlns:views="clr-namespace:GosTek.Views"
              x:Class="GosTek.Views.ScanPage"
              Title="Сканер"
-             BackgroundColor="{DynamicResource PageBg}"
+             Background="{DynamicResource WorkspaceBrush}"
              Shell.NavBarIsVisible="False"
              SafeAreaEdges="{OnPlatform Android=Container, Default=None}">
 
@@ -25,18 +25,16 @@
         </Style>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="Auto, *, Auto"
-          MaximumWidthRequest="{OnPlatform Android=700, Default=1250}"
-          HorizontalOptions="Fill">
-
-        <!-- ==================== ШАПКА ==================== -->
-        <Grid Grid.Row="0"
-              Padding="20, 14, 20, 10"
-              ColumnDefinitions="Auto, *"
-              ColumnSpacing="14"
-              VerticalOptions="Center"
-              BackgroundColor="{DynamicResource PageBg}">
-
+    <Grid RowDefinitions="Auto,*,Auto">
+        <BoxView Grid.RowSpan="3" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
+        <vctrl:AppHeader Section="Оцифровка" IsVisible="{OnPlatform Android=True, Default=False}" />
+        <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto">
+            <VerticalStackLayout IsVisible="{OnPlatform WinUI=True, Default=False}" Spacing="8" Padding="38,42,38,22">
+                <Label Text="Оцифровка" FontSize="32" FontAttributes="Bold" />
+                <Label Text="Извлеките текст из фотографии или скана." FontSize="15" TextColor="{DynamicResource TextSecondary}" />
+            </VerticalStackLayout>
+            <Grid IsVisible="{OnPlatform Android=True, Default=False}" Padding="16,12" ColumnDefinitions="Auto,*"
+                  ColumnSpacing="10">
             <!-- Кнопка «Закрыть» -->
             <Border Grid.Column="0"
                     StyleClass="HoverCard"
@@ -66,21 +64,24 @@
                    FontAttributes="Bold"
                    VerticalOptions="Center"
                    TextColor="{DynamicResource TextPrimary}" />
-        </Grid>
+            </Grid>
 
         <!-- ==================== ЦЕНТР: ВИДОИСКАТЕЛЬ ИЛИ РЕЗУЛЬТАТ ==================== -->
-        <Grid Grid.Row="1" Margin="20, 4" ColumnSpacing="16"
-              ColumnDefinitions="{OnPlatform WinUI='*,1.15*', Default='*'}">
+        <Grid x:Name="ScanWorkspace" Grid.Row="1" SizeChanged="OnScanWorkspaceSizeChanged"
+              Margin="{OnPlatform WinUI='38,0,38,24', Default='16,4'}" ColumnSpacing="20"
+              ColumnDefinitions="{OnPlatform WinUI='*,*', Default='*'}">
 
-            <Border x:Name="DesktopDropZone" Grid.ColumnSpan="{OnPlatform WinUI=2, Default=1}"
+            <Border x:Name="DesktopDropZone"
                     IsVisible="{OnPlatform WinUI=True, Default=False}"
                     BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}"
-                    StrokeShape="RoundRectangle 12" Padding="16" MaximumWidthRequest="680"
+                    StrokeShape="RoundRectangle 12" Padding="21"
                     VerticalOptions="Start">
                 <VerticalStackLayout Spacing="12">
                     <Label Text="Исходное изображение" FontAttributes="Bold" FontSize="17"
                            TextColor="{DynamicResource TextPrimary}" />
-                    <Grid x:Name="DesktopImageArea" HeightRequest="200" BackgroundColor="{DynamicResource PageBg}">
+                    <Border BackgroundColor="{DynamicResource StageInset}" Stroke="{DynamicResource CardStroke}"
+                            StrokeShape="RoundRectangle 8" Margin="0,10,0,10">
+                    <Grid x:Name="DesktopImageArea" HeightRequest="352">
                         <Image x:Name="DesktopImage" Aspect="AspectFit" IsVisible="False"
                                SemanticProperties.Description="Открыть исходное изображение в крупном размере">
                             <Image.GestureRecognizers>
@@ -89,26 +90,48 @@
                         </Image>
                         <VerticalStackLayout x:Name="DesktopDropHint" Spacing="12"
                                              VerticalOptions="Center" HorizontalOptions="Center">
-                            <vctrl:IconView Icon="image" Size="40" IconColor="TextSecondary" />
-                            <Label Text="Перетащите фото или скан сюда" HorizontalTextAlignment="Center"
-                                   TextColor="{DynamicResource TextSecondary}" />
+                            <vctrl:IconView Icon="image" Size="40" IconColor="BrandGreen" />
+                            <Label Text="Перетащите изображение" HorizontalTextAlignment="Center" FontAttributes="Bold"
+                                   TextColor="{DynamicResource TextPrimary}" />
                             <Label Text="JPG или PNG" HorizontalTextAlignment="Center"
                                    TextColor="{DynamicResource TextSecondary}" />
                         </VerticalStackLayout>
                     </Grid>
+                    </Border>
                     <Label x:Name="DesktopFileName" IsVisible="False" LineBreakMode="MiddleTruncation"
                            TextColor="{DynamicResource TextPrimary}" />
                     <Button x:Name="DesktopChooseButton" Text="Выбрать изображение"
                             Clicked="OnChooseDesktopImageClicked" HorizontalOptions="Start"
-                            BackgroundColor="{DynamicResource ActionBg}" TextColor="White" />
+                            BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
                     <FlexLayout x:Name="DesktopImageActions" IsVisible="False" Wrap="Wrap">
                         <Button x:Name="DesktopRecognizeButton" Text="Распознать текст"
                                 Clicked="OnRecognizeDesktopClicked" Margin="0,0,8,6"
-                                BackgroundColor="{DynamicResource ActionBg}" TextColor="White" />
+                                BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
                         <Button Text="Другое изображение" Clicked="OnChooseDesktopImageClicked" Margin="0,0,8,6" />
                         <Button Text="Увеличить фото" Clicked="OnDesktopZoomClicked" Margin="0,0,0,6" />
                     </FlexLayout>
                     <Label x:Name="DesktopError" IsVisible="False" TextColor="{DynamicResource BadColor}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border x:Name="DesktopEmptyResult" Grid.Column="1"
+                    IsVisible="{OnPlatform WinUI=True, Default=False}"
+                    BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}"
+                    StrokeShape="RoundRectangle 12" Padding="21" VerticalOptions="Start">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="Распознанный текст" FontAttributes="Bold" FontSize="17"
+                           TextColor="{DynamicResource TextPrimary}" />
+                    <Border BackgroundColor="{DynamicResource StageInset}" Stroke="{DynamicResource CardStroke}"
+                            StrokeShape="RoundRectangle 8" Margin="0,10,0,0">
+                    <Grid x:Name="DesktopTextArea" HeightRequest="352">
+                        <VerticalStackLayout Spacing="10" VerticalOptions="Center" HorizontalOptions="Center" Padding="12">
+                            <vctrl:IconView Icon="file" Size="34" IconColor="TextSecondary" />
+                            <Label Text="После распознавания здесь появится текст." HorizontalTextAlignment="Center"
+                                   TextColor="{DynamicResource TextSecondary}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    </Border>
+                    <BoxView HeightRequest="50" Opacity="0" InputTransparent="True" />
                 </VerticalStackLayout>
             </Border>
 
@@ -366,7 +389,7 @@
                                     <Label Text="Применить выбранные в профиль"
                                            FontSize="16"
                                            FontAttributes="Bold"
-                                           TextColor="#FFFFFF"
+                                           TextColor="{DynamicResource ActionText}"
                                            HorizontalOptions="Center" />
                                 </Border>
                             </VerticalStackLayout>
@@ -537,32 +560,32 @@
                                         <VerticalStackLayout Spacing="4">
                                             <Label Text="Шрифт:" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
                                             <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="6, 2">
-                                                <Picker x:Name="FontPicker" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
-                                                    <Picker.ItemsSource>
+                                                <vctrl:ChoiceField x:Name="FontPicker" Title="Шрифт" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
+                                                    <vctrl:ChoiceField.ItemsSource>
                                                         <x:Array Type="{x:Type x:String}">
                                                             <x:String>Times New Roman</x:String>
                                                             <x:String>Arial</x:String>
                                                             <x:String>Calibri</x:String>
                                                         </x:Array>
-                                                    </Picker.ItemsSource>
-                                                    <Picker.SelectedIndex>0</Picker.SelectedIndex>
-                                                </Picker>
+                                                    </vctrl:ChoiceField.ItemsSource>
+                                                    <vctrl:ChoiceField.SelectedIndex>0</vctrl:ChoiceField.SelectedIndex>
+                                                </vctrl:ChoiceField>
                                             </Border>
                                         </VerticalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="1" Spacing="4">
                                             <Label Text="Размер шрифта:" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
                                             <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="6, 2">
-                                                <Picker x:Name="FontSizePicker" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
-                                                    <Picker.ItemsSource>
+                                                <vctrl:ChoiceField x:Name="FontSizePicker" Title="Кегль" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
+                                                    <vctrl:ChoiceField.ItemsSource>
                                                         <x:Array Type="{x:Type x:String}">
                                                             <x:String>12 пт</x:String>
                                                             <x:String>13 пт</x:String>
                                                             <x:String>14 пт (ГОСТ)</x:String>
                                                         </x:Array>
-                                                    </Picker.ItemsSource>
-                                                    <Picker.SelectedIndex>2</Picker.SelectedIndex>
-                                                </Picker>
+                                                    </vctrl:ChoiceField.ItemsSource>
+                                                    <vctrl:ChoiceField.SelectedIndex>2</vctrl:ChoiceField.SelectedIndex>
+                                                </vctrl:ChoiceField>
                                             </Border>
                                         </VerticalStackLayout>
                                     </Grid>
@@ -572,33 +595,33 @@
                                         <VerticalStackLayout Spacing="4">
                                             <Label Text="Межстрочный интервал:" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
                                             <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="6, 2">
-                                                <Picker x:Name="LineSpacingPicker" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
-                                                    <Picker.ItemsSource>
+                                                <vctrl:ChoiceField x:Name="LineSpacingPicker" Title="Межстрочный интервал" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
+                                                    <vctrl:ChoiceField.ItemsSource>
                                                         <x:Array Type="{x:Type x:String}">
                                                             <x:String>1.0 (Одинарный)</x:String>
                                                             <x:String>1.15</x:String>
                                                             <x:String>1.5 (ГОСТ)</x:String>
                                                         </x:Array>
-                                                    </Picker.ItemsSource>
-                                                    <Picker.SelectedIndex>2</Picker.SelectedIndex>
-                                                </Picker>
+                                                    </vctrl:ChoiceField.ItemsSource>
+                                                    <vctrl:ChoiceField.SelectedIndex>2</vctrl:ChoiceField.SelectedIndex>
+                                                </vctrl:ChoiceField>
                                             </Border>
                                         </VerticalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="1" Spacing="4">
                                             <Label Text="Отступ (красная строка):" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
                                             <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="6, 2">
-                                                <Picker x:Name="IndentPicker" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
-                                                    <Picker.ItemsSource>
+                                                <vctrl:ChoiceField x:Name="IndentPicker" Title="Абзацный отступ" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
+                                                    <vctrl:ChoiceField.ItemsSource>
                                                         <x:Array Type="{x:Type x:String}">
                                                             <x:String>Без отступа (0 см)</x:String>
                                                             <x:String>1.0 см</x:String>
                                                             <x:String>1.25 см (ГОСТ)</x:String>
                                                             <x:String>1.5 см</x:String>
                                                         </x:Array>
-                                                    </Picker.ItemsSource>
-                                                    <Picker.SelectedIndex>2</Picker.SelectedIndex>
-                                                </Picker>
+                                                    </vctrl:ChoiceField.ItemsSource>
+                                                    <vctrl:ChoiceField.SelectedIndex>2</vctrl:ChoiceField.SelectedIndex>
+                                                </vctrl:ChoiceField>
                                             </Border>
                                         </VerticalStackLayout>
                                     </Grid>
@@ -608,31 +631,31 @@
                                         <VerticalStackLayout Spacing="4">
                                             <Label Text="Выравнивание:" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
                                             <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="6, 2">
-                                                <Picker x:Name="AlignPicker" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
-                                                    <Picker.ItemsSource>
+                                                <vctrl:ChoiceField x:Name="AlignPicker" Title="Выравнивание" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
+                                                    <vctrl:ChoiceField.ItemsSource>
                                                         <x:Array Type="{x:Type x:String}">
                                                             <x:String>По ширине (ГОСТ)</x:String>
                                                             <x:String>По левому краю</x:String>
                                                         </x:Array>
-                                                    </Picker.ItemsSource>
-                                                    <Picker.SelectedIndex>0</Picker.SelectedIndex>
-                                                </Picker>
+                                                    </vctrl:ChoiceField.ItemsSource>
+                                                    <vctrl:ChoiceField.SelectedIndex>0</vctrl:ChoiceField.SelectedIndex>
+                                                </vctrl:ChoiceField>
                                             </Border>
                                         </VerticalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="1" Spacing="4">
                                             <Label Text="Поля документа:" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
                                             <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="6, 2">
-                                                <Picker x:Name="MarginsPicker" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
-                                                    <Picker.ItemsSource>
+                                                <vctrl:ChoiceField x:Name="MarginsPicker" Title="Поля страницы" FontSize="14" TextColor="{DynamicResource TextPrimary}" SelectedIndexChanged="OnFormattingOptionChanged">
+                                                    <vctrl:ChoiceField.ItemsSource>
                                                         <x:Array Type="{x:Type x:String}">
                                                             <x:String>ГОСТ (30-15-20-20 мм)</x:String>
                                                             <x:String>Стандартные (20-20-20-20 мм)</x:String>
                                                             <x:String>Широкие (30-20-20-20 мм)</x:String>
                                                         </x:Array>
-                                                    </Picker.ItemsSource>
-                                                    <Picker.SelectedIndex>0</Picker.SelectedIndex>
-                                                </Picker>
+                                                    </vctrl:ChoiceField.ItemsSource>
+                                                    <vctrl:ChoiceField.SelectedIndex>0</vctrl:ChoiceField.SelectedIndex>
+                                                </vctrl:ChoiceField>
                                             </Border>
                                         </VerticalStackLayout>
                                     </Grid>
@@ -655,20 +678,20 @@
                                 </Border.GestureRecognizers>
                                 <HorizontalStackLayout HorizontalOptions="Center" Spacing="10">
                                     <vctrl:IconView Icon="download"
-                                                    IconColor="White"
+                                                    IconColor="ActionText"
                                                     Size="22"
                                                     VerticalOptions="Center" />
                                     <Label Text="Оцифровать в DOCX по ГОСТ"
                                            FontSize="16"
                                            FontAttributes="Bold"
-                                           TextColor="White"
+                                           TextColor="{DynamicResource ActionText}"
                                            VerticalOptions="Center" />
                                 </HorizontalStackLayout>
                             </Border>
 
                             <FlexLayout IsVisible="{OnPlatform WinUI=True, Default=False}" Wrap="Wrap">
                                 <Button Text="Сохранить Word" Clicked="OnExportGostDocxTapped" Margin="0,0,8,6"
-                                        BackgroundColor="{DynamicResource ActionBg}" TextColor="White" />
+                                        BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
                                 <Button Text="Сохранить PDF" Clicked="OnExportGostPdfClicked" Margin="0,0,0,6" />
                             </FlexLayout>
 
@@ -796,7 +819,7 @@
                         StrokeThickness="0"
                         BackgroundColor="{DynamicResource ActionBg}">
                     <vctrl:IconView Icon="camera"
-                                    IconColor="White"
+                                    IconColor="ActionText"
                                     Size="24"
                                     HorizontalOptions="Center"
                                     VerticalOptions="Center" />
@@ -859,5 +882,7 @@
                               HorizontalOptions="Fill"
                               VerticalOptions="Fill" />
 
+        </Grid>
+        <views:AppTabBar Grid.Row="2" IsVisible="{OnPlatform Android=True, Default=False}" />
     </Grid>
 </ContentPage>

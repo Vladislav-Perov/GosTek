@@ -29,6 +29,31 @@ public class TemplateEngineTests
     }
 
     [Fact]
+    public void FillTo_ReplacesRepeatedOptionalFieldWithoutPrintingPlaceholder()
+    {
+        var folder = Directory.CreateTempSubdirectory("gostek-optional-");
+        var source = CreateTestDocument(body => body.AppendChild(new Paragraph(
+            new Run(new Text("Имя: [Имя]. Приложения: [Приложения-список|необязательно] / {Приложения}.")))));
+        try
+        {
+            File.Move(source, Path.Combine(folder.FullName, "Заявление.docx"));
+            var template = Assert.Single(TemplateEngine.Scan(folder.FullName));
+            Assert.Equal(new[] { "имя", "приложения" }, template.Fields.Select(field => field.Id));
+            Assert.Equal("список", template.Fields[1].Placeholder);
+
+            var output = Path.Combine(folder.FullName, "Результат.docx");
+            TemplateEngine.FillTo(template, new Dictionary<string, string> { ["имя"] = "Тест" }, output);
+            using var result = WordprocessingDocument.Open(output, false);
+            Assert.Equal("Имя: Тест. Приложения:  / .", result.MainDocumentPart!.Document.Body!.InnerText);
+        }
+        finally
+        {
+            File.Delete(source);
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void FillTo_AppliesExportFormattingWithoutChangingTemplate()
     {
         var source = CreateTestDocument(body => body.AppendChild(new Paragraph(new Run(new Text("{Текст}")))));

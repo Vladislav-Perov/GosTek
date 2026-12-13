@@ -20,8 +20,13 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
     public static TextGenerationService Instance { get; } = new(
         CreateClient(), ReadEndpoint());
 
+    internal sealed record PreparedRequest(GenerationRequest Payload, Dictionary<string, string> Replacements);
+
     public async Task<TextGenerationResult> GenerateAsync(
-        string message, TextGenerationKind kind, string? previousText, CancellationToken cancellationToken = default)
+        string message, TextGenerationKind kind, string? previousText, CancellationToken cancellationToken = default) =>
+        await SendPreparedAsync(PrepareRequest(message, kind, previousText), cancellationToken);
+
+    internal PreparedRequest PrepareRequest(string message, TextGenerationKind kind, string? previousText)
     {
         if (endpoint is null || endpoint.Scheme != Uri.UriSchemeHttps)
             throw new AiAssistantException("Сервер генерации пока не настроен. Поле можно заполнить вручную.");
@@ -46,12 +51,16 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         if (safeMessage.Length > MaxMessageLength || safePrevious?.Length > MaxPreviousTextLength)
             throw new AiAssistantException("Сократите запрос и попробуйте ещё раз.");
 
-        var request = new GenerationRequest(
-            safeMessage, kind == TextGenerationKind.Explanation ? "explanation" : "document_text", safePrevious);
+        return new PreparedRequest(new GenerationRequest(
+            safeMessage, kind == TextGenerationKind.Explanation ? "explanation" : "document_text", safePrevious), replacements);
+    }
+
+    internal async Task<TextGenerationResult> SendPreparedAsync(PreparedRequest request, CancellationToken cancellationToken)
+    {
 
         try
         {
-            var payload = JsonSerializer.SerializeToUtf8Bytes(request, TextGenerationJsonContext.Default.GenerationRequest);
+            var payload = JsonSerializer.SerializeToUtf8Bytes(request.Payload, TextGenerationJsonContext.Default.GenerationRequest);
             using var content = new ByteArrayContent(payload);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             using var response = await client.PostAsync(endpoint, content, cancellationToken);
@@ -65,15 +74,15 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
                 text?.Length > MaxPreviousTextLength || question?.Length > 500)
                 throw new AiAssistantException("Сервис вернул некорректный ответ. Попробуйте ещё раз.");
 
-            return new TextGenerationResult(Restore(text, replacements), Restore(question, replacements));
+            return new TextGenerationResult(Restore(text, request.Replacements), Restore(question, request.Replacements));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new AiAssistantException("Сервис не ответил вовремя. Попробуйте ещё раз.");
+            throw new AiAssistantException("Сервис не ответил вовремя. Поле можно заполнить вручную.");
         }
         catch (HttpRequestException)
         {
-            throw new AiAssistantException("Не удалось связаться с сервером генерации. Проверьте подключение.");
+            throw new AiAssistantException("Не удалось связаться с сервером генерации. Проверьте подключение. Поле можно заполнить вручную.");
         }
         catch (JsonException)
         {

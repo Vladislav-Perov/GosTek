@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GosTek.csproj" />
+    <None Include="..\Resources\Raw\official_mns_extract_18_17_1.docx"
+          Link="official_mns_extract_18_17_1.docx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

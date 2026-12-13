@@ -32,6 +32,27 @@ public class DocumentCheckerTests
     }
 
     [Fact]
+    public async Task Import_WhenWorkingStorageIsFull_ReportsDriveAndNextAction()
+    {
+        var cache = Directory.CreateTempSubdirectory("gostek-check-full-");
+        try
+        {
+            var error = await Assert.ThrowsAsync<IOException>(() => CheckDocumentImport.LoadAsync(cache.FullName,
+                () => Task.FromException<Stream>(new IOException("Disk full", unchecked((int)0x80070070))),
+                RuleSets.MasterRule));
+
+            var drive = Path.GetPathRoot(cache.FullName)!.TrimEnd(Path.DirectorySeparatorChar);
+            Assert.Contains(drive, error.Message);
+            Assert.Contains("повторите проверку", error.Message);
+            Assert.Empty(cache.EnumerateFiles());
+        }
+        finally
+        {
+            cache.Delete();
+        }
+    }
+
+    [Fact]
     public async Task Import_InvalidReplacementLeavesPreviousWorkingCopyIntact()
     {
         var source = CreateDocWithSection((body, _) =>

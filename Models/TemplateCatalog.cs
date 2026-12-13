@@ -8,7 +8,7 @@
 namespace GosTek.Models;
 
 /// <summary>
-/// Каталог шаблонов = .docx файлы из папки, указанной в настройках.
+/// Каталог включает локальные DOCX из настроенной папки и ссылки на бланки госорганов.
 /// Имя файла: «Категория_Название.docx» (подробнее в TemplateEngine).
 /// </summary>
 public static class TemplateCatalog
@@ -21,6 +21,7 @@ public static class TemplateCatalog
     }
 
     private static Dictionary<string, TemplateDef> _defs = new();
+    private static TemplateDef? _officialExtract;
 
     public static TemplateItem[] Items { get; private set; } = Array.Empty<TemplateItem>();
 
@@ -65,7 +66,7 @@ public static class TemplateCatalog
                 subtitle,
                 d.Category,
                 modifiedText);
-        }).ToArray();
+        }).Concat(OfficialForms.Items).ToArray();
     }
 
     /// <summary>
@@ -97,9 +98,37 @@ public static class TemplateCatalog
     {
         if (id is null)
             return null;
+        if (id == OfficialForms.ExtractId)
+            return _officialExtract;
         if (_defs.Count == 0)
             Refresh();
         return _defs.TryGetValue(id, out var d) ? d : null;
+    }
+
+    public static async Task PrepareOfficialExtractAsync(TemplateItem item)
+    {
+        var folder = Path.Combine(FileSystem.CacheDirectory, "OfficialForms");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, OfficialForms.ExtractAsset);
+        var temporary = Path.Combine(folder, $".{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            using (var source = await FileSystem.OpenAppPackageFileAsync(OfficialForms.ExtractAsset))
+            using (var target = File.Create(temporary))
+                await source.CopyToAsync(target);
+
+            File.Move(temporary, path, overwrite: true);
+            var form = await Task.Run(() => TemplateEngine.Scan(folder).SingleOrDefault(d => d.FilePath == path));
+            if (form is null || form.Fields.Length == 0)
+                throw new InvalidDataException("Поля официального бланка не найдены.");
+
+            _officialExtract = form with { Id = item.Id, Title = item.Title, Category = item.Category };
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     /// <summary>Значение по умолчанию: сегодняшняя дата для полей вида [Дата-00.00.0000] или {{Date}}.</summary>

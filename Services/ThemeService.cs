@@ -1,14 +1,14 @@
 /*
  * ==============================================================================
- * НАЗНАЧЕНИЕ: Управление динамическим переключением светлой/тёмной/системной тем оформления и градиентов
+ * НАЗНАЧЕНИЕ: Управление динамическим переключением светлой и тёмной тем оформления и градиентов
  * СОДЕРЖИМОЕ: ThemeService, ThemeMode
  * ЗАВИСИМОСТИ: Microsoft.Maui.Controls, GosTek.SettingsService
  * ==============================================================================
  */
 namespace GosTek;
 
-/// <summary>Режим темы: как в системе, всегда тёмная, всегда светлая.</summary>
-public enum ThemeMode { System, Dark, Light }
+// Числовые значения сохраняют совместимость с установленными версиями.
+public enum ThemeMode { Dark = 1, Light = 2 }
 
 public static class ThemeService
 {
@@ -18,33 +18,48 @@ public static class ThemeService
     /// <summary>Цвет ошибки и подсветки пустых полей (одинаков в обеих темах).</summary>
     public static readonly Color ErrorColor = Color.FromArgb("#EF4444");
 
-    /// <summary>Выбранный режим. Для «Системной» IsDark следует за темой устройства.</summary>
+    /// <summary>Выбранное оформление.</summary>
     public static ThemeMode Mode { get; private set; } = ThemeMode.Dark;
 
     /// <summary>Сейчас на экране тёмная тема (с учётом режима).</summary>
-    public static bool IsDark { get; private set; } = true;
+    public static bool IsDark => Mode == ThemeMode.Dark;
 
     /// <summary>Тема оформления изменилась.</summary>
     public static event Action? Changed;
 
     // Ключ ресурса, цвет в тёмной теме, цвет в светлой
     private static readonly (string Key, string Dark, string Light)[] Palette = {
-        ("RailSelectedText", "#132940", "#FFFFFF"),
-        ("PageBg",        "#161F2C", "#F2F5F8"),
-        ("CardBg",        "#202C3B", "#FFFFFF"),
-        ("CardHoverBg",   "#405066", "#EDF1F4"),
-        ("CardStroke",    "#405066", "#D6E0EA"),
-        ("TextPrimary",   "#EEF3FA", "#17283B"),
-        ("TextSecondary", "#BBC9DA", "#485B70"),
-        ("BrandGreen",    "#BACBD9", "#203C62"),
-        ("AccentGreen",   "#BACBD9", "#203C62"),
-        ("ActionBg",      "#2B4B72", "#203C62"),
-        ("ActionHoverBg", "#3D5772", "#2B4B72"),
-        ("Divider",       "#405066", "#D6E0EA"),
-        ("IconBoxBg",     "#2C405A", "#E4EBF4"),
-        ("TabBarBg",      "#161F2C", "#FFFFFF"),
-        ("TabActiveBg",   "#2C405A", "#E4EBF4"),
-        ("ToggleTrackBg", "#405066", "#C4CFDA"),
+        ("RailSelectedText", "#FFBE48", "#754900"),
+        ("PageBg",        "#222224", "#FAFAF9"),
+        ("CardBg",        "#303033", "#FFFFFF"),
+        ("CardHoverBg",   "#3C3A3E", "#F2F3F0"),
+        ("CardStroke",    "#575458", "#DEDEDA"),
+        ("TextPrimary",   "#F8F5EE", "#242729"),
+        ("TextSecondary", "#C0BCC1", "#55595D"),
+        ("BrandGreen",    "#FFBE48", "#754900"),
+        ("AccentGreen",   "#FFBE48", "#9A6B18"),
+        ("ActionBg",      "#FFBE48", "#FFC45D"),
+        ("ActionHoverBg", "#FFD079", "#FFCF78"),
+        ("ActionText",    "#241F1A", "#282014"),
+        ("Divider",       "#48484C", "#DEDEDA"),
+        ("IconBoxBg",     "#38383A", "#EBEBE7"),
+        ("FieldBg",       "#29292D", "#FFFFFF"),
+        ("FieldFocusBg",  "#F7F1E5", "#FFFAED"),
+        ("FieldFocusText","#241F1A", "#242729"),
+        ("SuccessText",   "#A9D4B5", "#24553B"),
+        ("SuccessBg",     "#294135", "#E1F2E6"),
+        ("TabBarBg",      "#252527", "#F8F8F5"),
+        ("TabActiveBg",   "#4E3B21", "#FFF0CD"),
+        ("ToggleTrackBg", "#575458", "#CFD0CB"),
+
+        ("SecondaryAction", "#37373A", "#F5F5F2"),
+        ("StageInset", "#1E1E20", "#F5F5F2"),
+        ("HelperStroke", "#575458", "#D6D7D1"),
+        ("SheetBg", "#F7F1E5", "#FFFAED"),
+        ("SheetText", "#241F1A", "#242729"),
+        ("SheetSecondary", "#62584E", "#55595D"),
+        ("SheetStroke", "#C8BDAC", "#DEDEDA"),
+        ("SheetSuccessText", "#315440", "#24553B"),
 
         // Экран «Проверка»: важное замечание (красный), желательное (жёлтый) и их мягкие фоны
         ("BadColor",      "#FFABA4", "#B42318"),
@@ -56,31 +71,35 @@ public static class ThemeService
     // Вызвать один раз при старте приложения
     public static void Init()
     {
-        if (Preferences.Default.ContainsKey(ModeKey))
-            Mode = (ThemeMode)Preferences.Default.Get(ModeKey, (int)ThemeMode.Dark);
+        var preferences = Preferences.Default;
+        if (preferences.ContainsKey(ModeKey))
+        {
+            var storedMode = preferences.Get(ModeKey, (int)ThemeMode.Dark);
+            Mode = storedMode switch
+            {
+                (int)ThemeMode.Light => ThemeMode.Light,
+                0 when Application.Current?.RequestedTheme == AppTheme.Light => ThemeMode.Light,
+                _ => ThemeMode.Dark,
+            };
+            if (storedMode != (int)Mode)
+                preferences.Set(ModeKey, (int)Mode);
+        }
         else
-            Mode = Preferences.Default.Get(PrefKey, true) ? ThemeMode.Dark : ThemeMode.Light;   // перенос со старой версии
-
-        if (!Enum.IsDefined(Mode))
-            Mode = ThemeMode.Dark;
+        {
+            Mode = preferences.Get(PrefKey, true) ? ThemeMode.Dark : ThemeMode.Light;
+            preferences.Set(ModeKey, (int)Mode);
+        }
 
         Apply();
-
-        // В режиме «Системная» следим за переключением темы в самой системе
-        if (Application.Current is { } app)
-            app.RequestedThemeChanged += (_, _) => {
-                if (Mode != ThemeMode.System) return;
-                Apply();
-                NotifyChanged();
-            };
     }
 
     public static void SetMode(ThemeMode mode)
     {
-        if (mode == Mode) return;
+        if (mode is not (ThemeMode.Dark or ThemeMode.Light) || mode == Mode)
+            return;
 
-        Mode = mode;
         Preferences.Default.Set(ModeKey, (int)mode);
+        Mode = mode;
         Apply();
         NotifyChanged();
     }
@@ -102,7 +121,7 @@ public static class ThemeService
         }
     }
 
-    /// <summary>Применить системную тему нативной платформы (WinUI ElementTheme на Windows).</summary>
+    /// <summary>Синхронизировать нативные элементы окна с оформлением GosTek.</summary>
     public static void ApplyPlatformTheme(Window? window = null)
     {
 #if WINDOWS
@@ -117,6 +136,18 @@ public static class ThemeService
             }
 
             ApplyTitleBarTheme(win);
+        }
+#elif ANDROID
+        if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window is { } nativeWindow)
+        {
+            var barColor = global::Android.Graphics.Color.ParseColor(IsDark ? "#262628" : "#F7F7F4");
+#pragma warning disable CA1422
+            nativeWindow.SetStatusBarColor(barColor);
+            nativeWindow.SetNavigationBarColor(barColor);
+#pragma warning restore CA1422
+            var insets = AndroidX.Core.View.WindowCompat.GetInsetsController(nativeWindow, nativeWindow.DecorView);
+            insets.AppearanceLightStatusBars = !IsDark;
+            insets.AppearanceLightNavigationBars = !IsDark;
         }
 #endif
     }
@@ -165,23 +196,34 @@ public static class ThemeService
         var app = Application.Current;
         if (app is null) return;
 
-        // Сначала сообщаем MAUI режим, затем читаем итоговую тему
-        app.UserAppTheme = Mode switch {
-            ThemeMode.Dark => AppTheme.Dark,
-            ThemeMode.Light => AppTheme.Light,
-            _ => AppTheme.Unspecified,
-        };
-
-        IsDark = Mode switch {
-            ThemeMode.Dark => true,
-            ThemeMode.Light => false,
-            _ => app.RequestedTheme == AppTheme.Dark,
-        };
+        app.UserAppTheme = IsDark ? AppTheme.Dark : AppTheme.Light;
 
         foreach (var (key, dark, light) in Palette)
             app.Resources[key] = Color.FromArgb(IsDark ? dark : light);
-        app.Resources["RailSelectedBrush"] = new SolidColorBrush(Color.FromArgb(IsDark ? "#A9C4E8" : "#203C62"));
         app.Resources["RailHoverBrush"] = new SolidColorBrush((Color)app.Resources["CardHoverBg"]);
+        app.Resources["WorkspaceBrush"] = IsDark
+            ? Gradient("#39383C", "#29292D", "#1A1A1D")
+            : Gradient("#FFFFFF", "#FAFAF9", "#F1F1EE");
+        app.Resources["PreviewStageBrush"] = IsDark
+            ? Gradient("#49464A", "#343338", "#242427")
+            : Gradient("#F3F3F0", "#EBECE8", "#E1E3DD");
+        app.Resources["PanelBrush"] = IsDark
+            ? Gradient("#373538", "#2D2C30", "#242427")
+            : Gradient("#FFFFFF", "#FCFCFB", "#F6F6F2");
+        app.Resources["HeaderBrush"] = IsDark
+            ? Gradient("#343437", "#2B2B2D", "#262628")
+            : Gradient("#FFFFFF", "#FDFCFA", "#F7F7F4");
+        app.Resources["RailBrush"] = IsDark
+            ? Gradient("#2D2C30", "#252527", "#202023")
+            : Gradient("#FFFFFF", "#FAFAF8", "#F3F3EF");
+        app.Resources["WorkspaceLightBrush"] = IsDark
+            ? new RadialGradientBrush(new GradientStopCollection
+            {
+                new GradientStop(Color.FromArgb("#355A575A"), 0),
+                new GradientStop(Color.FromArgb("#145A575A"), 0.6f),
+                new GradientStop(Colors.Transparent, 1)
+            }, new Point(0.35, 0.29), 0.69)
+            : new SolidColorBrush(Colors.Transparent);
 
         foreach (var window in app.Windows)
         {
@@ -191,4 +233,12 @@ public static class ThemeService
             ApplyPlatformTheme(window);
         }
     }
+
+    private static LinearGradientBrush Gradient(string start, string middle, string end) => new(
+        new GradientStopCollection
+        {
+            new GradientStop(Color.FromArgb(start), 0),
+            new GradientStop(Color.FromArgb(middle), 0.52f),
+            new GradientStop(Color.FromArgb(end), 1)
+        }, new Point(0, 0), new Point(1, 1));
 }

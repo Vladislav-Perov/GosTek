@@ -19,8 +19,8 @@ namespace GosTek.Views;
 public partial class FieldsPage : ContentPage
 {
     // Ширина окна от этого значения: ввод слева, предпросмотр справа.
-    // Уже: предпросмотр сразу под полями (телефон).
-    private const double WideBreakpoint = 800;
+    // Узкое окно использует отдельные вкладки для формы и документа.
+    private const double WideBreakpoint = 780;
 
     // Лист всегда «бумажный», независимо от темы приложения
     private static readonly Color Ink = Color.FromArgb("#1B1B1F");
@@ -79,7 +79,16 @@ public partial class FieldsPage : ContentPage
 
     private int _statusVersion;
     private int _layoutVersion;
-    private int _renderVersion;
+    private CancellationTokenSource? _previewRequest;
+    private readonly SemaphoreSlim _previewGate = new(1, 1);
+    private byte[]? _previewPdf;
+    private PdfPagePreview.Page? _previewPage;
+    private int _previewIndex;
+    private bool _pageActive;
+    private enum DocumentStage { Edit, Review, Export }
+
+    private DocumentStage _stage;
+    private bool _showDocumentTab;
     private bool _isWide;
     private double _renderedWidth;
     private double _font = 13;
@@ -122,49 +131,81 @@ public partial class FieldsPage : ContentPage
     public FieldsPage()
     {
         InitializeComponent();
+        ApplyLayout();
     }
-
-    // Лист рисуется в том месте, которое сейчас видно
-    private Border ActivePanel => _isWide ? SidePanel : InlinePanel;
-    private Border ActiveSheet => _isWide ? SideSheet : InlineSheet;
-
-    // =====================================================================
-    //  РАСКЛАДКА: широко = два столбца, узко = предпросмотр под полями
-    //  Ничего не переносится между контейнерами: меняется только видимость
-    //  и ширина столбца, и только когда окно перестали тянуть.
-    // =====================================================================
 
     private async void OnPageSizeChanged(object? sender, EventArgs e)
     {
         int version = ++_layoutVersion;
-
-        // Ждём, пока размер окна перестанет меняться
-        await Task.Delay(200);
+        await Task.Delay(150);
         if (version != _layoutVersion || Width <= 0)
             return;
 
-        bool wide = Width >= WideBreakpoint;
-        if (wide == _isWide)
-            return;
-
-        _isWide = wide;
-        ApplyLayout();
+        bool wide = DeviceInfo.Platform == DevicePlatform.WinUI && Width >= WideBreakpoint;
+        if (wide != _isWide)
+        {
+            _isWide = wide;
+            ApplyLayout();
+        }
     }
 
     private void ApplyLayout()
     {
-        Body.ColumnDefinitions[1].Width = _isWide ? GridLength.Star : new GridLength(0);
+        bool editing = _stage == DocumentStage.Edit;
+        bool splitVertically = !_isWide && !editing;
+        Body.ColumnDefinitions[0].Width = _isWide ? new GridLength(0.41, GridUnitType.Star) : GridLength.Star;
+        Body.ColumnDefinitions[1].Width = _isWide ? new GridLength(0.59, GridUnitType.Star) : 0;
+        Body.RowDefinitions[0].Height = GridLength.Star;
+        bool phone = DeviceInfo.Platform == DevicePlatform.Android;
+        bool showDocumentHint = phone && editing && _showDocumentTab;
+        Body.RowDefinitions[1].Height = splitVertically || showDocumentHint ? GridLength.Auto : 0;
+        DocumentTabHint.IsVisible = showDocumentHint;
+        PreviewInfoBelow.IsVisible = showDocumentHint;
+        PreviewInfo.IsVisible = !showDocumentHint;
+        Body.Padding = _isWide ? new Thickness(22, 12, 24, 24)
+            : phone && splitVertically ? new Thickness(0) : new Thickness(15, 12, 15, 16);
+        SidePanel.Margin = phone && splitVertically ? new Thickness(15, 0, 15, 0) : new Thickness(0);
+        ExportSurface.MaximumHeightRequest = phone ? 320 : double.PositiveInfinity;
+        Grid.SetColumn(SidePanel, _isWide ? 1 : 0);
+        Grid.SetRow(ReviewSurface, splitVertically ? 1 : 0);
+        Grid.SetRow(ExportSurface, splitVertically ? 1 : 0);
 
-        SideScroll.IsVisible = _isWide;
-        PaneDivider.IsVisible = _isWide;
-        InlinePreview.IsVisible = !_isWide;
-
-        _renderedWidth = 0;   // в новом месте лист надо нарисовать заново
+        Grid.SetRow(DocumentTitleBlock, _isWide ? 0 : 1);
+        Grid.SetColumn(DocumentTitleBlock, _isWide ? 2 : 0);
+        Grid.SetColumnSpan(DocumentTitleBlock, _isWide ? 1 : 3);
+        DocumentTabs.IsVisible = !_isWide && editing;
+        CompactFormFooter.IsVisible = !_isWide && editing && _template is not null;
+        DesktopFormFooter.IsVisible = _isWide;
+        FormSurface.IsVisible = editing && (_isWide || !_showDocumentTab);
+        FormHelper.IsVisible = SettingsService.ShowFieldHelp;
+        ReviewSurface.IsVisible = _stage == DocumentStage.Review;
+        ExportSurface.IsVisible = _stage == DocumentStage.Export;
+        SidePanel.IsVisible = _isWide || !editing || _showDocumentTab;
+        SetTabAppearance(FormTab, !_showDocumentTab);
+        SetTabAppearance(PreviewTab, _showDocumentTab);
         QueueRender();
     }
 
-    // =====================================================================
-    //  ФОРМА
+    private static void SetTabAppearance(Button tab, bool active)
+    {
+        tab.SetDynamicResource(VisualElement.BackgroundColorProperty, active ? "TabActiveBg" : "CardBg");
+        tab.SetDynamicResource(Button.TextColorProperty, active ? "BrandGreen" : "TextSecondary");
+    }
+
+    private void OnFormTabClicked(object? sender, EventArgs e)
+    {
+        _stage = DocumentStage.Edit;
+        _showDocumentTab = false;
+        ApplyLayout();
+    }
+
+    private void OnPreviewTabClicked(object? sender, EventArgs e)
+    {
+        _showDocumentTab = true;
+        ApplyLayout();
+    }
+
+    // =====================================================================    //  ФОРМА
     // =====================================================================
 
     private void BuildForm()
@@ -176,6 +217,8 @@ public partial class FieldsPage : ContentPage
         _pendingDescription = null;
         ChatMessagesStack.Children.Clear();
         _template = TemplateCatalog.Find(_templateId);
+        _stage = DocumentStage.Edit;
+        _showDocumentTab = false;
         FieldsHost.Children.Clear();
         _fields.Clear();
 
@@ -184,7 +227,14 @@ public partial class FieldsPage : ContentPage
             return;
 
         FormattingPanel.IsVisible = false;
-        TitleLabel.Text = _template.Title;
+        bool officialExtract = _template.Id == OfficialForms.ExtractId;
+        OfficialFormHint.IsVisible = officialExtract;
+        FormattingButton.IsVisible = !officialExtract;
+        PdfExportRow.IsVisible = !officialExtract;
+        Grid.SetColumnSpan(DocxExportRow, officialExtract && DeviceInfo.Platform == DevicePlatform.Android ? 2 : 1);
+        UpdateExportAppearance();
+        TitleLabel.Text = TemplateCatalog.Items.FirstOrDefault(item => item.Id == _template.Id)?.Title
+            ?? _template.Title.Replace('_', ' ');
 
         // Подбираем правило ГОСТ для шаблона
         _activeRule = !string.IsNullOrWhiteSpace(_template.FilePath)
@@ -225,22 +275,85 @@ public partial class FieldsPage : ContentPage
 
             var ui = CreateField(field, draft);
             _fields.Add(ui);
-            FieldsHost.Children.Add(ui.Container);
+
         }
 
-        QueueRender();
+        AddFormFields();
+        UpdateFieldProgress();
+        _previewIndex = 0;
+        InvalidatePreview();
+        ApplyLayout();
 
-        // Данные из профиля подставляются сами
-        _ = AutoFillAsync();
+        if (!officialExtract)
+            _ = AutoFillAsync();
     }
 
+    private void AddFormFields()
+    {
+        for (int i = 0; i < _fields.Count; i++)
+        {
+            var current = _fields[i];
+            if (i + 1 < _fields.Count && IsCompactPair(current.Field, _fields[i + 1].Field))
+            {
+                var row = new Grid
+                {
+                    ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
+                    ColumnSpacing = 10
+                };
+                row.Add(current.Container, 0);
+                row.Add(_fields[++i].Container, 1);
+                FieldsHost.Children.Add(row);
+            }
+            else
+                FieldsHost.Children.Add(current.Container);
+        }
+    }
+
+    private static bool IsCompactPair(TemplateField first, TemplateField second)
+    {
+        if (first.Multiline || second.Multiline)
+            return false;
+
+        var labels = (GetDisplayLabel(first.Label).ToLowerInvariant(), GetDisplayLabel(second.Label).ToLowerInvariant());
+        return labels is ("курс", "группа" or "учебная группа")
+            or ("форма обучения", "дата создания" or "дата документа")
+            || DeviceInfo.Platform == DevicePlatform.WinUI
+            && labels is ("куда" or "куда предоставить", "фамилия и.о." or "инициалы и фамилия");
+    }
+
+    private void UpdateFieldProgress()
+    {
+        int filled = _fields.Count(field => !IsEmpty(field));
+        FieldProgress.Text = CompactFieldProgress.Text = $"Заполнено: {filled} из {_fields.Count}";
+        FormHelper.SetMissingFieldAvailable(_fields.Any(IsMissingRequiredValue));
+    }
+
+    private async void OnMissingFieldRequested(object? sender, EventArgs e)
+        => await FocusFirstMissingAsync();
+
+    internal async Task FocusFirstMissingAsync()
+    {
+        if (_fields.FirstOrDefault(IsMissingRequiredValue) is { } field)
+            await FocusFieldAsync(field);
+    }
+
+    private async Task FocusFieldAsync(FieldUi field)
+    {
+        OnFormTabClicked(null, EventArgs.Empty);
+        await FormScroll.ScrollToAsync(field.Container, ScrollToPosition.Center, true);
+        field.Input.Focus();
+    }
     private FieldUi CreateField(TemplateField field, Dictionary<string, string> draft)
     {
         draft.TryGetValue(field.Id, out var saved);
 
         // Подпись (+ метка «из профиля»)
         var labelText = GetDisplayLabel(field.Label);
-        var label = new Label { Text = labelText, VerticalOptions = LayoutOptions.Center };
+        var label = new Label
+        {
+            Text = field.IsOptional ? $"{labelText} (необязательно)" : $"{labelText} *",
+            VerticalOptions = LayoutOptions.Center,
+        };
         label.StyleClass = new[] { "FieldLabel" };
 
         var labelRow = new HorizontalStackLayout { Spacing = 8 };
@@ -266,7 +379,6 @@ public partial class FieldsPage : ContentPage
         {
             var editor = new Editor
             {
-                Placeholder = field.Placeholder,
                 Text = saved ?? "",
                 AutoSize = EditorAutoSizeOption.TextChanges,
             };
@@ -279,7 +391,7 @@ public partial class FieldsPage : ContentPage
         {
             var entry = new Entry
             {
-                Placeholder = string.IsNullOrWhiteSpace(field.Placeholder) ? "ДД.ММ.ГГГГ" : field.Placeholder,
+                Placeholder = "ДД.ММ.ГГГГ",
                 Text = saved ?? "",
                 Keyboard = Keyboard.Numeric,
                 MaxLength = 10,
@@ -313,24 +425,6 @@ public partial class FieldsPage : ContentPage
                 }
             };
 
-            // Системный DatePicker и кнопка вызова календаря
-            var picker = new Microsoft.Maui.Controls.DatePicker
-            {
-                Format = "dd.MM.yyyy",
-                Opacity = 0.011,
-                WidthRequest = 36,
-                HeightRequest = 36,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-            };
-
-            picker.DateSelected += (s, e) =>
-            {
-                string formatted = picker.Date?.ToString("dd.MM.yyyy") ?? "";
-                if (!string.IsNullOrEmpty(formatted) && entry.Text != formatted)
-                    entry.Text = formatted;
-            };
-
             var calIcon = new Views.Controls.IconView
             {
                 Icon = "calendar",
@@ -340,35 +434,23 @@ public partial class FieldsPage : ContentPage
                 VerticalOptions = LayoutOptions.Center,
             };
 
-            var calBtn = new Border
+            var calButton = new Button
             {
-                StrokeThickness = 0,
                 BackgroundColor = Colors.Transparent,
-                Padding = new Thickness(6, 4),
-                Content = calIcon,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
+                Padding = 0,
+                WidthRequest = 40,
+                MinimumHeightRequest = 40
             };
-
-            var calTap = new TapGestureRecognizer();
-            calTap.Tapped += (_, _) =>
+            SemanticProperties.SetDescription(calButton, "Выбрать дату");
+            calButton.Clicked += async (_, _) =>
             {
                 HapticHelper.Click();
-                if (SmartInputHelper.TryParseDate(entry.Text, out var dt))
-                    picker.Date = dt;
-                else
-                    picker.Date = DateTime.Today;
-
-                Views.Controls.DateInputField.OpenPicker(picker);
+                if (await DateInputField.PickDateAsync(entry.Text) is { } date)
+                    entry.Text = date;
             };
-            calBtn.GestureRecognizers.Add(calTap);
 
-            var calHost = new Grid
-            {
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-                Children = { calBtn, picker },
-            };
+            var calHost = new Grid { Children = { calButton, calIcon } };
+            calIcon.InputTransparent = true;
 
             var hybridGrid = new Grid
             {
@@ -392,7 +474,6 @@ public partial class FieldsPage : ContentPage
         {
             var entry = new Entry
             {
-                Placeholder = field.Placeholder,
                 Text = saved ?? "",
             };
             entry.StyleClass = new[] { "FieldEntry" };
@@ -425,13 +506,19 @@ public partial class FieldsPage : ContentPage
         {
             Text = "Заполните поле",
             FontSize = 12,
-            TextColor = ThemeService.ErrorColor,
             IsVisible = false,
         };
+        error.SetDynamicResource(Label.TextColorProperty, "BadColor");
 
         var stack = new VerticalStackLayout { Spacing = 6 };
         stack.Children.Add(labelRow);
         stack.Children.Add(box);
+        if (!string.IsNullOrWhiteSpace(field.Placeholder))
+        {
+            var hint = new Label { Text = $"Пример: {field.Placeholder}", FontSize = 12 };
+            hint.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            stack.Children.Add(hint);
+        }
         stack.Children.Add(error);
 
         var ui = new FieldUi(field, input, box, error, stack, profileTag);
@@ -508,8 +595,16 @@ public partial class FieldsPage : ContentPage
             draft[field.Id] = SmartInputHelper.IsDateField(field.Label, field.Placeholder, field.Id)
                 ? SmartInputHelper.FormatDateForStorage(text)
                 : (text ?? "");
+            if (!_isProgrammaticFilling && _template is { } template)
+                DraftStore.MarkEdited(template.Id);
             if (!IsEmpty(ui))
+            {
                 FieldValidationHelper.Mark(ui.Box, ui.Error, false);
+                if (input.IsFocused)
+                    box.SetDynamicResource(Border.StrokeProperty, "BrandGreen");
+            }
+            UpdateFieldProgress();
+            InvalidatePreview();
             QueueRender();
         }
 
@@ -518,8 +613,22 @@ public partial class FieldsPage : ContentPage
         else if (input is Entry en)
             en.TextChanged += (_, e) => Changed(e.NewTextValue);
 
-        // Ушли из пустого поля: подсветить
-        input.Unfocused += (_, _) => FieldValidationHelper.Mark(ui.Box, ui.Error, IsEmpty(ui));
+        SemanticProperties.SetDescription(input, labelText);
+        input.Focused += (_, _) =>
+        {
+            box.SetDynamicResource(VisualElement.BackgroundColorProperty, "FieldFocusBg");
+            input.SetDynamicResource(InputView.TextColorProperty, "FieldFocusText");
+            input.SetDynamicResource(InputView.PlaceholderColorProperty, "FieldFocusText");
+            if (!ui.Error.IsVisible)
+                box.SetDynamicResource(Border.StrokeProperty, "BrandGreen");
+        };
+        input.Unfocused += (_, _) =>
+        {
+            box.SetDynamicResource(VisualElement.BackgroundColorProperty, "FieldBg");
+            SetInputFromProfileStyle(input, ui.IsFromProfile);
+            input.SetDynamicResource(InputView.PlaceholderColorProperty, "TextSecondary");
+            FieldValidationHelper.Mark(ui.Box, ui.Error, IsMissingRequiredValue(ui));
+        };
 
         return ui;
     }
@@ -559,7 +668,7 @@ public partial class FieldsPage : ContentPage
 
     private static void SetInputFromProfileStyle(InputView input, bool fromProfile)
     {
-        var colorKey = fromProfile ? "TextSecondary" : "TextPrimary";
+        var colorKey = input.IsFocused ? "FieldFocusText" : fromProfile ? "TextSecondary" : "TextPrimary";
         if (input is Entry en)
             en.SetDynamicResource(Entry.TextColorProperty, colorKey);
         else if (input is Editor ed)
@@ -604,6 +713,13 @@ public partial class FieldsPage : ContentPage
 
     // ===== Пустое поле: подсветка =====
     private static bool IsEmpty(FieldUi f) => string.IsNullOrWhiteSpace(f.Input.Text);
+    private static bool IsMissingRequiredValue(FieldUi f) => !f.Field.IsOptional && IsEmpty(f);
+
+    private static string? GetProfileValue(TemplateField field, ProfileData profile)
+    {
+        var value = field.Source == ProfileSource.None ? null : TemplateCatalog.FromProfile(field.Source, profile);
+        return string.IsNullOrWhiteSpace(value) ? TemplateEngine.ResolveFromProfile(field.Label, profile) : value;
+    }
 
     // ===== Подстановка из профиля =====
     // onlyEmpty = true: заполняем только пустые поля (при открытии окна)
@@ -619,13 +735,7 @@ public partial class FieldsPage : ContentPage
                 if (onlyEmpty && !IsEmpty(f))
                     continue;
 
-                string? value = null;
-                if (f.Field.Source != ProfileSource.None)
-                    value = TemplateCatalog.FromProfile(f.Field.Source, profile);
-
-                if (string.IsNullOrWhiteSpace(value))
-                    value = TemplateEngine.ResolveFromProfile(f.Field.Label, profile);
-
+                var value = GetProfileValue(f.Field, profile);
                 if (string.IsNullOrWhiteSpace(value))
                     continue;
 
@@ -656,57 +766,84 @@ public partial class FieldsPage : ContentPage
         var trimmed = label.Trim();
         return trimmed.ToLowerInvariant() switch
         {
-            "fullname" => "ФИО (FullName)",
-            "name" => "Имя (Name)",
-            "surname" => "Фамилия (Surname)",
-            "group" => "Учебная группа (Group)",
-            "specialty" => "Специальность (Specialty)",
-            "faculty" => "Факультет (Faculty)",
-            "course" => "Курс (Course)",
-            "studyform" => "Форма обучения (StudyForm)",
-            "issuereason" => "Место предъявления (IssueReason)",
-            "date" => "Дата документа (Date)",
-            "reason" => "Причина / основание (Reason)",
-            "deanname" => "Декану / Ректору (DeanName)",
-            "rectorname" => "Ректору университета (RectorName)",
-            "phone" => "Контактный телефон (Phone)",
-            "homeaddress" => "Адрес проживания (HomeAddress)",
-            "privilegecategory" => "Льготная категория (PrivilegeCategory)",
-            "academicyear" => "Учебный год (AcademicYear)",
-            "startdate" => "Дата начала (StartDate)",
-            "enddate" => "Дата окончания (EndDate)",
-            "attacheddocs" => "Прилагаемые документы (AttachedDocs)",
-            "misseddates" => "Период пропусков (MissedDates)",
-            "missedclasses" => "Пропущенные занятия (MissedClasses)",
-            "scheduledetails" => "График сдачи дисциплин (ScheduleDetails)",
-            "deadlinedate" => "Срок ликвидации задолженности (DeadlineDate)",
-            "commissionhead" => "Председатель комиссии (CommissionHead)",
-            "university" => "Учреждение образования (University)",
-            "semester" => "Учебный семестр (Semester)",
+            "fullname" => "ФИО",
+            "name" => "Имя",
+            "surname" => "Фамилия",
+            "group" => "Учебная группа",
+            "specialty" => "Специальность",
+            "faculty" => "Факультет",
+            "course" => "Курс",
+            "studyform" => "Форма обучения",
+            "issuereason" => "Куда предоставить",
+            "date" => "Дата документа",
+            "reason" => "Причина / основание",
+            "deanname" => "Должность адресата",
+            "rectorname" => "Ректору университета",
+            "phone" => "Контактный телефон",
+            "homeaddress" => "Адрес проживания",
+            "privilegecategory" => "Льготная категория",
+            "academicyear" => "Учебный год",
+            "startdate" => "Дата начала",
+            "enddate" => "Дата окончания",
+            "attacheddocs" => "Прилагаемые документы",
+            "misseddates" => "Период пропусков",
+            "missedclasses" => "Пропущенные занятия",
+            "scheduledetails" => "График сдачи дисциплин",
+            "deadlinedate" => "Срок ликвидации задолженности",
+            "commissionhead" => "Председатель комиссии",
+            "university" => "Учебное заведение",
+            "semester" => "Учебный семестр",
             _ => trimmed
         };
     }
 
     private async Task AutoFillAsync()
     {
+        var template = _template;
         var profile = await ProfileStorage.LoadAsync();
+        if (!ReferenceEquals(template, _template))
+            return;
         int filled = FillFromProfile(profile, onlyEmpty: true);
 
         if (filled > 0)
             ShowStatus($"Подставлено из профиля: {filled}");
     }
 
-    private async void OnFillTapped(object? sender, TappedEventArgs e)
+    private async void OnFillTapped(object? sender, EventArgs e)
     {
-        if (_template is null)
+        if (_template is not { } template)
             return;
 
         var profile = await ProfileStorage.LoadAsync();
-        int filled = FillFromProfile(profile, onlyEmpty: false);
+        if (!ReferenceEquals(template, _template))
+            return;
+
+        var matchingFields = _fields.Where(field => !string.IsNullOrWhiteSpace(GetProfileValue(field.Field, profile))).ToArray();
+        if (matchingFields.Length == 0)
+        {
+            ShowStatus("В профиле пока нет данных для этого шаблона.");
+            return;
+        }
+
+        var choice = 0;
+        if (matchingFields.Any(field => !IsEmpty(field) && field.Input.Text != GetProfileValue(field.Field, profile)))
+        {
+            choice = await Dialogs.ChoiceAsync("Заполнить из профиля",
+                "Сохранить текущие значения или заменить их данными профиля?",
+                DialogKind.Question,
+                new DialogButton("Только пустые поля", DialogButtonStyle.Primary),
+                new DialogButton("Заменить значения", DialogButtonStyle.DangerOutline),
+                new DialogButton("Отмена"));
+        }
+
+        if (choice is not (0 or 1) || !ReferenceEquals(template, _template))
+            return;
+
+        int filled = FillFromProfile(profile, onlyEmpty: choice == 0);
 
         ShowStatus(filled > 0
             ? $"Подставлено из профиля: {filled}"
-            : "В профиле пока нет данных для этого шаблона. Заполните профиль на вкладке «Профиль».");
+            : "Подходящие поля уже заполнены.");
     }
 
     // Строка-сообщение под кнопкой, исчезает через несколько секунд
@@ -723,22 +860,12 @@ public partial class FieldsPage : ContentPage
             FillStatusLabel.IsVisible = false;
     }
 
-    private CancellationTokenSource? _pulseCts;
-
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        Shell.SetFlyoutBehavior(this, FlyoutBehavior.Disabled);
         Shell.SetTabBarIsVisible(this, false);
-#if WINDOWS
-        if (Shell.Current is { } shell)
-        {
-            shell.FlyoutBehavior = FlyoutBehavior.Disabled;
-            shell.FlyoutWidth = 0;
-        }
-#endif
-        StartBuildPulse();
-
+        _pageActive = true;
+        QueueRender();
         if (!_insertingScannedText && DraftStore.PendingOcrText is { Length: > 0 } ocrText)
             _ = InsertScannedTextAsync(ocrText);
     }
@@ -757,8 +884,7 @@ public partial class FieldsPage : ContentPage
             }
 
             var choices = fields.Select((field, index) => $"{index + 1}. {GetDisplayLabel(field.Field.Label)}").ToArray();
-            var selected = await DisplayActionSheetAsync("Куда вставить текст скана?", "Отмена", null, choices);
-            var index = Array.IndexOf(choices, selected);
+            var index = await Dialogs.OptionsAsync("Куда вставить текст скана?", choices);
             if (index < 0 || !IsCurrentTransfer())
                 return;
 
@@ -789,6 +915,10 @@ public partial class FieldsPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        _pageActive = false;
+        _previewRequest?.Cancel();
+        InvalidatePreview();
+        SideSheet.Content = null;
         _chatRequestCts?.Cancel();
         SettingsOverlay.Dismiss();
 #if WINDOWS
@@ -798,64 +928,140 @@ public partial class FieldsPage : ContentPage
             shell.FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidth;
         }
 #endif
-        StopBuildPulse();
-    }
-
-    private void StartBuildPulse()
-    {
-        StopBuildPulse();
-        _pulseCts = new CancellationTokenSource();
-        _ = AnimationHelper.AnimatePulseAsync(BuildButton, _pulseCts.Token);
-    }
-
-    private void StopBuildPulse()
-    {
-        _pulseCts?.Cancel();
-        _pulseCts?.Dispose();
-        _pulseCts = null;
-        AnimationHelper.StopPulse(BuildButton);
     }
 
     // ===== Назад =====
-    private async void OnBackTapped(object? sender, TappedEventArgs e)
+    private async void OnBackTapped(object? sender, EventArgs e)
     {
-        await Shell.Current.GoToAsync("..");
+        if (!TryDismissOverlays())
+            await Shell.Current.GoToAsync("..");
     }
 
-    // ===== Собрать документ =====
-    private async void OnBuildTapped(object? sender, TappedEventArgs e)
+    private async void OnBuildTapped(object? sender, EventArgs e)
     {
-        StopBuildPulse();
         HapticHelper.Click();
         if (_template is null)
             return;
 
-        // Подсвечиваем все пустые поля и переходим к первому
-        var empty = _fields.Where(IsEmpty).ToList();
-        if (empty.Count > 0)
-        {
-            foreach (var f in empty)
-                FieldValidationHelper.Mark(f.Box, f.Error, true);
+        var missing = _fields.Where(IsMissingRequiredValue).ToArray();
+        foreach (var field in missing)
+            FieldValidationHelper.Mark(field.Box, field.Error, true);
 
-            await FormScroll.ScrollToAsync(empty[0].Container, ScrollToPosition.Center, true);
-            empty[0].Input.Focus();
-            return;
+        if (missing.Length == 0)
+        {
+            if (_template.Id == OfficialForms.ExtractId && OfficialForms.ValidateExtract(_values) is { } validationError)
+            {
+                await Dialogs.AlertAsync("Проверьте поля заявления", validationError, DialogKind.Warning);
+                return;
+            }
+
+            if (FormattingError.IsVisible)
+            {
+                OnFormTabClicked(null, EventArgs.Empty);
+                await ShowFormattingAsync();
+                return;
+            }
         }
 
-        if (FormattingError.IsVisible)
+        ShowFieldReview(missing);
+    }
+
+    private void ShowFieldReview(IReadOnlyCollection<FieldUi> missing)
+    {
+        bool canSave = missing.Count == 0;
+        bool phone = DeviceInfo.Platform == DevicePlatform.Android;
+        ReviewSuccess.IsVisible = canSave;
+        ReviewMissingSummary.IsVisible = !canSave;
+        ReviewContinue.IsEnabled = canSave;
+        ReviewFields.Children.Clear();
+
+        foreach (var field in canSave ? _fields.AsEnumerable() : missing)
         {
-            await ShowFormattingAsync();
-            return;
+            var row = new Grid
+            {
+                ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+                ColumnSpacing = 12,
+                Padding = phone ? new Thickness(0) : new Thickness(0, 10)
+            };
+            var name = new Label
+            {
+                Text = GetDisplayLabel(field.Field.Label),
+                FontSize = 13,
+                VerticalOptions = LayoutOptions.Center
+            };
+            name.SetDynamicResource(Label.TextColorProperty, phone ? "SheetText" : "TextPrimary");
+            row.Add(name, 0);
+
+            if (!canSave)
+            {
+                var action = new Button { Text = "Заполнить", FontSize = 13 };
+                action.SetDynamicResource(VisualElement.BackgroundColorProperty, phone ? "SheetBg" : "SecondaryAction");
+                action.SetDynamicResource(Button.TextColorProperty, phone ? "SheetText" : "TextPrimary");
+                action.SetDynamicResource(Button.BorderColorProperty, phone ? "SheetStroke" : "CardStroke");
+                action.BorderWidth = 1;
+                SemanticProperties.SetDescription(action, $"Заполнить поле «{name.Text}»");
+                action.Clicked += async (_, _) => await FocusFieldAsync(field);
+                row.Add(action, 1);
+            }
+            else if (phone && !IsEmpty(field))
+            {
+                var checkedIcon = new IconView { Icon = "clipboard-check", IconColor = "SheetSuccessText", Size = 16 };
+                SemanticProperties.SetDescription(checkedIcon, "Заполнено");
+                row.Add(checkedIcon, 1);
+            }
+            else
+            {
+                bool empty = IsEmpty(field);
+                var status = new Label { Text = empty ? "Пропущено" : "Заполнено", FontSize = 12 };
+                status.SetDynamicResource(Label.TextColorProperty, empty ? phone ? "SheetSecondary" : "TextSecondary" : "SuccessText");
+                row.Add(status, 1);
+            }
+
+            ReviewFields.Children.Add(row);
+            if (!phone)
+            {
+                var divider = new BoxView { HeightRequest = 1 };
+                divider.SetDynamicResource(BoxView.ColorProperty, "Divider");
+                ReviewFields.Children.Add(divider);
+            }
         }
 
-        // Все поля заполнены: открываем шторку экспорта
+        _stage = DocumentStage.Review;
+        ApplyLayout();
+    }
+
+    private void OnChooseExportClicked(object? sender, EventArgs e)
+    {
+        if (_template is null || _fields.Any(IsMissingRequiredValue))
+            return;
         FileNameEntry.Text = ExportService.DefaultFileName(_template);
-        ExportOverlay.IsVisible = true;
+        ExportDetails.IsVisible = false;
+        UpdateExportAppearance();
+        _stage = DocumentStage.Export;
+        ApplyLayout();
     }
 
     // =====================================================================
     //  ЭКСПОРТ
     // =====================================================================
+
+    private void OnExportDetailsClicked(object? sender, EventArgs e) => ExportDetails.IsVisible = !ExportDetails.IsVisible;
+
+    private void UpdateExportAppearance()
+    {
+        bool preferPdf = PdfExportRow.IsVisible && SettingsService.PreferPdf;
+        StyleExportAction(DocxExportRow, !preferPdf);
+        StyleExportAction(PdfExportRow, preferPdf);
+    }
+
+    private static void StyleExportAction(Button button, bool primary)
+    {
+        bool phone = DeviceInfo.Platform == DevicePlatform.Android;
+        button.SetDynamicResource(VisualElement.BackgroundColorProperty, primary ? "ActionBg" : phone ? "SheetBg" : "SecondaryAction");
+        button.SetDynamicResource(Button.TextColorProperty, primary ? "ActionText" : phone ? "SheetText" : "TextPrimary");
+        button.SetDynamicResource(Button.BorderColorProperty, phone ? "SheetStroke" : "CardStroke");
+        button.BorderWidth = primary ? 0 : 1;
+    }
 
     private async void OnFormattingClicked(object? sender, EventArgs e)
     {
@@ -952,16 +1158,17 @@ public partial class FieldsPage : ContentPage
 
         _formatting = formatting == new DocumentFormatting(null, null, null, null, null, null, null, null, null)
             ? null : formatting;
+        InvalidatePreview();
         QueueRender();
     }
 
-    private void CloseExport() => ExportOverlay.IsVisible = false;
-
-    private void OnExportCloseTapped(object? sender, TappedEventArgs e) => CloseExport();
+    private void CloseExport()
+    {
+        _stage = DocumentStage.Review;
+        ApplyLayout();
+    }
 
     // Нажатие на саму шторку не должно её закрывать (жест перехватывает нажатие у подложки)
-    private void OnSheetTapped(object? sender, TappedEventArgs e) { }
-
     // Имя файла из поля в шторке (с заменой запрещённых символов)
     private string ExportName()
         => ExportService.SafeFileName(FileNameEntry.Text, ExportService.DefaultFileName(_template!));
@@ -1036,65 +1243,174 @@ public partial class FieldsPage : ContentPage
 
     // =====================================================================
 
-    // Лист перерисовываем не на каждый символ и не на каждый пиксель растягивания,
-    // а один раз после короткой паузы
-    private async void QueueRender()
+    private void InvalidatePreview()
     {
-        int version = ++_renderVersion;
-
-        await Task.Delay(60);
-        if (version != _renderVersion)
-            return;
-
-        RenderPreview();
+        _previewPdf = null;
+        _previewPage = null;
+        _renderedWidth = 0;
     }
 
-    // Изменилась ширина подложки: перерисовать лист под новую ширину
-    private void OnPanelSizeChanged(object? sender, EventArgs e)
+    private void OnPreviousPreviewClicked(object? sender, EventArgs e)
     {
-        if (!ReferenceEquals(sender, ActivePanel))
+        if (_previewIndex <= 0)
             return;
-
-        double w = Math.Min(ActivePanel.Width - 28, 520);
-        if (w <= 0 || Math.Abs(w - _renderedWidth) < 1)
-            return;
-
+        _previewIndex--;
         QueueRender();
     }
 
-    private void RenderPreview()
+    private void OnNextPreviewClicked(object? sender, EventArgs e)
     {
-        if (_template is null)
+        if (_previewPage is not { } page || _previewIndex + 1 >= page.Count)
             return;
-
-        // Ширина листа: ширина подложки минус отступы, не больше 520
-        double w = Math.Min(ActivePanel.Width - 28, 520);
-        if (w <= 0)
-            return;
-
-        _renderedWidth = w;
-        _font = Math.Clamp(w / 27, 11, 17);
-
-        var sheet = ActiveSheet;
-        sheet.WidthRequest = w;
-        sheet.MinimumHeightRequest = w * 297 / 210;   // пропорции А4
-
-        // Масштаб: ширина листа w соответствует 21.0 см листа А4
-        double cmScale = w / 21.0;
-        double leftCm = _formatting?.LeftMm / 10 ?? _activeRule?.Left.Cm ?? 3.0;
-        double rightCm = _formatting?.RightMm / 10 ?? _activeRule?.Right.Cm ?? 1.5;
-        double topCm = _formatting?.TopMm / 10 ?? _activeRule?.Top.Cm ?? 2.0;
-        double bottomCm = _formatting?.BottomMm / 10 ?? _activeRule?.Bottom.Cm ?? 2.0;
-
-        sheet.Padding = new Thickness(
-            leftCm * cmScale,
-            topCm * cmScale,
-            rightCm * cmScale,
-            bottomCm * cmScale);
-
-        sheet.Content = BuildSheet(w);
+        _previewIndex++;
+        QueueRender();
     }
 
+    private async void QueueRender()
+    {
+        _previewRequest?.Cancel();
+        if (!_pageActive || !SidePanel.IsVisible || _template is not { } template)
+            return;
+
+        var request = new CancellationTokenSource();
+        _previewRequest = request;
+        var token = request.Token;
+        try
+        {
+            await Task.Delay(180, token);
+            double width = PreviewWidth;
+            if (width <= 0)
+                return;
+
+            if (_previewPage is { } cached && cached.Index == _previewIndex)
+            {
+                ShowPdfPage(cached, width);
+                return;
+            }
+
+            if (template.Id == OfficialForms.ExtractId)
+            {
+                ShowTextPreview(width);
+                return;
+            }
+
+            await _previewGate.WaitAsync(token);
+            try
+            {
+                PreviewInfo.Text = "Обновление…";
+                int index = _previewIndex;
+                var formatting = _formatting;
+                var values = new Dictionary<string, string>(_values);
+                var pdf = _previewPdf ?? await Task.Run(() =>
+                {
+                    using var stream = new MemoryStream();
+                    PdfExportService.GeneratePdf(template, values, stream, formatting);
+                    return stream.ToArray();
+                }, token);
+                token.ThrowIfCancellationRequested();
+
+                var page = await PdfPagePreview.RenderAsync(pdf, index, token);
+                token.ThrowIfCancellationRequested();
+                _previewPdf = pdf;
+                _previewPage = page;
+                _previewIndex = page.Index;
+                ShowPdfPage(page, PreviewWidth);
+            }
+            finally
+            {
+                _previewGate.Release();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"PDF preview: {ex.GetType().Name}");
+            if (!token.IsCancellationRequested && PreviewWidth > 0)
+                ShowTextPreview(PreviewWidth);
+        }
+        finally
+        {
+            if (ReferenceEquals(_previewRequest, request))
+                _previewRequest = null;
+            request.Dispose();
+        }
+    }
+
+    private double PreviewWidth
+    {
+        get
+        {
+            double ratio = _previewPage is { } page ? page.Width / page.Height : 210.0 / 297;
+            double width = SidePanel.Width - 28;
+            if (SettingsService.FitPreviewPage || _stage != DocumentStage.Edit)
+            {
+                double fit = Math.Max(0, (SidePanel.Height - 64) * ratio);
+                width = Math.Min(width, _isWide ? Math.Min(fit, 510) : fit);
+            }
+            return width;
+        }
+    }
+
+    private void OnPanelSizeChanged(object? sender, EventArgs e)
+    {
+        double width = PreviewWidth;
+        if (width > 0 && Math.Abs(width - _renderedWidth) >= 1)
+            QueueRender();
+    }
+
+    private void ShowPdfPage(PdfPagePreview.Page page, double width)
+    {
+        _renderedWidth = width;
+        SideSheet.Padding = 0;
+        SideSheet.WidthRequest = width;
+        SideSheet.MinimumHeightRequest = 0;
+        double height = width * page.Height / page.Width;
+        if (SideSheet.Content is Image image && ReferenceEquals(image.BindingContext, page))
+            image.HeightRequest = height;
+        else
+            SideSheet.Content = new Image
+            {
+                Source = ImageSource.FromStream(() => new MemoryStream(page.Image, writable: false)),
+                BindingContext = page,
+                Aspect = Aspect.AspectFit,
+                HeightRequest = height,
+                InputTransparent = true
+            };
+
+        PreviousPreviewPage.IsVisible = NextPreviewPage.IsVisible = page.Count > 1;
+        PreviousPreviewPage.IsEnabled = page.Index > 0;
+        NextPreviewPage.IsEnabled = page.Index + 1 < page.Count;
+        double ratio = page.Width / page.Height;
+        string size = Math.Abs(ratio - 8.5 / 11) < 0.015 ? "Letter"
+            : Math.Abs(ratio - 210.0 / 297) < 0.015 ? "A4" : "PDF";
+        PreviewInfo.Text = page.Count == 1 ? $"{size} · 1 страница" : $"{size} · {page.Index + 1} / {page.Count}";
+        ExportPageSize.Text = size;
+        ExportPageCount.Text = page.Count.ToString();
+        MobileExportInfo.Text = PreviewInfoBelow.Text = PreviewInfo.Text;
+    }
+
+    private void ShowTextPreview(double width)
+    {
+        _renderedWidth = width;
+        _font = Math.Clamp(width / 30, 10, 17);
+        PreviewInfo.Text = "Текст шаблона";
+        MobileExportInfo.Text = PreviewInfoBelow.Text = PreviewInfo.Text;
+        ExportPageSize.Text = "—";
+        ExportPageCount.Text = "—";
+        PreviousPreviewPage.IsVisible = NextPreviewPage.IsVisible = false;
+
+        SideSheet.WidthRequest = width;
+        SideSheet.MinimumHeightRequest = width * 297 / 210;
+        double cmScale = width / 21.0;
+        SideSheet.Padding = new Thickness(
+            (_formatting?.LeftMm / 10 ?? _activeRule?.Left.Cm ?? 3.0) * cmScale,
+            (_formatting?.TopMm / 10 ?? _activeRule?.Top.Cm ?? 2.0) * cmScale,
+            (_formatting?.RightMm / 10 ?? _activeRule?.Right.Cm ?? 1.5) * cmScale,
+            (_formatting?.BottomMm / 10 ?? _activeRule?.Bottom.Cm ?? 2.0) * cmScale);
+        SideSheet.Content = BuildSheet(width);
+    }
     // Лист строится из абзацев самого шаблона: поля заменяются значениями или серыми подсказками
     private View BuildSheet(double w)
     {
@@ -1145,7 +1461,7 @@ public partial class FieldsPage : ContentPage
 
     private TemplateField? FieldOf(string id) => _template!.Fields.FirstOrDefault(f => f.Id == id);
 
-    // Значение поля. Если пусто, серая плашка с подсказкой
+    // В предпросмотре показываем состояние поля без подстановки примера.
     private Span Val(string id)
     {
         _values.TryGetValue(id, out var v);
@@ -1153,9 +1469,13 @@ public partial class FieldsPage : ContentPage
         if (!string.IsNullOrWhiteSpace(v))
             return new Span { Text = v.Trim() };
 
+        var field = FieldOf(id);
+        if (field?.IsOptional == true)
+            return new Span();
+
         return new Span
         {
-            Text = FieldOf(id) is { Placeholder.Length: > 0 } fld ? fld.Placeholder : FieldOf(id)?.Label ?? id,
+            Text = $"[Не заполнено: {field?.Label ?? id}]",
             TextColor = GapText,
             BackgroundColor = GapBg,
         };
@@ -1433,33 +1753,11 @@ public partial class FieldsPage : ContentPage
 
     private async Task SendChatMessageAsync()
     {
-        var message = ChatInput.Text?.Trim();
+        var draft = ChatInput.Text;
+        var message = draft?.Trim();
         var field = _generationField;
         if (string.IsNullOrWhiteSpace(message) || field?.Field.TextGeneration is not { } kind ||
             _chatRequestCts is not null || _consentDialogOpen)
-            return;
-
-        if (!SettingsService.TextGenerationConsentAccepted)
-        {
-            _consentDialogOpen = true;
-            try
-            {
-                if (!await Dialogs.ConfirmAsync("Облачная генерация текста",
-                    "Сервис получает отправленное сообщение и при правке предыдущий вариант из чата. " +
-                    "GosTek маскирует распознанные реквизиты. Не вводите конфиденциальные сведения. " +
-                    "Поля документа, профиль и сканы остаются в приложении.",
-                    "Разрешить", DialogKind.Info))
-                    return;
-
-                SettingsService.TextGenerationConsentAccepted = true;
-            }
-            finally
-            {
-                _consentDialogOpen = false;
-            }
-        }
-
-        if (!ChatOverlay.IsVisible || !ReferenceEquals(_generationField, field))
             return;
 
         var description = _pendingDescription is null
@@ -1471,6 +1769,40 @@ public partial class FieldsPage : ContentPage
             return;
         }
 
+        var previousText = _selectedRevision;
+        if (previousText is null && IsRevisionRequest(message))
+            previousText = _lastGeneratedText;
+
+        var service = TextGenerationService.Instance;
+        TextGenerationService.PreparedRequest prepared;
+        _consentDialogOpen = true;
+        try
+        {
+            prepared = service.PrepareRequest(description, kind, previousText);
+            var firstUse = !SettingsService.TextGenerationConsentAccepted;
+            var preview = "Проверьте текст перед отправкой. Маскирование может пропустить отдельные сведения.\n\n" +
+                $"Сообщение\n{prepared.Payload.Message}";
+            if (prepared.Payload.PreviousText is { } revision)
+                preview += $"\n\nПредыдущий вариант\n{revision}";
+
+            if (!await Dialogs.ConfirmAsync("Запрос к облачному помощнику", preview,
+                firstUse ? "Разрешить и отправить" : "Отправить", DialogKind.Info))
+                return;
+            if (!ChatOverlay.IsVisible || !ReferenceEquals(_generationField, field))
+                return;
+            if (firstUse)
+                SettingsService.TextGenerationConsentAccepted = true;
+        }
+        catch (AiAssistantException ex)
+        {
+            AddErrorMessageBubble(ex.Message);
+            return;
+        }
+        finally
+        {
+            _consentDialogOpen = false;
+        }
+
         using var request = new CancellationTokenSource();
         _chatRequestCts = request;
         ChatInput.Text = string.Empty;
@@ -1479,12 +1811,7 @@ public partial class FieldsPage : ContentPage
         SendButton.IsEnabled = false;
         try
         {
-            var previousText = _selectedRevision;
-            if (previousText is null && IsRevisionRequest(message))
-                previousText = _lastGeneratedText;
-
-            var result = await TextGenerationService.Instance.GenerateAsync(description, kind,
-                previousText, request.Token);
+            var result = await service.SendPreparedAsync(prepared, request.Token);
             request.Token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
                 return;
@@ -1510,9 +1837,11 @@ public partial class FieldsPage : ContentPage
         }
         catch (AiAssistantException ex)
         {
+            if (request.IsCancellationRequested || !ReferenceEquals(_generationField, field))
+                return;
             AddErrorMessageBubble(ex.Message);
             if (string.IsNullOrWhiteSpace(ChatInput.Text))
-                ChatInput.Text = message;
+                ChatInput.Text = draft;
         }
         finally
         {
@@ -1597,10 +1926,10 @@ public partial class FieldsPage : ContentPage
         var label = new Label
         {
             Text = text,
-            TextColor = Colors.White,
             FontSize = 13.5,
             LineBreakMode = LineBreakMode.WordWrap
         };
+        label.SetDynamicResource(Label.TextColorProperty, "ActionText");
 
         var border = new Border
         {
@@ -1677,9 +2006,15 @@ public partial class FieldsPage : ContentPage
             return true;
         }
 
-        if (ExportOverlay.IsVisible)
+        if (_stage == DocumentStage.Export)
         {
             CloseExport();
+            return true;
+        }
+
+        if (_stage == DocumentStage.Review || (!_isWide && _showDocumentTab))
+        {
+            OnFormTabClicked(null, EventArgs.Empty);
             return true;
         }
 

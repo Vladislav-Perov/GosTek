@@ -30,11 +30,32 @@ public static class FileSaveService
 {
     private const string AndroidFolder = "Документы/GosTek";
 
+    internal static void WriteCompleteFile(string path, bool overwrite, Action<string> write)
+    {
+        var destination = Path.GetFullPath(path);
+        var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".gostek-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            write(temporary);
+            File.Move(temporary, destination, overwrite);
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine($"[FileSaveService] {ex.Message}");
+            }
+        }
+    }
+
 #if ANDROID
     private const string RelativePath = "Documents/GosTek/";
+    private const string CacheExportsFolder = "GosTekExports";
     private const string DocxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private const string PdfMime = "application/pdf";
 #endif
+    internal static bool SupportsOverwrite => !OperatingSystem.IsAndroid();
 
     /// <summary>Где окажется файл: для строки в настройках и сообщений.</summary>
     public static string LocationHint =>
@@ -74,10 +95,10 @@ public static class FileSaveService
                                   string fileName, bool overwrite, DocumentFormatting? formatting = null)
     {
 #if ANDROID
-        return SaveAndroid(template, values, fileName, overwrite, formatting);
+        return SaveAndroidFile(fileName, DocxMime, temporary => TemplateEngine.FillTo(template, values, temporary, formatting));
 #else
         var path = Path.Combine(ResolveFolder(), fileName);
-        TemplateEngine.FillTo(template, values, path, formatting);
+        TemplateEngine.FillTo(template, values, path, formatting, overwrite);
         return new SaveResult(path, path);
 #endif
     }
@@ -87,10 +108,10 @@ public static class FileSaveService
                                      string fileName, bool overwrite, DocumentFormatting? formatting = null)
     {
 #if ANDROID
-        return SaveAndroidPdf(template, values, fileName, overwrite, formatting);
+        return SaveAndroidFile(fileName, PdfMime, temporary => Services.PdfExportService.GeneratePdf(template, values, temporary, formatting));
 #else
         var path = Path.Combine(ResolveFolder(), fileName);
-        Services.PdfExportService.GeneratePdf(template, values, path, formatting);
+        Services.PdfExportService.GeneratePdf(template, values, path, formatting, overwrite);
         return new SaveResult(path, path);
 #endif
     }
@@ -102,15 +123,13 @@ public static class FileSaveService
     public static SaveResult SaveCopy(string sourcePath, string fileName, bool overwrite)
     {
 #if ANDROID
-        // Копия в кэше: из неё потом открываем и отправляем файл
-        var temp = Path.Combine(FileSystem.CacheDirectory, fileName);
-        if (!string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(temp), StringComparison.OrdinalIgnoreCase))
-            File.Copy(sourcePath, temp, true);
-
-        return SaveAndroidFile(temp, fileName, overwrite);
+        var mimeType = Path.GetExtension(fileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase) ? PdfMime : DocxMime;
+        return SaveAndroidFile(fileName, mimeType, temporary => File.Copy(sourcePath, temporary));
 #else
         var path = Path.Combine(ResolveFolder(), fileName);
-        File.Copy(sourcePath, path, true);
+        if (string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Выберите другое имя для копии.");
+        WriteCompleteFile(path, overwrite, temporary => File.Copy(sourcePath, temporary));
         return new SaveResult(path, path);
 #endif
     }
@@ -156,6 +175,17 @@ public static class FileSaveService
                     }
                 }
             }
+#if ANDROID
+            var exportsFolder = Path.Combine(cacheDir, CacheExportsFolder);
+            if (Directory.Exists(exportsFolder))
+            {
+                foreach (var folder in Directory.EnumerateDirectories(exportsFolder))
+                {
+                    if (Guid.TryParseExact(Path.GetFileName(folder), "N", out _))
+                        count += CleanExportFolder(folder);
+                }
+            }
+#endif
         } catch (Exception ex) {
             // Кэш недоступен: удалять нечего
             System.Diagnostics.Debug.WriteLine("Ошибка: " + ex.Message);
@@ -182,6 +212,25 @@ public static class FileSaveService
 #endif
 
 #if ANDROID
+    private static int CleanExportFolder(string folder)
+    {
+        int count = 0;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(folder))
+            {
+                File.Delete(file);
+                count++;
+            }
+            Directory.Delete(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine($"[FileSaveService] {ex.Message}");
+        }
+        return count;
+    }
+
     // Ищем наш файл в Документы/GosTek. Без разрешений Android показывает приложению только его собственные файлы
     private static Android.Net.Uri? FindAndroid(string fileName)
     {
@@ -203,65 +252,66 @@ public static class FileSaveService
         return null;
     }
 
-    private static SaveResult SaveAndroid(TemplateDef template, IReadOnlyDictionary<string, string> values,
-                                          string fileName, bool overwrite, DocumentFormatting? formatting)
-    {
-        // Копия в кэше: из неё потом открываем и отправляем файл
-        var temp = Path.Combine(FileSystem.CacheDirectory, fileName);
-        TemplateEngine.FillTo(template, values, temp, formatting);
-        return SaveAndroidFile(temp, fileName, overwrite, DocxMime);
-    }
-
-    private static SaveResult SaveAndroidPdf(TemplateDef template, IReadOnlyDictionary<string, string> values,
-                                             string fileName, bool overwrite, DocumentFormatting? formatting)
-    {
-        var temp = Path.Combine(FileSystem.CacheDirectory, fileName);
-        Services.PdfExportService.GeneratePdf(template, values, temp, formatting);
-        return SaveAndroidFile(temp, fileName, overwrite, PdfMime);
-    }
-
-    // Записывает готовый файл из кэша в публичную папку Документы/GosTek через MediaStore
-    private static SaveResult SaveAndroidFile(string temp, string fileName, bool overwrite, string mimeType = DocxMime)
+    // MediaStore не заменяет содержимое существующего документа атомарно.
+    // Сохраняем новую запись и открываем к ней доступ только после полной записи.
+    private static SaveResult SaveAndroidFile(string fileName, string mimeType, Action<string> write)
     {
         var resolver = Platform.AppContext.ContentResolver
             ?? throw new InvalidOperationException("Хранилище устройства недоступно.");
         var collection = MediaStore.Files.GetContentUri("external")
             ?? throw new InvalidOperationException("Хранилище устройства недоступно.");
 
-        var target = overwrite ? FindAndroid(fileName) : null;
-        bool created = false;
+        if (Exists(fileName))
+            fileName = FreeName(fileName);
+        var folder = Path.Combine(CacheDirectory, CacheExportsFolder, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var temp = Path.Combine(folder, fileName);
+        Android.Net.Uri? target = null;
+        try
+        {
+            write(temp);
 
-        if (target is null) {
-            var info = new ContentValues();
+            using var info = new ContentValues();
             info.Put("_display_name", fileName);
             info.Put("mime_type", mimeType);
             info.Put("relative_path", RelativePath);
-            info.Put("is_pending", 1);   // пока пишем, файл скрыт от других приложений
-
+            info.Put("is_pending", 1);
             target = resolver.Insert(collection, info)
                 ?? throw new InvalidOperationException("Не удалось создать файл в папке «Документы».");
-            created = true;
-        }
 
-        try {
-            // "wt": записать с нуля (при замене старое содержимое не остаётся)
-            using var output = resolver.OpenOutputStream(target, "wt")
-                ?? throw new InvalidOperationException("Не удалось открыть файл для записи.");
-            using var input = File.OpenRead(temp);
-            input.CopyTo(output);
-        } catch {
-            if (created)
-                resolver.Delete(target, null, null);   // не оставляем пустой файл
+            using (var output = resolver.OpenOutputStream(target, "w")
+                ?? throw new InvalidOperationException("Не удалось открыть файл для записи."))
+            using (var input = File.OpenRead(temp))
+                input.CopyTo(output);
+
+            using var cursor = resolver.Query(target, new[] { "_display_name" }, null, null, null);
+            if (cursor is not null && cursor.MoveToFirst() && cursor.GetString(0) is { Length: > 0 } actualName)
+            {
+                var renamed = Path.Combine(folder, Path.GetFileName(actualName));
+                if (temp != renamed)
+                {
+                    File.Move(temp, renamed);
+                    temp = renamed;
+                    fileName = Path.GetFileName(actualName);
+                }
+            }
+
+            using var done = new ContentValues();
+            done.Put("is_pending", 0);
+            if (resolver.Update(target, done, null, null) != 1)
+                throw new IOException("Не удалось завершить сохранение.");
+            return new SaveResult($"{AndroidFolder}/{fileName}", temp);
+        }
+        catch
+        {
+            if (target is not null)
+            {
+                try { resolver.Delete(target, null, null); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[FileSaveService] {ex.Message}"); }
+            }
+            CleanExportFolder(folder);
             throw;
         }
-
-        if (created) {
-            var done = new ContentValues();
-            done.Put("is_pending", 0);
-            resolver.Update(target, done, null, null);
-        }
-
-        return new SaveResult($"{AndroidFolder}/{fileName}", temp);
     }
 #endif
 }

@@ -14,147 +14,58 @@
              xmlns:vctrl="clr-namespace:GosTek.Views.Controls"
              x:Class="GosTek.Views.TemplatesPage"
              Title="Шаблоны"
-             BackgroundColor="{DynamicResource PageBg}"
+             Background="{DynamicResource WorkspaceBrush}"
              Shell.NavBarIsVisible="False"
              SafeAreaEdges="{OnPlatform Android=Container, Default=None}">
 
-    <ContentPage.Resources>
-        <!-- Строка списка: карточка в стиле дизайн-системы с избранным и векторной иконкой -->
-        <DataTemplate x:Key="TemplateRow" x:DataType="models:TemplateItem">
-            <views:ListRow Icon="file"
-                           Title="{Binding Title}"
-                           Subtitle="{Binding Description}"
-                           IsFavorite="{Binding IsFavorite}"
-                           HighlightQuery="{Binding HighlightQuery}"
-                           ShowFavorite="True"
-                           Tapped="OnTemplateTapped"
-                           FavoriteTapped="OnFavoriteTapped" />
-        </DataTemplate>
-    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <BoxView Grid.RowSpan="4" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
+        <vctrl:AppHeader Section="Шаблоны" IsVisible="{OnPlatform Android=True, Default=False}" />
 
-    <Grid RowDefinitions="*">
+        <VerticalStackLayout Grid.Row="1" Spacing="{OnPlatform Android=12, Default=16}"
+                             HorizontalOptions="Fill"
+                             Padding="{OnPlatform Android='16,22,16,14', Default='38,42,38,12'}">
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Шаблоны" FontSize="{OnPlatform Android=28, Default=32}" FontAttributes="Bold"
+                           TextColor="{DynamicResource TextPrimary}" />
+                    <Label Text="Выберите бланк для заполнения." FontSize="15"
+                           IsVisible="{OnPlatform WinUI=True, Default=False}"
+                           TextColor="{DynamicResource TextSecondary}" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="{OnPlatform WinUI='Импортировать DOCX', Default='Импорт'}"
+                        FontSize="13" VerticalOptions="Start" Clicked="OnImportClicked" />
+            </Grid>
+
+            <Grid ColumnDefinitions="{OnPlatform WinUI='1.6*,*', Default='*'}">
+                <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}"
+                        StrokeShape="RoundRectangle 9" Padding="13,0"
+                        HeightRequest="{OnPlatform Android=45, Default=47}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalOptions="Center">
+                        <vctrl:IconView Icon="search" Size="19" IconColor="TextSecondary" />
+                        <Entry x:Name="SearchEntry" Grid.Column="1" Placeholder="Найти шаблон"
+                               PlaceholderColor="{DynamicResource TextSecondary}"
+                               TextColor="{DynamicResource TextPrimary}" BackgroundColor="Transparent" FontSize="14"
+                               VerticalOptions="Center" ClearButtonVisibility="WhileEditing"
+                               ReturnType="Search" TextChanged="OnSearchChanged" />
+                    </Grid>
+                </Border>
+            </Grid>
+            <controls:ChipBar x:Name="CategoryChips" ChipsPadding="0,0,0,4" ShowArrows="True"
+                              HorizontalScrollBarVisibility="Always" KeepSelectionVisible="True" />
+        </VerticalStackLayout>
 
         <!-- ==================== ВИРТУАЛИЗИРОВАННЫЙ КАТАЛОГ ШАБЛОНОВ ==================== -->
         <CollectionView x:Name="ResultsList"
-                        Grid.Row="0"
-                        ItemSizingStrategy="MeasureFirstItem"
+                        Grid.Row="2"
+                        ItemSizingStrategy="MeasureAllItems"
                         SelectionMode="None"
-                        MaximumWidthRequest="950"
                         HorizontalOptions="Fill"
                         VerticalScrollBarVisibility="Never">
-            <CollectionView.ItemsLayout>
-                <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
-            </CollectionView.ItemsLayout>
-
-            <!-- Шапка: заголовок, поиск, категории, недавние (скроллится вместе со списком) -->
-            <CollectionView.Header>
-                <VerticalStackLayout Spacing="16"
-                                     HorizontalOptions="Fill"
-                                     Padding="20, 20, 20, 6">
-
-                    <!-- Заголовок страницы -->
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="Шаблоны"
-                               FontSize="26"
-                               FontAttributes="Bold"
-                               TextColor="{DynamicResource TextPrimary}" />
-                        <Label Text="Каталог официальных бланков и студенческих документов по ГОСТ"
-                               FontSize="15"
-                               TextColor="{DynamicResource TextSecondary}" />
-                    </VerticalStackLayout>
-
-                    <!-- Поисковая строка с векторной иконкой лупы -->
-                    <Border BackgroundColor="{DynamicResource CardBg}"
-                            Stroke="{DynamicResource CardStroke}"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 16"
-                            Padding="16,0"
-                            HeightRequest="48">
-                        <Border.Shadow>
-                            <Shadow Brush="Black" Offset="0,2" Radius="6" Opacity="0.06" />
-                        </Border.Shadow>
-
-                        <Grid ColumnDefinitions="*, Auto" ColumnSpacing="10" VerticalOptions="Center">
-                            <Entry x:Name="SearchEntry"
-                                   Grid.Column="0"
-                                   Placeholder="Найти шаблон по названию..."
-                                   PlaceholderColor="{DynamicResource TextSecondary}"
-                                   TextColor="{DynamicResource TextPrimary}"
-                                   BackgroundColor="Transparent"
-                                   FontSize="16"
-                                   VerticalOptions="Center"
-                                   ClearButtonVisibility="WhileEditing"
-                                   ReturnType="Search"
-                                   TextChanged="OnSearchChanged" />
-
-                            <vctrl:IconView Grid.Column="1"
-                                            Icon="search"
-                                            Size="20"
-                                            IconColor="TextSecondary"
-                                            HorizontalOptions="End"
-                                            VerticalOptions="Center" />
-                        </Grid>
-                    </Border>
-
-                    <!-- Фильтр категорий (включая чип «Избранное») -->
-                    <controls:ChipBar x:Name="CategoryChips" ShowArrows="True" Margin="0, 2, 0, 2" />
-
-                    <!-- Скелетон загрузки каталога (Shimmer Effect) -->
-                    <vctrl:LoadingSkeleton x:Name="CatalogSkeleton" Margin="0, 4, 0, 8" />
-
-                    <!-- Недавние (показываются, когда нет поиска и выбран фильтр «Все») -->
-                    <VerticalStackLayout x:Name="RecentSection" IsVisible="False" Spacing="10">
-                        <Border StyleClass="HoverCard" Padding="14,10" StrokeShape="RoundRectangle 8"
-                                x:Name="RecentToggle" SemanticProperties.Description="Недавние, свёрнуто">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnRecentToggleClicked" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                <vctrl:IconView Icon="file" Size="22" IconColor="TextSecondary" />
-                                <Label Grid.Column="1" Text="Недавние" FontAttributes="Bold"
-                                       TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
-                                <vctrl:IconView x:Name="RecentArrow" Grid.Column="2" Icon="chevrondown" Size="20"
-                                                IconColor="TextSecondary" />
-                            </Grid>
-                        </Border>
-
-                        <Grid x:Name="RecentViewport" IsVisible="False" IsClippedToBounds="True">
-                            <VerticalStackLayout x:Name="RecentList" Spacing="10" VerticalOptions="Start"
-                                                 BindableLayout.ItemTemplate="{StaticResource TemplateRow}" />
-                        </Grid>
-
-                        <BoxView HeightRequest="1" Color="{DynamicResource Divider}" Margin="0, 8, 0, 4" />
-
-                        <Label Text="ВСЕ ШАБЛОНЫ"
-                               FontSize="14"
-                               FontAttributes="Bold"
-                               CharacterSpacing="0.8"
-                               TextColor="{DynamicResource TextSecondary}"
-                               Margin="2, 4, 2, 0" />
-                    </VerticalStackLayout>
-
-                </VerticalStackLayout>
-            </CollectionView.Header>
-
-            <!-- Виртуализированный шаблон строки с скомпилированными привязками x:DataType -->
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="models:TemplateItem">
-                    <Grid Padding="20, 0, 20, 0">
-                        <views:ListRow Icon="file"
-                                       Title="{Binding Title}"
-                                       Subtitle="{Binding Description}"
-                                       IsFavorite="{Binding IsFavorite}"
-                                       HighlightQuery="{Binding HighlightQuery}"
-                                       ShowFavorite="True"
-                                       Tapped="OnTemplateTapped"
-                                       FavoriteTapped="OnFavoriteTapped" />
-                    </Grid>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-
-            <!-- Подвал: карточка «Ничего не найдено» и нижний отступ -->
-            <CollectionView.Footer>
-                <VerticalStackLayout Padding="{OnPlatform Android='20, 4, 20, 80', WinUI='20, 4, 20, 24'}" HorizontalOptions="Fill">
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="{OnPlatform Android='16,22', Default='38,42'}">
+                    <vctrl:LoadingSkeleton x:Name="CatalogSkeleton" IsVisible="False" />
                     <Border x:Name="EmptyCard"
                             IsVisible="False"
                             BackgroundColor="{DynamicResource CardBg}"
@@ -197,9 +108,29 @@
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
-            </CollectionView.Footer>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="{OnPlatform Android=12, Default=6}" />
+            </CollectionView.ItemsLayout>
+
+            <!-- Виртуализированный шаблон строки с скомпилированными привязками x:DataType -->
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:TemplateItem">
+                    <Grid Padding="{OnPlatform Android='16,0', Default='38,0'}">
+                        <views:ListRow Icon="file"
+                                       Title="{Binding Title}"
+                                       Subtitle="{Binding Description}"
+                                       IsFavorite="{Binding IsFavorite}"
+                                       HighlightQuery="{Binding HighlightQuery}"
+                                       ShowFavorite="True"
+                                       Tapped="OnTemplateTapped"
+                                       FavoriteTapped="OnFavoriteTapped" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
 
         </CollectionView>
 
+        <views:AppTabBar Grid.Row="3" IsVisible="{OnPlatform Android=True, Default=False}" />
     </Grid>
 </ContentPage>

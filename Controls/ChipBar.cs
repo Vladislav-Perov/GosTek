@@ -26,10 +26,23 @@ public sealed class ChipBar : ContentView
     private readonly HorizontalStackLayout _host;
     private readonly Border _leftArrow;
     private readonly Border _rightArrow;
-    private readonly List<(Border Chip, Label Text)> _chips = new();
+    private readonly List<Button> _chips = new();
 
     private bool _showArrows;
     private int _selected;
+    private ScrollBarVisibility? _scrollBarVisibility;
+
+    public bool KeepSelectionVisible { get; set; }
+
+    public ScrollBarVisibility HorizontalScrollBarVisibility
+    {
+        get => _scroll.HorizontalScrollBarVisibility;
+        set
+        {
+            _scrollBarVisibility = value;
+            _scroll.HorizontalScrollBarVisibility = value;
+        }
+    }
 
     /// <summary>Выбран другой чип (аргумент — его номер). Не вызывается при SetItems.</summary>
     public event EventHandler<int>? SelectionChanged;
@@ -47,7 +60,8 @@ public sealed class ChipBar : ContentView
         get => _showArrows;
         set {
             _showArrows = value;
-            _scroll.HorizontalScrollBarVisibility = value ? ScrollBarVisibility.Default : ScrollBarVisibility.Never;
+            _scroll.HorizontalScrollBarVisibility = _scrollBarVisibility
+                ?? (value ? ScrollBarVisibility.Default : ScrollBarVisibility.Never);
             UpdateArrows();
         }
     }
@@ -62,11 +76,12 @@ public sealed class ChipBar : ContentView
                 return;
             }
 
-            if (value < 0 || value >= _chips.Count || value == _selected)
+            if (value < -1 || value >= _chips.Count || value == _selected)
                 return;
 
             _selected = value;
             UpdateChips();
+            RevealSelection();
         }
     }
 
@@ -100,8 +115,12 @@ public sealed class ChipBar : ContentView
         Content = grid;
 
         // Синхронизация темы оформления
-        ThemeService.Changed += OnThemeChanged;
-        Loaded += (_, _) => OnThemeChanged();
+        Loaded += (_, _) =>
+        {
+            ThemeService.Changed -= OnThemeChanged;
+            ThemeService.Changed += OnThemeChanged;
+            OnThemeChanged();
+        };
         Unloaded += (_, _) => ThemeService.Changed -= OnThemeChanged;
 
         // Стрелки показываем, только когда есть куда листать
@@ -140,14 +159,10 @@ public sealed class ChipBar : ContentView
 
         // Проверка: если новый список строк полностью совпадает с текущим отображаемым,
         // пропускаем вызов Children.Clear() и пересоздание кнопок, предотвращая WinUI access violation (0xc0000005)
-        if (_chips.Count == titles.Count && titles.SequenceEqual(_chips.Select(c => c.Text.Text)))
+        if (_chips.Count == titles.Count && titles.SequenceEqual(_chips.Select(chip => chip.Text)))
         {
-            int newSelected = selected >= 0 && selected < titles.Count ? selected : 0;
-            if (newSelected != _selected)
-            {
-                _selected = newSelected;
-                UpdateChips();
-            }
+            int newSelected = selected >= -1 && selected < titles.Count ? selected : 0;
+            SelectedIndex = newSelected;
             return;
         }
 
@@ -159,9 +174,10 @@ public sealed class ChipBar : ContentView
             for (int i = 0; i < titles.Count; i++)
                 AddChip(titles[i], i);
 
-            _selected = selected >= 0 && selected < titles.Count ? selected : 0;
+            _selected = selected >= -1 && selected < titles.Count ? selected : 0;
             UpdateChips();
             UpdateArrows();
+            RevealSelection();
         }
         catch (Exception ex)
         {
@@ -171,32 +187,64 @@ public sealed class ChipBar : ContentView
 
     private void AddChip(string title, int index)
     {
-        var label = new Label {
+        var chip = new Button
+        {
             Text = title,
-            FontSize = 16,
+            FontSize = 14,
+            CornerRadius = 8,
+            Padding = new Thickness(17, 0),
+            MinimumHeightRequest = 36,
+            VerticalOptions = LayoutOptions.Center,
+            BorderWidth = 1
         };
-        label.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
-
-        var chip = new Border {
-            StrokeShape = new RoundRectangle { CornerRadius = 20 },
-            Padding = new Thickness(18, 9),
-            Content = label,
-        };
-
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => {
+        chip.Clicked += (_, _) =>
+        {
             if (index == _selected)
                 return;
 
             HapticHelper.Click();
-            _selected = index;
-            UpdateChips();
+            SelectedIndex = index;
             SelectionChanged?.Invoke(this, index);
         };
-        chip.GestureRecognizers.Add(tap);
 
         _host.Children.Add(chip);
-        _chips.Add((chip, label));
+        _chips.Add(chip);
+    }
+
+    private void RevealSelection()
+    {
+        if (!KeepSelectionVisible || _selected < 0 || _selected >= _chips.Count)
+            return;
+
+        var chip = _chips[_selected];
+        if (chip.Width <= 0)
+        {
+            chip.SizeChanged -= OnSelectedChipMeasured;
+            chip.SizeChanged += OnSelectedChipMeasured;
+            return;
+        }
+
+        RevealChip(chip);
+    }
+
+    private void OnSelectedChipMeasured(object? sender, EventArgs e)
+    {
+        if (sender is not Button { Width: > 0 } chip)
+            return;
+
+        chip.SizeChanged -= OnSelectedChipMeasured;
+        if (_selected >= 0 && _selected < _chips.Count && ReferenceEquals(chip, _chips[_selected]))
+            RevealChip(chip);
+    }
+
+    private void RevealChip(Button chip)
+    {
+        Dispatcher.Dispatch(async () =>
+        {
+            if (_scroll.Handler is not null && _selected >= 0 && _selected < _chips.Count
+                && ReferenceEquals(chip, _chips[_selected]))
+                await _scroll.ScrollToAsync(chip, ScrollToPosition.MakeVisible, animated: true);
+        });
     }
 
     // Выбранный фильтр выделен подложкой и рамкой.
@@ -209,15 +257,14 @@ public sealed class ChipBar : ContentView
         }
 
         for (int i = 0; i < _chips.Count; i++) {
-            var (chip, label) = _chips[i];
+            var chip = _chips[i];
             bool active = i == _selected;
 
-            chip.SetDynamicResource(VisualElement.BackgroundColorProperty, active ? "TabActiveBg" : "CardBg");
-            chip.SetDynamicResource(Border.StrokeProperty, active ? "AccentGreen" : "CardStroke");
-            chip.StrokeThickness = 1;
-            label.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
-
-            SemanticProperties.SetDescription(chip, active ? $"{label.Text}, выбрано" : label.Text);
+            chip.SetDynamicResource(VisualElement.BackgroundColorProperty, active ? "ActionBg" : "SecondaryAction");
+            chip.SetDynamicResource(Button.BorderColorProperty, active ? "ActionBg" : "CardStroke");
+            chip.SetDynamicResource(Button.TextColorProperty, active ? "ActionText" : "TextPrimary");
+            chip.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
+            SemanticProperties.SetDescription(chip, active ? $"{chip.Text}, выбрано" : chip.Text);
         }
     }
 
@@ -302,20 +349,32 @@ public sealed class ChipBar : ContentView
     }
 
 #if WINDOWS
+    private Microsoft.UI.Xaml.Controls.ScrollViewer? _wheelViewer;
+    private Microsoft.UI.Xaml.Input.PointerEventHandler? _wheelHandler;
+
     private void HookWheel()
     {
-        if (_scroll.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.ScrollViewer sv)
+        if (_wheelViewer is not null && _wheelHandler is not null)
+            _wheelViewer.RemoveHandler(Microsoft.UI.Xaml.UIElement.PointerWheelChangedEvent, _wheelHandler);
+
+        _wheelViewer = _scroll.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.ScrollViewer;
+        _wheelHandler ??= OnPointerWheelChanged;
+        _wheelViewer?.AddHandler(Microsoft.UI.Xaml.UIElement.PointerWheelChangedEvent, _wheelHandler, handledEventsToo: true);
+    }
+
+    private void OnPointerWheelChanged(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs args)
+    {
+        if (!_showArrows || sender is not Microsoft.UI.Xaml.Controls.ScrollViewer viewer || viewer.ScrollableWidth <= 0)
             return;
 
-        sv.PointerWheelChanged += (_, args) => {
-            // Без стрелок ряд не листается, а колесо должно прокручивать страницу
-            if (!_showArrows)
-                return;
+        var properties = args.GetCurrentPoint(viewer).Properties;
+        if (properties.IsHorizontalMouseWheel)
+            return;
 
-            var delta = args.GetCurrentPoint(sv).Properties.MouseWheelDelta;
-            sv.ChangeView(sv.HorizontalOffset - delta, null, null);
-            args.Handled = true;
-        };
+        var target = Math.Clamp(viewer.HorizontalOffset - properties.MouseWheelDelta, 0, viewer.ScrollableWidth);
+        if (Math.Abs(target - viewer.HorizontalOffset) > 0.5)
+            viewer.ChangeView(target, null, null, disableAnimation: true);
+        args.Handled = true;
     }
 #endif
 }

@@ -18,11 +18,6 @@ namespace GosTek.Views;
 /// </summary>
 public partial class SettingsPanel : ContentView
 {
-    private static readonly FilePickerFileType DocxFiles = new(new Dictionary<DevicePlatform, IEnumerable<string>>
-    {
-        [DevicePlatform.Android] = new[] { "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
-    });
-
     private const uint OpenMs = 200;
     private const uint CloseMs = 180;
 
@@ -37,13 +32,6 @@ public partial class SettingsPanel : ContentView
 
     /// <summary>Пользователь удалил данные: страницам нужно перечитать профиль.</summary>
     public event Action? DataCleared;
-
-    // Значение переключателя ↔ значение настройки
-    private static readonly ConflictMode[] ConflictOrder =
-        { ConflictMode.Number, ConflictMode.Overwrite, ConflictMode.Ask };
-
-    private static readonly ThemeMode[] ThemeOrder =
-        { ThemeMode.System, ThemeMode.Dark, ThemeMode.Light };
 
     private static bool IsWindows => DeviceInfo.Platform == DevicePlatform.WinUI;
 
@@ -72,10 +60,13 @@ public partial class SettingsPanel : ContentView
             () => (int)SettingsService.Name,
             i => SettingsService.Name = (NameMode)i);
 
+        var conflictOrder = FileSaveService.SupportsOverwrite
+            ? new[] { ConflictMode.Number, ConflictMode.Overwrite, ConflictMode.Ask }
+            : new[] { ConflictMode.Number, ConflictMode.Ask };
         BuildSegment(ConflictHost,
-            new[] { "Добавить номер", "Заменить", "Спросить" },
-            () => Math.Max(0, Array.IndexOf(ConflictOrder, SettingsService.Conflict)),
-            i => SettingsService.Conflict = ConflictOrder[i]);
+            FileSaveService.SupportsOverwrite ? ["Добавить номер", "Заменить", "Спросить"] : ["Добавить номер", "Спросить"],
+            () => Math.Max(0, Array.IndexOf(conflictOrder, SettingsService.Conflict)),
+            i => SettingsService.Conflict = conflictOrder[i]);
 
         // «Поделиться» осмысленно на телефоне, на ПК вместо него «Ничего»
         var afterOrder = IsWindows
@@ -88,11 +79,6 @@ public partial class SettingsPanel : ContentView
                 : new[] { "Спросить", "Открыть", "Поделиться" },
             () => Math.Max(0, Array.IndexOf(afterOrder, SettingsService.AfterSave)),
             i => SettingsService.AfterSave = afterOrder[i]);
-
-        BuildSegment(ThemeHost,
-            new[] { "Системная", "Тёмная", "Светлая" },
-            () => Array.IndexOf(ThemeOrder, ThemeService.Mode),
-            i => ThemeService.SetMode(ThemeOrder[i]));
 
         VersionLabel.Text = $"GosTek, версия {AppInfo.Current.VersionString}";
 
@@ -308,9 +294,14 @@ public partial class SettingsPanel : ContentView
 
     private async void OnPickFolderTapped(object? sender, TappedEventArgs e)
     {
-        var path = await PickFolderAsync();
-        if (path is not null)
-            SettingsService.SaveFolder = path;
+        try {
+            var path = await DocumentPicker.PickFolderAsync("Папка сохранения", SettingsService.SaveFolder);
+            if (path is not null)
+                SettingsService.SaveFolder = path;
+        } catch (Exception ex) {
+            System.Diagnostics.Debug.WriteLine($"[SettingsPanel] {ex}");
+            await Alert("Не удалось выбрать папку", "Попробуйте открыть выбор папки ещё раз.", DialogKind.Danger);
+        }
     }
 
     private void OnResetFolderTapped(object? sender, TappedEventArgs e)
@@ -318,33 +309,8 @@ public partial class SettingsPanel : ContentView
 
     private async void OnImportClicked(object? sender, EventArgs e)
     {
-        ImportButton.IsEnabled = false;
-        try
-        {
-            var file = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "Добавить шаблон Word",
-                FileTypes = DocxFiles
-            });
-            if (file is null)
-                return;
-
-            await using var source = await file.OpenReadAsync();
-            await TemplateImport.SaveAsync(SettingsService.TemplatesFolder, file.FileName, source);
-            TemplateCatalog.Refresh();
+        if (sender is Button button && await TemplatesPage.ImportAsync(button))
             await Alert("Шаблон добавлен", "Документ доступен в разделе «Шаблоны».", DialogKind.Success);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine(ex);
-            await Dialogs.AlertAsync("Не удалось добавить шаблон",
-                "Выберите доступный файл Word (.docx). Проверьте, что в папку шаблонов можно сохранять файлы.",
-                DialogKind.Danger);
-        }
-        finally
-        {
-            ImportButton.IsEnabled = true;
-        }
     }
 
     // ===== Папка шаблонов =====
@@ -360,34 +326,6 @@ public partial class SettingsPanel : ContentView
         }
 #else
         await Task.CompletedTask;
-#endif
-    }
-
-    // Выбор папки (только Windows)
-    private async Task<string?> PickFolderAsync()
-    {
-#if WINDOWS
-        try {
-            var picker = new Windows.Storage.Pickers.FolderPicker {
-                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary,
-            };
-            picker.FileTypeFilter.Add("*");
-
-            // Окну приложения нужно сообщить выбору папки, к кому он привязан
-            if (Application.Current?.Windows.FirstOrDefault()?.Handler?.PlatformView is not MauiWinUIWindow window)
-                return null;
-
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
-
-            var folder = await picker.PickSingleFolderAsync();
-            return folder?.Path;
-        } catch (Exception ex) {
-            await Alert("Не удалось выбрать папку", ex.Message, DialogKind.Danger);
-            return null;
-        }
-#else
-        await Task.CompletedTask;
-        return null;
 #endif
     }
 
@@ -451,7 +389,6 @@ public partial class SettingsPanel : ContentView
         {
             "templates" => TemplatesSection,
             "save" => SaveSection,
-            "theme" => ThemeSection,
             "about" => AboutSection,
             _ => null
         };

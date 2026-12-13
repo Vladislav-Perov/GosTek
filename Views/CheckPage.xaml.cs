@@ -30,11 +30,6 @@ namespace GosTek.Views;
 public partial class CheckPage : ContentPage
 {
 
-    private static readonly FilePickerFileType DocxFileType = new(new Dictionary<DevicePlatform, IEnumerable<string>> {
-        [DevicePlatform.WinUI] = new[] { ".docx" },
-        [DevicePlatform.Android] = new[] { "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
-    });
-
     private string? _workPath;                 // рабочая копия; null, пока файл не выбран
     private string _sourceName = "";           // имя исходного файла (для имени копии)
     private DocumentInfo _info = new(null, 0);
@@ -70,7 +65,6 @@ public partial class CheckPage : ContentPage
     public CheckPage()
     {
         InitializeComponent();
-        BindingContext = this;
 
         ToggleExpandCommand = new Command<CheckGroupVm>(group =>
         {
@@ -115,6 +109,7 @@ public partial class CheckPage : ContentPage
             try { await AcceptAllAsync(); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[AcceptAllCommand] Error: {ex.Message}"); }
         });
+        BindingContext = this;
 
         RuleChips.ShowArrows = true;
         _allRules = CustomRulesService.Instance.GetAllRules().ToList();
@@ -217,10 +212,7 @@ public partial class CheckPage : ContentPage
 
         FileResult? picked;
         try {
-            picked = await FilePicker.Default.PickAsync(new PickOptions {
-                PickerTitle = "Выберите документ Word",
-                FileTypes = DocxFileType,
-            });
+            picked = await DocumentPicker.PickFileAsync("Выберите документ Word", DocumentPicker.WordFiles);
         } catch (Exception ex) {
             System.Diagnostics.Debug.WriteLine("Ошибка: " + ex.Message);
             await Dialogs.AlertAsync("Не удалось выбрать файл", ex.Message, DialogKind.Danger);

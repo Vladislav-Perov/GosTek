@@ -510,7 +510,7 @@ public partial class ScanPage : ContentPage
         FramePanel.IsVisible = !IsDesktop && !on;
         if (IsDesktop)
         {
-            Grid.SetColumnSpan(DesktopDropZone, on ? 1 : 2);
+            DesktopEmptyResult.IsVisible = !on;
             DesktopRecognizeButton.IsVisible = !on;
             return;
         }
@@ -621,20 +621,16 @@ public partial class ScanPage : ContentPage
     }
 
     private async void OnGalleryTapped(object? sender, TappedEventArgs e)
-        => await AcquireAndRecognizeAsync("Не удалось открыть галерею", async token => {
-            SetLoading(true, "Открытие галереи...", "Выбор файла фотографии");
+        => await AcquireAndRecognizeAsync("Не удалось открыть галерею", async _ =>
+        {
             var photos = await MediaPicker.Default.PickPhotosAsync();
             return await OpenAsync(photos?.FirstOrDefault());
         }, pausePreview: true);
 
     private async void OnFileTapped(object? sender, TappedEventArgs e)
-        => await AcquireAndRecognizeAsync("Не удалось открыть файл", async token => {
-            SetLoading(true, "Открытие проводника...", "Выбор файла документа");
-            return await OpenAsync(await FilePicker.Default.PickAsync(new PickOptions {
-                PickerTitle = "Выберите изображение документа",
-                FileTypes = FilePickerFileType.Images,
-            }));
-        }, pausePreview: true);
+        => await AcquireAndRecognizeAsync("Не удалось открыть файл", async _ =>
+            await OpenAsync(await DocumentPicker.PickFileAsync("Выберите изображение документа",
+                FilePickerFileType.Images)), pausePreview: true);
 
     private async Task<Stream?> OpenAsync(FileResult? file)
     {
@@ -1067,15 +1063,13 @@ public partial class ScanPage : ContentPage
 
             HapticHelper.Success();
 
-            string choice = await DisplayActionSheetAsync(
-                "Документ по ГОСТ сформирован!",
-                "Отмена",
-                null,
-                "Открыть в Word / Офисе",
-                "Поделиться файлом",
-                "Скопировать путь к файлу");
+            int choice = await Dialogs.ChoiceAsync("Документ по ГОСТ сохранён", string.Empty, DialogKind.Success,
+                new DialogButton("Открыть в Word / Офисе", DialogButtonStyle.Primary),
+                new DialogButton("Поделиться файлом"),
+                new DialogButton("Скопировать путь к файлу"),
+                new DialogButton("Закрыть"));
 
-            if (choice == "Открыть в Word / Офисе")
+            if (choice == 0)
             {
                 await Launcher.Default.OpenAsync(new OpenFileRequest
                 {
@@ -1083,7 +1077,7 @@ public partial class ScanPage : ContentPage
                     File = new ReadOnlyFile(targetPath)
                 });
             }
-            else if (choice == "Поделиться файлом")
+            else if (choice == 1)
             {
                 await Share.Default.RequestAsync(new ShareFileRequest
                 {
@@ -1091,7 +1085,7 @@ public partial class ScanPage : ContentPage
                     File = new ShareFile(targetPath)
                 });
             }
-            else if (choice == "Скопировать путь к файлу")
+            else if (choice == 2)
             {
                 await Clipboard.Default.SetTextAsync(targetPath);
                 Toast.Show("Путь к файлу скопирован", "copy");
@@ -1195,7 +1189,7 @@ public partial class ScanPage : ContentPage
         try
         {
             string defaultTitle = ScanTemplateBuilder.DetectDocumentTitle(rawText);
-            string? promptResult = await DisplayPromptAsync(
+            string? promptResult = await Dialogs.PromptAsync(
                 "Создание ГОСТ-шаблона",
                 "Введите название для нового шаблона документа:",
                 initialValue: defaultTitle,

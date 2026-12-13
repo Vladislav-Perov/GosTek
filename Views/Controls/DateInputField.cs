@@ -1,275 +1,227 @@
-/*
- * ==============================================================================
- * НАЗНАЧЕНИЕ: Универсальный компонент гибридного ввода дат (ручной ввод с маской ДД.ММ.ГГГГ + нативный календарь)
- * СОДЕРЖИМОЕ: DateInputField (ContentView)
- * ЗАВИСИМОСТИ: Microsoft.Maui.Controls, GosTek.Services.SmartInputHelper, GosTek.Services.HapticHelper
- * ==============================================================================
- */
+using System.Globalization;
 using GosTek.Services;
-using Microsoft.Maui.Controls;
-using MauiDatePicker = Microsoft.Maui.Controls.DatePicker;
-using MauiDateChangedEventArgs = Microsoft.Maui.Controls.DateChangedEventArgs;
 
 namespace GosTek.Views.Controls;
 
-/// <summary>
-/// Поле гибридного ввода даты:
-/// 1. Текстовый ввод (Entry) с автоматической маской «ДД.ММ.ГГГГ» и числовой клавиатурой.
-/// 2. Кнопка календаря, открывающая системный DatePicker на выбранной дате.
-/// 3. Двусторонняя синхронизация ввода и выбора даты.
-/// </summary>
-public class DateInputField : ContentView
+internal static class DateInputField
 {
-    public static readonly BindableProperty TextProperty =
-        BindableProperty.Create(
-            nameof(Text),
-            typeof(string),
-            typeof(DateInputField),
-            string.Empty,
-            BindingMode.TwoWay,
-            propertyChanged: (b, _, n) => ((DateInputField)b).OnTextPropertyChanged((string?)n));
-
-    public static readonly BindableProperty PlaceholderProperty =
-        BindableProperty.Create(
-            nameof(Placeholder),
-            typeof(string),
-            typeof(DateInputField),
-            "ДД.ММ.ГГГГ",
-            propertyChanged: (b, _, n) => ((DateInputField)b)._entry.Placeholder = (string?)n);
-
-    public static readonly BindableProperty DateProperty =
-        BindableProperty.Create(
-            nameof(Date),
-            typeof(DateTime?),
-            typeof(DateInputField),
-            null,
-            BindingMode.TwoWay,
-            propertyChanged: (b, _, n) => ((DateInputField)b).OnDatePropertyChanged((DateTime?)n));
-
-    public event EventHandler<TextChangedEventArgs>? TextChanged;
-    public event EventHandler<MauiDateChangedEventArgs>? DateSelected;
-
-    private readonly Entry _entry;
-    private readonly MauiDatePicker _picker;
-    private readonly Border _calendarBtn;
-    private readonly Border _box;
-
-    private bool _isFormatting;
-    private string _previousText = "";
-
-    public string Text
+    internal static async Task<string?> PickDateAsync(string? currentText)
     {
-        get => (string)GetValue(TextProperty);
-        set => SetValue(TextProperty, value);
-    }
-
-    public string Placeholder
-    {
-        get => (string)GetValue(PlaceholderProperty);
-        set => SetValue(PlaceholderProperty, value);
-    }
-
-    public DateTime? Date
-    {
-        get => (DateTime?)GetValue(DateProperty);
-        set => SetValue(DateProperty, value);
-    }
-
-    public Entry Entry => _entry;
-    public MauiDatePicker Picker => _picker;
-    public Border Box => _box;
-
-    public DateInputField()
-    {
-        _entry = new Entry
+        var calendar = new Calendar(SmartInputHelper.TryParseDate(currentText, out var date)
+            ? date.Date
+            : DateTime.Today);
+        var body = new ScrollView { Content = calendar };
+        Page? page = null;
+        body.Loaded += (_, _) =>
         {
-            Placeholder = "ДД.ММ.ГГГГ",
-            Keyboard = Keyboard.Numeric,
-            MaxLength = 10,
-            HorizontalOptions = LayoutOptions.Fill,
-            VerticalOptions = LayoutOptions.Center,
-        };
-        _entry.StyleClass = new[] { "FieldEntry" };
-
-        _entry.TextChanged += OnEntryTextChanged;
-
-        _picker = new MauiDatePicker
-        {
-            Format = "dd.MM.yyyy",
-            Opacity = 0.011,
-            WidthRequest = 36,
-            HeightRequest = 36,
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-        };
-        _picker.DateSelected += OnPickerDateSelected;
-
-        var calIcon = new IconView
-        {
-            Icon = "calendar",
-            Size = 19,
-            IconColor = "BrandGreen",
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-        };
-
-        _calendarBtn = new Border
-        {
-            StrokeThickness = 0,
-            BackgroundColor = Colors.Transparent,
-            Padding = new Thickness(6, 4),
-            Content = calIcon,
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-        };
-
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) =>
-        {
-            HapticHelper.Click();
-            if (SmartInputHelper.TryParseDate(_entry.Text, out var dt))
-                _picker.Date = dt;
-            else
-                _picker.Date = DateTime.Today;
-
-            OpenPicker(_picker);
-        };
-        _calendarBtn.GestureRecognizers.Add(tap);
-
-        var calHost = new Grid
-        {
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-            Children = { _calendarBtn, _picker },
-        };
-
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto),
-            },
-            ColumnSpacing = 8,
-            HorizontalOptions = LayoutOptions.Fill,
-            VerticalOptions = LayoutOptions.Center,
-            Children = { _entry, calHost },
-        };
-
-        Grid.SetColumn(_entry, 0);
-        Grid.SetColumn(calHost, 1);
-
-        _box = new Border
-        {
-            Padding = new Thickness(16, 0),
-            Content = grid,
-            HorizontalOptions = LayoutOptions.Fill,
-        };
-        _box.StyleClass = new[] { "FieldBox" };
-
-        Content = _box;
-    }
-
-    private void OnEntryTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (_isFormatting)
-            return;
-
-        _isFormatting = true;
-        try
-        {
-            string formatted = SmartInputHelper.ApplyDateMask(e.NewTextValue, _previousText);
-            if (formatted != e.NewTextValue)
-            {
-                int cursor = _entry.CursorPosition;
-                _entry.Text = formatted;
-                _entry.CursorPosition = Math.Min(cursor + (formatted.Length - (e.NewTextValue?.Length ?? 0)), formatted.Length);
-            }
-
-            _previousText = formatted;
-
-            if (Text != formatted)
-                Text = formatted;
-
-            if (SmartInputHelper.TryParseDate(formatted, out var dt))
-            {
-                if (Date != dt)
-                    Date = dt;
-            }
-            else
-            {
-                if (Date != null)
-                    Date = null;
-            }
-
-            TextChanged?.Invoke(this, e);
-        }
-        finally
-        {
-            _isFormatting = false;
-        }
-    }
-
-    private void OnPickerDateSelected(object? sender, MauiDateChangedEventArgs e)
-    {
-        DateTime? selectedDate = _picker.Date;
-        string formatted = _picker.Date?.ToString("dd.MM.yyyy") ?? "";
-        if (!string.IsNullOrEmpty(formatted) && _entry.Text != formatted)
-        {
-            _entry.Text = formatted;
-        }
-
-        if (selectedDate.HasValue && Date != selectedDate)
-            Date = selectedDate;
-
-        DateSelected?.Invoke(this, e);
-    }
-
-    private void OnTextPropertyChanged(string? newText)
-    {
-        if (_entry.Text != newText)
-        {
-            _entry.Text = newText ?? "";
-        }
-    }
-
-    private void OnDatePropertyChanged(DateTime? newDate)
-    {
-        if (newDate.HasValue)
-        {
-            string formatted = newDate.Value.ToString("dd.MM.yyyy");
-            if (_entry.Text != formatted)
-                _entry.Text = formatted;
-            if (_picker.Date != newDate.Value)
-                _picker.Date = newDate.Value;
-        }
-    }
-
-    /// <summary>
-    /// Программно открывает системный DatePicker на текущей платформе.
-    /// </summary>
-    public static void OpenPicker(MauiDatePicker picker)
-    {
-        try
-        {
-#if WINDOWS
-            if (picker.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.CalendarDatePicker winPicker)
-            {
-                winPicker.IsCalendarOpen = true;
+            page = Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page;
+            if (page is null)
                 return;
-            }
-#elif ANDROID
-            if (picker.Handler?.PlatformView is AndroidX.AppCompat.Widget.AppCompatEditText androidEdit)
-            {
-                androidEdit.PerformClick();
-                return;
-            }
-#endif
-            picker.Focus();
-        }
-        catch
+
+            page.SizeChanged += ResizeCalendar;
+            ResizeCalendar(null, EventArgs.Empty);
+        };
+        body.Unloaded += (_, _) =>
         {
-            picker.Focus();
+            if (page is not null)
+                page.SizeChanged -= ResizeCalendar;
+            page = null;
+        };
+
+        var result = await Dialogs.PanelAsync(
+            "Выбор даты",
+            body,
+            new DialogButton("Выбрать", DialogButtonStyle.Primary),
+            new DialogButton("Отмена"));
+
+        return result == 0 ? Format(calendar.SelectedDate) : null;
+
+        void ResizeCalendar(object? sender, EventArgs e)
+        {
+            if (page is { Height: > 0 })
+            {
+                // Keep the dialog heading and its action buttons visible as the window shrinks.
+                const double dialogChromeHeight = 250;
+                body.MaximumHeightRequest = Math.Max(64, page.Height - dialogChromeHeight);
+            }
         }
+    }
+
+    private static string Format(DateTime date) => date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+
+    private sealed class Calendar : VerticalStackLayout
+    {
+        private const int DaysPerWeek = 7;
+        private const int MaxWeeks = 6;
+        private const double DayHeight = 44;
+        private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+        private static readonly string[] Weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
+        private readonly DateTime _today = DateTime.Today;
+        private readonly Label _monthLabel = new()
+        {
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center,
+        };
+        private readonly Label _selectionLabel = new() { FontSize = 14, VerticalTextAlignment = TextAlignment.Center };
+        private readonly Button _previousYear;
+        private readonly Button _previousMonth;
+        private readonly Button _nextMonth;
+        private readonly Button _nextYear;
+        private readonly Button[] _days = new Button[DaysPerWeek * MaxWeeks];
+
+        private DateTime _month;
+        public DateTime SelectedDate { get; private set; }
+
+        public Calendar(DateTime selectedDate)
+        {
+            SelectedDate = selectedDate;
+            _month = FirstOfMonth(selectedDate);
+            Spacing = 8;
+
+            _previousYear = NavigationButton("«", "Предыдущий год", -12);
+            _previousMonth = NavigationButton("‹", "Предыдущий месяц", -1);
+            _nextMonth = NavigationButton("›", "Следующий месяц", 1);
+            _nextYear = NavigationButton("»", "Следующий год", 12);
+
+            var header = new Grid { ColumnSpacing = 4 };
+            header.ColumnDefinitions.Add(new ColumnDefinition(36));
+            header.ColumnDefinitions.Add(new ColumnDefinition(36));
+            header.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            header.ColumnDefinitions.Add(new ColumnDefinition(36));
+            header.ColumnDefinitions.Add(new ColumnDefinition(36));
+            SemanticProperties.SetHeadingLevel(_monthLabel, SemanticHeadingLevel.Level2);
+            header.Add(_previousYear, 0, 0);
+            header.Add(_previousMonth, 1, 0);
+            header.Add(_monthLabel, 2, 0);
+            header.Add(_nextMonth, 3, 0);
+            header.Add(_nextYear, 4, 0);
+            Children.Add(header);
+
+            var selection = new Grid { ColumnSpacing = 8 };
+            selection.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            selection.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            var todayButton = MakeButton("Сегодня");
+            todayButton.Padding = new Thickness(10, 0);
+            todayButton.Clicked += (_, _) => SelectDate(_today);
+            _selectionLabel.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            selection.Add(_selectionLabel, 0, 0);
+            selection.Add(todayButton, 1, 0);
+            Children.Add(selection);
+
+            var monthGrid = new Grid { ColumnSpacing = 2, RowSpacing = 2 };
+            monthGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            for (int row = 0; row < MaxWeeks; row++)
+                monthGrid.RowDefinitions.Add(new RowDefinition(DayHeight));
+
+            for (int column = 0; column < DaysPerWeek; column++)
+            {
+                monthGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                var weekday = new Label
+                {
+                    Text = Weekdays[column],
+                    FontSize = 12,
+                    FontAttributes = FontAttributes.Bold,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                    VerticalTextAlignment = TextAlignment.Center,
+                };
+                weekday.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+                monthGrid.Add(weekday, column, 0);
+            }
+
+            for (int index = 0; index < _days.Length; index++)
+            {
+                var cellIndex = index;
+                var day = MakeButton(string.Empty);
+                day.MinimumHeightRequest = DayHeight;
+                day.Clicked += (_, _) => SelectDate(_month.AddDays(cellIndex - MonthOffset));
+                _days[index] = day;
+                monthGrid.Add(day, index % DaysPerWeek, 1 + index / DaysPerWeek);
+            }
+
+            Children.Add(monthGrid);
+            UpdateMonth();
+        }
+
+        private int MonthOffset => ((int)_month.DayOfWeek + DaysPerWeek - (int)DayOfWeek.Monday) % DaysPerWeek;
+        private int MonthIndex => (_month.Year - 1) * 12 + _month.Month - 1;
+
+        private static DateTime FirstOfMonth(DateTime date) => new(date.Year, date.Month, 1);
+
+        private Button NavigationButton(string glyph, string description, int step)
+        {
+            var button = MakeButton(glyph);
+            button.FontSize = 22;
+            SemanticProperties.SetDescription(button, description);
+            button.Clicked += (_, _) =>
+            {
+                if (CanMove(step))
+                {
+                    _month = _month.AddMonths(step);
+                    UpdateMonth();
+                }
+            };
+            return button;
+        }
+
+        private bool CanMove(int step) => MonthIndex + step is >= 0 and < 9999 * 12;
+
+        private void SelectDate(DateTime date)
+        {
+            SelectedDate = date;
+            _month = FirstOfMonth(date);
+            UpdateMonth();
+        }
+
+        private void UpdateMonth()
+        {
+            var monthName = Russian.DateTimeFormat.GetMonthName(_month.Month);
+            var year = _month.Year.ToString("D4", CultureInfo.InvariantCulture);
+            _monthLabel.Text = $"{Russian.TextInfo.ToTitleCase(monthName)} {year}";
+            _selectionLabel.Text = $"Выбрано {Format(SelectedDate)}";
+            _previousYear.IsEnabled = CanMove(-12);
+            _previousMonth.IsEnabled = CanMove(-1);
+            _nextMonth.IsEnabled = CanMove(1);
+            _nextYear.IsEnabled = CanMove(12);
+
+            var offset = MonthOffset;
+            var dayCount = DateTime.DaysInMonth(_month.Year, _month.Month);
+            for (int index = 0; index < _days.Length; index++)
+            {
+                var day = _days[index];
+                var dayNumber = index - offset + 1;
+                day.IsVisible = dayNumber >= 1 && dayNumber <= dayCount;
+                if (!day.IsVisible)
+                    continue;
+
+                var date = _month.AddDays(dayNumber - 1);
+                var isSelected = date == SelectedDate;
+                var isToday = date == _today;
+                day.Text = dayNumber.ToString(CultureInfo.InvariantCulture);
+                day.FontAttributes = isSelected || isToday ? FontAttributes.Bold : FontAttributes.None;
+                day.BorderWidth = isToday && !isSelected ? 1 : 0;
+                day.SetDynamicResource(Button.BorderColorProperty, "AccentGreen");
+                day.SetDynamicResource(Button.BackgroundColorProperty, isSelected ? "ActionBg" : "SecondaryAction");
+                day.SetDynamicResource(Button.TextColorProperty, isSelected ? "ActionText" : "TextPrimary");
+
+                var description = date.ToString("d MMMM yyyy, dddd", Russian);
+                if (isToday)
+                    description += ", сегодня";
+                if (isSelected)
+                    description += ", выбрано";
+                SemanticProperties.SetDescription(day, description);
+            }
+        }
+
+        private static Button MakeButton(string text) => new()
+        {
+            Text = text,
+            FontSize = 14,
+            Padding = new Thickness(0),
+            MinimumWidthRequest = 0,
+            CornerRadius = 6,
+        };
     }
 }

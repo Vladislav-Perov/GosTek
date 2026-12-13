@@ -122,6 +122,19 @@ public class IconView : ContentView
             return;
         }
 
+        string? asset = Icon switch
+        {
+            "gostek-mark" => ThemeService.IsDark ? "gostek_mark.png" : "gostek_mark_light.png",
+            "house-filled" => "house_filled.png",
+            "draft-filled" => "draft_filled.png",
+            _ => null
+        };
+        if (asset is not null)
+        {
+            Content = new Image { Source = asset, WidthRequest = Size, HeightRequest = Size, Aspect = Aspect.AspectFit };
+            return;
+        }
+
         string strokeResource = string.IsNullOrWhiteSpace(IconColor) ? "TextPrimary" : IconColor;
         string? fillResource = Filled ? strokeResource : null;
 
