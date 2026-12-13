@@ -43,16 +43,36 @@ dotnet publish GosTek.csproj -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=
 
 Приложение для Android поддерживает версии от Android 10 (API 29) до Android 15 (API 35) с системными отступами Edge-to-Edge (`SafeAreaEdges`).
 
-### Релизная сборка APK с оптимизацией R8 и ILLink
-```powershell
-dotnet build GosTek.csproj -f net10.0-android -c Release -p:TreatWarningsAsErrors=true -warnaserror
-```
-Скомпилированный файл приложения:
-`bin\Release\net10.0-android\com.companyname.gostek-Signed.apk` (или `.apk` в `bin\Release\net10.0-android\`).
+### Подпись Release APK
 
-В текущей конфигурации APK подписан отладочным сертификатом. Этот пакет предназначен для внутренней приёмки. Для публичного выпуска используйте ключ команды, проверьте подпись готового APK и установите его поверх предыдущего публичного выпуска на тестовом устройстве. Если подписи различаются, сохраните данные установленной версии и проверяйте новый пакет отдельно.
+Для распространения используйте один и тот же ключ PKCS#12 с общим паролем для ключа и хранилища. На Windows ключ хранится вне проекта в `%LOCALAPPDATA%\GosTekSigning\release.p12`, псевдоним `gostek-release`. Пароль храните отдельно в менеджере паролей. Перед распространением скопируйте хранилище на отдельный зашифрованный носитель и сверьте хеши SHA-256 копии и оригинала. Не создавайте другой ключ при смене компьютера.
+
+Сборка в PowerShell 7. Запускайте в доверенной локальной среде без диагностических дампов MSBuild.
+
+```powershell
+$env:GOSTEK_KEYSTORE_PATH = Join-Path $env:LOCALAPPDATA 'GosTekSigning\release.p12'
+$env:GOSTEK_KEY_ALIAS = 'gostek-release'
+try {
+    $env:GOSTEK_SIGNING_PASSWORD = Read-Host 'Пароль ключа Android' -MaskInput
+    dotnet build GosTek.csproj -f net10.0-android -c Release -warnaserror
+    if ($LASTEXITCODE) { throw 'Сборка не завершена. Не используйте ранее созданные APK.' }
+} finally {
+    $env:GOSTEK_SIGNING_PASSWORD = $null
+}
+```
+
+Проверьте подпись утилитой из Android SDK Build Tools и сравните SHA-256 сертификата с отпечатком доверенной копии открытого сертификата `release.cer` в формате DER. Отпечаток ключа GosTek от 13.12.2026 — `f7fb00c9caf4890ddfdd6b4c2b1eeef0218c0ee57d75184a9332c1921607f8e4`.
+
+```powershell
+apksigner verify --verbose --print-certs bin\Release\net10.0-android\com.companyname.gostek-Signed.apk
+Get-FileHash (Join-Path $env:LOCALAPPDATA 'GosTekSigning\release.cer') -Algorithm SHA256
+```
+
+Для внутренней приёмки без ключа выполните `dotnet build GosTek.csproj -f net10.0-android -c Release -p:GosTekInternalApk=true`. Пакет с отладочной подписью попадёт в `bin\InternalAndroid\net10.0-android`. Не распространяйте его.
 
 ### Установка APK на устройство через ADB
+
+Применяйте команду ниже только для чистой установки на тестовое устройство или при совпадении подписей. APK из исходной папки сайта версии 0.45 (код 3) подписан Android Debug. Переход на новый ключ требует отдельной проверки переноса данных по задаче № 3. Не удаляйте существующее приложение с пользовательскими данными для обхода конфликта подписи.
 ```powershell
 adb install -r bin\Release\net10.0-android\com.companyname.gostek-Signed.apk
 ```

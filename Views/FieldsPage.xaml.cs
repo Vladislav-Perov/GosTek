@@ -68,9 +68,6 @@ public partial class FieldsPage : ContentPage
     private Dictionary<string, string> _values = new();
 
     private FieldUi? _generationField;
-    private string? _lastGeneratedText;
-    private string? _selectedRevision;
-    private string? _pendingDescription;
     private bool _consentDialogOpen;
     private bool _isChatMaximized;
     private double _originalChatHeight = 540;
@@ -212,10 +209,10 @@ public partial class FieldsPage : ContentPage
     {
         _chatRequestCts?.Cancel();
         _generationField = null;
-        _lastGeneratedText = null;
-        _selectedRevision = null;
-        _pendingDescription = null;
-        ChatMessagesStack.Children.Clear();
+        _chats.Clear();
+        _panel = new();
+        ChatHost.Content = null;
+        ChatInput.Text = string.Empty;
         _template = TemplateCatalog.Find(_templateId);
         _stage = DocumentStage.Edit;
         _showDocumentTab = false;
@@ -283,8 +280,9 @@ public partial class FieldsPage : ContentPage
         _previewIndex = 0;
         InvalidatePreview();
         ApplyLayout();
+        DraftStore.MarkActive(_template.Id);
 
-        if (!officialExtract)
+        if (!officialExtract && !DraftStore.Recovery.Contains(_template.Id))
             _ = AutoFillAsync();
     }
 
@@ -596,7 +594,7 @@ public partial class FieldsPage : ContentPage
                 ? SmartInputHelper.FormatDateForStorage(text)
                 : (text ?? "");
             if (!_isProgrammaticFilling && _template is { } template)
-                DraftStore.MarkEdited(template.Id);
+                DraftStore.MarkEdited(template.Id, draft);
             if (!IsEmpty(ui))
             {
                 FieldValidationHelper.Mark(ui.Box, ui.Error, false);
@@ -627,7 +625,8 @@ public partial class FieldsPage : ContentPage
             box.SetDynamicResource(VisualElement.BackgroundColorProperty, "FieldBg");
             SetInputFromProfileStyle(input, ui.IsFromProfile);
             input.SetDynamicResource(InputView.PlaceholderColorProperty, "TextSecondary");
-            FieldValidationHelper.Mark(ui.Box, ui.Error, IsMissingRequiredValue(ui));
+            if (field.TextGeneration is null || !ChatOverlay.IsVisible)
+                FieldValidationHelper.Mark(ui.Box, ui.Error, IsMissingRequiredValue(ui));
         };
 
         return ui;
@@ -840,6 +839,8 @@ public partial class FieldsPage : ContentPage
             return;
 
         int filled = FillFromProfile(profile, onlyEmpty: choice == 0);
+        if (filled > 0)
+            DraftStore.MarkEdited(template.Id, _values);
 
         ShowStatus(filled > 0
             ? $"Подставлено из профиля: {filled}"
@@ -1180,10 +1181,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var result = await ExportService.SaveDocxAsync(_template, _values, ExportName(), _formatting);
+            var templateId = _template.Id;
+            var exported = new Dictionary<string, string>(_values);
+            var result = await ExportService.SaveDocxAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
+            await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Success();
             Toast.Show("Документ Word сохранён", "file");
@@ -1203,10 +1207,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var result = await ExportService.SaveDocxAsync(_template, _values, ExportName(), _formatting);
+            var templateId = _template.Id;
+            var exported = new Dictionary<string, string>(_values);
+            var result = await ExportService.SaveDocxAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
+            await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Click();
             Toast.Show("Файл готов к отправке", "share");
@@ -1226,10 +1233,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var result = await ExportService.SavePdfAsync(_template, _values, ExportName(), _formatting);
+            var templateId = _template.Id;
+            var exported = new Dictionary<string, string>(_values);
+            var result = await ExportService.SavePdfAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
+            await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Success();
             Toast.Show("Документ PDF сохранён", "file");
@@ -1545,15 +1555,12 @@ public partial class FieldsPage : ContentPage
     private void OpenChat(FieldUi field)
     {
         HapticHelper.Click();
+        FieldValidationHelper.Mark(field.Box, field.Error, false);
         if (!ReferenceEquals(_generationField, field))
         {
             _chatRequestCts?.Cancel();
             _generationField = field;
-            _lastGeneratedText = null;
-            _selectedRevision = null;
-            _pendingDescription = null;
-            ChatInput.Text = string.Empty;
-            ChatMessagesStack.Children.Clear();
+            SelectChat(field);
         }
 
         ChatFieldLabel.Text = GetDisplayLabel(field.Field.Label);
@@ -1711,7 +1718,7 @@ public partial class FieldsPage : ContentPage
 
     private CancellationTokenSource? _chatRequestCts;
 
-    private void OnCancelChatRequestTapped(object? sender, TappedEventArgs e)
+    private void OnCancelChatRequestTapped(object? sender, EventArgs e)
     {
         HapticHelper.Click();
         _chatRequestCts?.Cancel();
@@ -1741,49 +1748,65 @@ public partial class FieldsPage : ContentPage
         // Предотвращаем закрытие шторки при клике на саму панель
     }
 
-    private async void OnChatInputCompleted(object? sender, EventArgs e)
+    private async void OnSendMessageTapped(object? sender, EventArgs e)
     {
         await SendChatMessageAsync();
     }
 
-    private async void OnSendMessageTapped(object? sender, TappedEventArgs e)
+    private async Task SendChatMessageAsync(ChatVariant? regenerate = null)
     {
-        await SendChatMessageAsync();
-    }
-
-    private async Task SendChatMessageAsync()
-    {
-        var draft = ChatInput.Text;
-        var message = draft?.Trim();
+        var panel = _panel;
+        var chat = panel.Chat;
+        var message = regenerate?.Request.Message ?? chat.Draft.Trim();
         var field = _generationField;
         if (string.IsNullOrWhiteSpace(message) || field?.Field.TextGeneration is not { } kind ||
             _chatRequestCts is not null || _consentDialogOpen)
             return;
 
-        var description = _pendingDescription is null
-            ? message : $"{_pendingDescription}\nУточнение: {message}";
+        if (regenerate is not null && (chat.Pending is not null || !string.IsNullOrWhiteSpace(chat.Draft)))
+        {
+            Toast.Show("Завершите текущий запрос перед повторной генерацией.", "alert");
+            return;
+        }
+        var prompt = regenerate?.Request ?? chat.Compose(IsRevisionRequest(message));
+        var description = prompt.Message;
         if (description.Length > TextGenerationService.MaxMessageLength)
         {
             AddErrorMessageBubble("Опишите ситуацию короче, чтобы отправить запрос.");
-            _pendingDescription = null;
             return;
         }
 
-        var previousText = _selectedRevision;
-        if (previousText is null && IsRevisionRequest(message))
-            previousText = _lastGeneratedText;
+        var previousText = prompt.PreviousText;
 
         var service = TextGenerationService.Instance;
-        TextGenerationService.PreparedRequest prepared;
+        TextGenerationService.PreparedRequest[] batch;
         _consentDialogOpen = true;
         try
         {
-            prepared = service.PrepareRequest(description, kind, previousText);
+            batch = Enumerable.Range(0, regenerate is null ? prompt.Options.Count : 1)
+                .Select(i => service.PrepareRequest(description, kind, previousText, prompt.Options, prompt.Index + i)).ToArray();
+            var prepared = batch[0];
+            if (GenerationQuality.Clarify(prepared.Payload) is { } clarification)
+            {
+                chat.Ask(prompt);
+                ChatInput.Text = string.Empty;
+                RefreshChatControls();
+                AddUserMessageBubble(message);
+                AddBotMessageBubble(clarification);
+                RevealReply(panel);
+                return;
+            }
             var firstUse = !SettingsService.TextGenerationConsentAccepted;
             var preview = "Проверьте текст перед отправкой. Маскирование может пропустить отдельные сведения.\n\n" +
                 $"Сообщение\n{prepared.Payload.Message}";
             if (prepared.Payload.PreviousText is { } revision)
                 preview += $"\n\nПредыдущий вариант\n{revision}";
+            if (batch.Length > 1)
+            {
+                preview = $"Запросов: {batch.Length}. Один и тот же текст будет отправлен для каждой формулировки. Ответы могут совпасть.\n\n" + preview;
+                foreach (var extra in batch.Skip(1))
+                    preview += $"\n\nСледующая задача{extra.Payload.Message[extra.Payload.OriginalMessage!.Length..]}";
+            }
 
             if (!await Dialogs.ConfirmAsync("Запрос к облачному помощнику", preview,
                 firstUse ? "Разрешить и отправить" : "Отправить", DialogKind.Info))
@@ -1796,6 +1819,7 @@ public partial class FieldsPage : ContentPage
         catch (AiAssistantException ex)
         {
             AddErrorMessageBubble(ex.Message);
+            RevealReply(panel);
             return;
         }
         finally
@@ -1805,50 +1829,69 @@ public partial class FieldsPage : ContentPage
 
         using var request = new CancellationTokenSource();
         _chatRequestCts = request;
-        ChatInput.Text = string.Empty;
+        ChatInput.IsReadOnly = true;
         AddUserMessageBubble(message);
+        RevealReply(panel);
         TypingIndicator.IsVisible = true;
         SendButton.IsEnabled = false;
+        View? replyAnchor = null;
         try
         {
-            var result = await service.SendPreparedAsync(prepared, request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
-                return;
-
-            if (result.Question is { } question)
+            var received = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < batch.Length; i++)
             {
-                _pendingDescription = description;
-                _selectedRevision = previousText;
-                AddBotMessageBubble(question);
-                return;
-            }
+                var result = await service.SendPreparedAsync(batch[i], request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
+                    return;
 
-            var text = result.Text!;
-            _pendingDescription = null;
-            _lastGeneratedText = text;
-            _selectedRevision = null;
-            ChatInput.Placeholder = "Опишите ситуацию или попросите изменить текст";
-            AddBotMessageBubble(text);
-            AddTextInsertionAction(field, text);
+                if (result.Question is { } question)
+                {
+                    chat.Ask(prompt);
+                    ChatInput.Text = string.Empty;
+                    AddBotMessageBubble(question);
+                    replyAnchor = null;
+                    return;
+                }
+
+                var text = result.Text!;
+                if (!received.Add(text)) continue;
+                var variant = chat.Add(prompt with { Index = prompt.Index + i }, text, regenerate);
+                ChatInput.Text = string.Empty;
+                var title = prompt.Options.IsComment ? "Комментарий" : "Вариант";
+                var anchor = ChatCaption($"Ліст · {title} {chat.Variants.Count}");
+                replyAnchor ??= anchor;
+                panel.Anchors.Add(anchor);
+                ChatMessagesStack.Add(anchor);
+                AddBotMessageBubble(text);
+                if (!prompt.Options.IsComment)
+                    AddTextInsertionAction(field, text);
+                AddVariantTools(variant);
+                RevealReply(panel, anchor);
+            }
+            if (received.Count < batch.Length)
+                AddBotMessageBubble("Совпадающие ответы показаны один раз.");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            replyAnchor = null;
+            if (ReferenceEquals(panel, _panel))
+                AddBotMessageBubble("Генерация остановлена.");
         }
         catch (AiAssistantException ex)
         {
+            replyAnchor = null;
             if (request.IsCancellationRequested || !ReferenceEquals(_generationField, field))
                 return;
             AddErrorMessageBubble(ex.Message);
-            if (string.IsNullOrWhiteSpace(ChatInput.Text))
-                ChatInput.Text = draft;
         }
         finally
         {
             _chatRequestCts = null;
             TypingIndicator.IsVisible = false;
-            SendButton.IsEnabled = true;
-            _ = ChatScrollView.ScrollToAsync(ChatMessagesStack, ScrollToPosition.End, true);
+            ChatInput.IsReadOnly = false;
+            RefreshChatControls();
+            RevealReply(panel, replyAnchor);
         }
     }
 
@@ -1859,14 +1902,14 @@ public partial class FieldsPage : ContentPage
 
     private void AddTextInsertionAction(FieldUi field, string text)
     {
-        var previousText = field.Input.Text;
-        var inserted = string.IsNullOrWhiteSpace(previousText);
-        if (inserted)
-            field.Input.Text = text;
+        // Даже корректный ответ сервера может содержать неподтверждённые факты.
+        string? previousText = null;
+        bool inserted = false;
+        string InsertLabel() => string.IsNullOrWhiteSpace(field.Input.Text) ? "Вставить текст" : "Заменить текст";
 
         var action = new Button
         {
-            Text = inserted ? "Отменить вставку" : "Заменить текст",
+            Text = InsertLabel(),
             HorizontalOptions = LayoutOptions.Start,
         };
         action.Clicked += async (_, _) =>
@@ -1875,11 +1918,18 @@ public partial class FieldsPage : ContentPage
                 return;
 
             var currentText = field.Input.Text;
+            if (inserted && string.Equals(currentText, text, StringComparison.Ordinal))
+            {
+                field.Input.Text = previousText;
+                inserted = false;
+                action.Text = InsertLabel();
+                return;
+            }
+
             if (inserted)
             {
-                if (string.Equals(currentText, text, StringComparison.Ordinal))
-                    field.Input.Text = previousText;
-                action.IsEnabled = false;
+                inserted = false;
+                action.Text = InsertLabel();
                 return;
             }
 
@@ -1909,9 +1959,8 @@ public partial class FieldsPage : ContentPage
             if (!ReferenceEquals(_generationField, field) || _chatRequestCts is not null)
                 return;
 
-            _selectedRevision = text;
-            _pendingDescription = null;
-            ChatInput.Placeholder = "Что изменить в этом варианте?";
+            _panel.Chat.Select(text);
+            RefreshChatControls();
             ChatInput.Focus();
         };
         ChatMessagesStack.Children.Add(new FlexLayout
@@ -1923,6 +1972,9 @@ public partial class FieldsPage : ContentPage
 
     private void AddUserMessageBubble(string text)
     {
+        var caption = ChatCaption("Вы");
+        caption.HorizontalOptions = LayoutOptions.End;
+        ChatMessagesStack.Add(caption);
         var label = new Label
         {
             Text = text,

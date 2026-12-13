@@ -35,6 +35,28 @@ public class GostDocxExporterTests : IDisposable
     }
 
     [Fact]
+    public void ScanKeepsSeparateLinesAndBlankParagraphInWord()
+    {
+        string path = Path.Combine(_testDir, "scan.docx");
+        GostDocxExporter.ExportToDocx(path, "GosTek 12345\r\nДокумент 67890\n\nАдрес получателя", new());
+        using var doc = WordprocessingDocument.Open(path, false);
+        var paragraphs = doc.MainDocumentPart!.Document.Body!.Elements<Paragraph>().Select(p => p.InnerText);
+        Assert.Equal(new[] { "GosTek 12345", "Документ 67890", "", "Адрес получателя" }, paragraphs);
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    public void PreviewSupportsPreservationAndJoining(string separator)
+    {
+        var text = "Первая строка" + separator + "продолжение";
+        Assert.Equal(2, UniversalDocumentParser.Parse(text, preserveLineBreaks: true).Count);
+        Assert.Equal("Первая строка продолжение", Assert.Single(
+            UniversalDocumentParser.Parse(text, preserveLineBreaks: false)).Text);
+    }
+
+    [Fact]
     public void ExportToDocx_CreatesValidFileWithGostProperties()
     {
         string filePath = Path.Combine(_testDir, "test_doc.docx");

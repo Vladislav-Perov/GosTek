@@ -332,7 +332,7 @@
                         </Border>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="Генерация текста"
+                            <Label Text="Ліст"
                                    FontSize="18"
                                    FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -384,8 +384,8 @@
                     <ScrollView Grid.Row="2"
                                 x:Name="ChatScrollView"
                                 Padding="20, 6, 20, 10"
-                                VerticalScrollBarVisibility="Never">
-                        <VerticalStackLayout x:Name="ChatMessagesStack" Spacing="12" />
+                                VerticalScrollBarVisibility="Default">
+                        <ContentView x:Name="ChatHost" />
                     </ScrollView>
 
                     <!-- Подвал: Индикатор набора + Поле ввода и кнопка отправить -->
@@ -408,20 +408,12 @@
                                                Color="{DynamicResource BrandGreen}"
                                                VerticalOptions="Center" />
                             <Label Grid.Column="1"
-                                   Text="ИИ анализирует поля документа..."
+                                   Text="Ліст готовит ответ…"
                                    FontSize="14"
                                    TextColor="{DynamicResource BrandGreen}"
                                    VerticalOptions="Center" />
-                            <Label Grid.Column="2"
-                                   Text="Отмена"
-                                   FontSize="14"
-                                   FontAttributes="Bold"
-                                   TextColor="{DynamicResource BadColor}"
-                                   VerticalOptions="Center">
-                                <Label.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnCancelChatRequestTapped" />
-                                </Label.GestureRecognizers>
-                            </Label>
+                            <Button Grid.Column="2" Text="Остановить" FontSize="14"
+                                    Clicked="OnCancelChatRequestTapped" />
                         </Grid>
 
                         <!-- Поле ввода + кнопка отправки -->
@@ -430,37 +422,38 @@
                                     Stroke="{DynamicResource CardStroke}"
                                     StrokeThickness="1"
                                     StrokeShape="RoundRectangle 16"
-                                    Padding="14, 0"
-                                    HeightRequest="46">
-                                <Entry x:Name="ChatInput"
-                                       Placeholder="Опишите ситуацию или попросите изменить текст"
+                                    Padding="8, 0">
+                                <Editor x:Name="ChatInput"
+                                       Placeholder="Опишите ситуацию"
+                                       SemanticProperties.Description="Запрос для Ліста"
+                                       AutoSize="TextChanges" MinimumHeightRequest="46" MaximumHeightRequest="120"
                                        MaxLength="4000"
                                        PlaceholderColor="{DynamicResource TextSecondary}"
                                        TextColor="{DynamicResource TextPrimary}"
                                        BackgroundColor="Transparent"
                                        FontSize="15"
-                                       VerticalOptions="Center"
-                                       Completed="OnChatInputCompleted" />
+                                       TextChanged="OnChatInputChanged"
+                                       HandlerChanged="OnChatInputHandlerChanged"
+                                       HandlerChanging="OnChatInputHandlerChanging" />
                             </Border>
 
-                            <Border x:Name="SendButton"
-                                    Grid.Column="1"
-                                    StyleClass="HoverGreen"
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 16"
-                                    WidthRequest="46"
-                                    HeightRequest="46"
-                                    BackgroundColor="{DynamicResource ActionBg}"
-                                    VerticalOptions="Center">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnSendMessageTapped" />
-                                </Border.GestureRecognizers>
-                                <vctrl:IconView Icon="send"
-                                                IconColor="ActionText"
-                                                Size="22"
-                                                HorizontalOptions="Center"
-                                                VerticalOptions="Center" />
-                            </Border>
+                            <Button x:Name="SendButton" Grid.Column="1" Text="Отправить"
+                                    FontSize="14" Padding="12,0" HeightRequest="46" CornerRadius="14"
+                                    BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}"
+                                    VerticalOptions="End" Clicked="OnSendMessageTapped" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <FlexLayout Wrap="Wrap">
+                                <Button x:Name="ChatOptionsButton" Text="Параметры" FontSize="13"
+                                        Padding="10,4" Margin="0,0,6,0" Clicked="OnChatOptionsClicked" />
+                                <Button x:Name="ChatHistoryButton" Text="Варианты" IsVisible="False"
+                                        FontSize="13" Padding="10,4" Margin="0,0,6,0"
+                                        Clicked="OnChatHistoryClicked" />
+                                <Button x:Name="ChatResetButton" Text="Новый запрос" IsVisible="False"
+                                        FontSize="13" Padding="10,4" Clicked="OnChatResetClicked" />
+                            </FlexLayout>
+                            <Label x:Name="ChatCounter" Grid.Column="1" FontSize="12"
+                                   VerticalOptions="Center" TextColor="{DynamicResource TextSecondary}" />
                         </Grid>
                     </VerticalStackLayout>
                 </Grid>

@@ -382,10 +382,11 @@ public partial class TemplatesPage : ContentPage
         await NavigateToFormAsync(item);
     }
 
-    private static Task NavigateToFormAsync(TemplateItem item)
+    private static async Task NavigateToFormAsync(TemplateItem item)
     {
+        await DraftStore.Recovery.LoadAsync();
         AddRecent(item.Id);
-        return Shell.Current.GoToAsync($"FieldsPage?id={item.Id}");
+        await Shell.Current.GoToAsync($"FieldsPage?id={item.Id}");
     }
 
     // ===== Недавние (хранятся в Preferences) =====

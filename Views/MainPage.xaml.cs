@@ -29,6 +29,7 @@ public partial class MainPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await DraftStore.Recovery.LoadAsync();
         RefreshDraft();
         await Task.Run(TemplateCatalog.Refresh);
         RefreshDraft();

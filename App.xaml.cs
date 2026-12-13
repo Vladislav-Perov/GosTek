@@ -12,6 +12,8 @@ namespace GosTek
         public App()
         {
             InitializeComponent();
+            Models.DraftStore.Recovery.StorageFailed += () =>
+                Views.Controls.Toast.Show("Хранилище черновиков недоступно. Сохраните документ перед выходом.", "alert", 6000);
             ThemeService.Init();
             _ = GosTek.Services.TemplateSeeder.EnsureDefaultTemplatesAsync();
             _ = Task.Run(() => FileSaveService.ClearTemp());
@@ -43,14 +45,53 @@ namespace GosTek
             {
                 ThemeService.ApplyPlatformTheme(window);
                 (window.Page as AppShell)?.HookGlobalEscape();
+                if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window native)
+                    ProtectDraftsOnClose(native);
             };
 #endif
             return window;
         }
 
+#if WINDOWS
+        private static void ProtectDraftsOnClose(Microsoft.UI.Xaml.Window native)
+        {
+            bool asking = false;
+            bool confirmed = false;
+            var recovery = Models.DraftStore.Recovery;
+            native.AppWindow.Closing += async (_, args) =>
+            {
+                if (confirmed || !recovery.HasSessionChanges)
+                    return;
+                args.Cancel = true;
+                if (asking)
+                    return;
+                asking = true;
+                try
+                {
+                    var saved = await recovery.FlushAsync();
+                    var close = await Views.Dialogs.ConfirmAsync(
+                        saved ? "Закрыть GosTek?" : "Черновик не сохранён",
+                        saved ? "Есть изменения, не сохранённые в документ. Черновики защищены и будут доступны при следующем запуске."
+                              : "Хранилище недоступно. Если выйти сейчас, последние изменения будут потеряны.",
+                        saved ? "Закрыть" : "Выйти без сохранения", cancel: "Продолжить работу", danger: !saved);
+                    if (close)
+                    {
+                        confirmed = true;
+                        native.DispatcherQueue.TryEnqueue(() => native.Close());
+                    }
+                }
+                finally
+                {
+                    asking = false;
+                }
+            };
+        }
+#endif
+
         protected override void OnSleep()
         {
             base.OnSleep();
+            _ = Models.DraftStore.Recovery.FlushAsync();
             // При сворачивании приложения (особенно на Android) закрываем модальные оверлеи
             Views.SettingsOverlay.Dismiss();
         }

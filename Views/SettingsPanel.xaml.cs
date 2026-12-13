@@ -365,7 +365,7 @@ public partial class SettingsPanel : ContentView
 
         try {
             ProfileStorage.Clear();
-            DraftStore.Clear();
+            await DraftStore.ClearAsync();
             TemplatesPage.ClearRecent();
             FileSaveService.ClearTemp();
 

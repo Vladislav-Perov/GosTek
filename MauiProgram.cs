@@ -94,6 +94,10 @@ namespace GosTek
             {
                 events.AddWindows(windows => windows.OnWindowCreated(window =>
                 {
+                    var iconPath = Path.Combine(AppContext.BaseDirectory, "appicon.ico");
+                    if (File.Exists(iconPath))
+                        window.AppWindow.SetIcon(iconPath);
+
                     Platforms.Windows.WindowSizing.EnforceMinSize(window);
                     ThemeService.ApplyTitleBarTheme(window);
                 }));

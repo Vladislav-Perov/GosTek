@@ -26,7 +26,8 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         string message, TextGenerationKind kind, string? previousText, CancellationToken cancellationToken = default) =>
         await SendPreparedAsync(PrepareRequest(message, kind, previousText), cancellationToken);
 
-    internal PreparedRequest PrepareRequest(string message, TextGenerationKind kind, string? previousText)
+    internal PreparedRequest PrepareRequest(string message, TextGenerationKind kind, string? previousText,
+        WritingOptions? options = null, int index = 0)
     {
         if (endpoint is null || endpoint.Scheme != Uri.UriSchemeHttps)
             throw new AiAssistantException("Сервер генерации пока не настроен. Поле можно заполнить вручную.");
@@ -48,16 +49,21 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
 
         if (suspicious.Count > 0 && !PrivacyMasker.MaskAmbiguousSilent)
             throw new AiAssistantException("Уберите имена из запроса или включите автоматическую маскировку в настройках.");
+        var source = safeMessage;
+        safeMessage += options?.Instructions(index);
         if (safeMessage.Length > MaxMessageLength || safePrevious?.Length > MaxPreviousTextLength)
             throw new AiAssistantException("Сократите запрос и попробуйте ещё раз.");
 
         return new PreparedRequest(new GenerationRequest(
-            safeMessage, kind == TextGenerationKind.Explanation ? "explanation" : "document_text", safePrevious), replacements);
+            safeMessage, kind == TextGenerationKind.Explanation ? "explanation" : "document_text", safePrevious)
+            { OriginalMessage = source, Mode = options?.Mode ?? WritingMode.Compose }, replacements);
     }
 
     internal async Task<TextGenerationResult> SendPreparedAsync(PreparedRequest request, CancellationToken cancellationToken)
     {
-
+        cancellationToken.ThrowIfCancellationRequested();
+        if (GenerationQuality.Clarify(request.Payload) is { } clarification)
+            return new(null, clarification);
         try
         {
             var payload = JsonSerializer.SerializeToUtf8Bytes(request.Payload, TextGenerationJsonContext.Default.GenerationRequest);
@@ -74,7 +80,13 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
                 text?.Length > MaxPreviousTextLength || question?.Length > 500)
                 throw new AiAssistantException("Сервис вернул некорректный ответ. Попробуйте ещё раз.");
 
-            return new TextGenerationResult(Restore(text, request.Replacements), Restore(question, request.Replacements));
+            if (text is not null)
+                GenerationQuality.Validate(request.Payload, text);
+            return new TextGenerationResult(Restore(text, request), Restore(question, request));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw new AiAssistantException("Не удалось проверить ответ. Попробуйте сократить запрос.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -109,12 +121,20 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             : $"{message} HTTP {(int)status}.";
     }
 
-    private static string? Restore(string? value, Dictionary<string, string> replacements)
+    private static string? Restore(string? value, PreparedRequest request)
     {
         if (string.IsNullOrEmpty(value))
             return null;
-        return Regex.Replace(value, @"\[[\p{L}]+_\d+\]", match =>
-            replacements.TryGetValue(match.Value, out var original) ? original : match.Value);
+        return Regex.Replace(value, @"\[[^\[\]\r\n]+\]", match =>
+        {
+            if (request.Replacements.TryGetValue(match.Value, out var original))
+                return original;
+            if (request.Payload.Message.Contains(match.Value, StringComparison.Ordinal) ||
+                request.Payload.PreviousText?.Contains(match.Value, StringComparison.Ordinal) == true)
+                return match.Value;
+            throw new AiAssistantException(
+                "В ответе появились новые обозначения в квадратных скобках. Уточните запрос и повторите попытку.");
+        });
     }
 
     private static HttpClient CreateClient()
@@ -179,7 +199,11 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
 internal sealed record GenerationRequest(
     string Message,
     string Kind,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousText);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousText)
+{
+    [JsonIgnore] public string? OriginalMessage { get; init; }
+    [JsonIgnore] public WritingMode Mode { get; init; }
+}
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(GenerationRequest))]
