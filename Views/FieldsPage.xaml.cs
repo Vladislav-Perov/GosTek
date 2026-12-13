@@ -283,8 +283,9 @@ public partial class FieldsPage : ContentPage
         _previewIndex = 0;
         InvalidatePreview();
         ApplyLayout();
+        DraftStore.MarkActive(_template.Id);
 
-        if (!officialExtract)
+        if (!officialExtract && !DraftStore.Recovery.Contains(_template.Id))
             _ = AutoFillAsync();
     }
 
@@ -596,7 +597,7 @@ public partial class FieldsPage : ContentPage
                 ? SmartInputHelper.FormatDateForStorage(text)
                 : (text ?? "");
             if (!_isProgrammaticFilling && _template is { } template)
-                DraftStore.MarkEdited(template.Id);
+                DraftStore.MarkEdited(template.Id, draft);
             if (!IsEmpty(ui))
             {
                 FieldValidationHelper.Mark(ui.Box, ui.Error, false);
@@ -840,6 +841,8 @@ public partial class FieldsPage : ContentPage
             return;
 
         int filled = FillFromProfile(profile, onlyEmpty: choice == 0);
+        if (filled > 0)
+            DraftStore.MarkEdited(template.Id, _values);
 
         ShowStatus(filled > 0
             ? $"Подставлено из профиля: {filled}"
@@ -1180,10 +1183,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var result = await ExportService.SaveDocxAsync(_template, _values, ExportName(), _formatting);
+            var templateId = _template.Id;
+            var exported = new Dictionary<string, string>(_values);
+            var result = await ExportService.SaveDocxAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
+            await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Success();
             Toast.Show("Документ Word сохранён", "file");
@@ -1203,10 +1209,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var result = await ExportService.SaveDocxAsync(_template, _values, ExportName(), _formatting);
+            var templateId = _template.Id;
+            var exported = new Dictionary<string, string>(_values);
+            var result = await ExportService.SaveDocxAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
+            await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Click();
             Toast.Show("Файл готов к отправке", "share");
@@ -1226,10 +1235,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var result = await ExportService.SavePdfAsync(_template, _values, ExportName(), _formatting);
+            var templateId = _template.Id;
+            var exported = new Dictionary<string, string>(_values);
+            var result = await ExportService.SavePdfAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
+            await DraftStore.Recovery.ExportedAsync(templateId, exported);
             CloseExport();
             HapticHelper.Success();
             Toast.Show("Документ PDF сохранён", "file");

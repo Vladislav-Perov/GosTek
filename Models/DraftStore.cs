@@ -1,21 +1,24 @@
-/*
- * ==============================================================================
- * НАЗНАЧЕНИЕ: Потокобезопасное хранение временных черновиков заполнения полей шаблонов в памяти сессии
- * СОДЕРЖИМОЕ: DraftStore
- * ЗАВИСИМОСТИ: System.Collections.Concurrent
- * ==============================================================================
- */
 namespace GosTek.Models;
 
 /// <summary>
-/// Введённые значения полей, пока приложение открыто. Только в памяти:
-/// там паспорт и адрес, на диск без шифрования их класть не стоит.
-/// Предпросмотр и экспорт читают отсюда.
+/// Рабочие значения доступны на UI-потоке. Для восстановления сохраняются
+/// только формы, в которых пользователь редактировал поля.
 /// </summary>
 public static class DraftStore
 {
     private static readonly Dictionary<string, Dictionary<string, string>> Data = new();
-    public static string? LatestTemplateId { get; private set; }
+    private const string Key = "form_drafts_v1";
+    public static DraftRecovery Recovery { get; } = new(
+        () => SecureStorage.Default.GetAsync(Key),
+        async json =>
+        {
+            if (json is not null)
+                await SecureStorage.Default.SetAsync(Key, json);
+            else if (!SecureStorage.Default.Remove(Key) && await SecureStorage.Default.GetAsync(Key) is not null)
+                throw new IOException("Не удалось удалить черновики.");
+        });
+    private static string? _active;
+    public static string? LatestTemplateId => Recovery.LatestId ?? _active;
 
     /// <summary>Распознанный текст из сканера для переноса в шаблон документа.</summary>
     public static string? PendingOcrText { get; set; }
@@ -23,18 +26,28 @@ public static class DraftStore
     public static Dictionary<string, string> For(string templateId)
     {
         if (!Data.TryGetValue(templateId, out var draft))
-            Data[templateId] = draft = new Dictionary<string, string>();
+            Data[templateId] = draft = Recovery.Restore(templateId) ?? new();
 
         return draft;
     }
 
-    public static void MarkEdited(string templateId) => LatestTemplateId = templateId;
+    public static void MarkActive(string templateId) => _active = templateId;
+
+    public static void MarkEdited(string templateId, Dictionary<string, string> fields)
+    {
+        if (!Data.TryGetValue(templateId, out var current) || !ReferenceEquals(current, fields))
+            return;
+        MarkActive(templateId);
+        Recovery.Edit(templateId, fields);
+    }
 
     /// <summary>Забыть все введённые значения (кнопка «Удалить все данные»).</summary>
-    public static void Clear()
+    public static async Task ClearAsync()
     {
         Data.Clear();
-        LatestTemplateId = null;
+        _active = null;
         PendingOcrText = null;
+        if (!await Recovery.ClearAsync())
+            throw new IOException("Не удалось удалить защищённую копию черновиков. Повторите очистку.");
     }
 }
