@@ -139,8 +139,10 @@ public partial class FieldsPage
         ChatCounter.SetDynamicResource(Label.TextColorProperty, chat.Remaining < 0 ? "BadColor" : "TextSecondary");
         ChatHistoryButton.IsVisible = chat.Variants.Count > 0;
         ChatHistoryButton.Text = $"Варианты ({chat.Variants.Count})";
-        ChatResetButton.IsVisible = chat.Pending is not null || chat.Selected is not null;
-        SendButton.IsEnabled = _chatRequestCts is null && chat.Remaining >= 0 && !string.IsNullOrWhiteSpace(chat.Draft);
+        ChatResetButton.IsVisible = chat.Pending is not null || chat.Selected is not null || chat.Failed is not null;
+        SendButton.Text = chat.Failed is null ? "Отправить" : "Повторить";
+        SendButton.IsEnabled = _chatRequestCts is null && (chat.Failed is not null ||
+            (chat.Remaining >= 0 && !string.IsNullOrWhiteSpace(chat.Draft)));
     }
 
     private void OnChatInputChanged(object? sender, TextChangedEventArgs e)

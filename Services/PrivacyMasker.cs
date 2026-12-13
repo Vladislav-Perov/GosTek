@@ -81,6 +81,16 @@ public static class PrivacyMasker
         @"(?:[\s,]+(?:кв\.|квартира|оф\.|офис)\s*[0-9]+)*",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    private static readonly Regex CompactAddress = new(
+        @"\b(?:ул\.|улица\b|вул\.|вуліца\b|пр-т\b|проспект\b|праспект\b|пер\.|переулок\b|мкр\.|микрорайон\b|завулак\b)[ \t]*" +
+        @"[\p{L}\d'’.-]+(?:[ \t]+[\p{L}\d'’.-]+){0,4}?[ \t]*,?[ \t]+(?:(?:дом|д\.|буд\.)[ \t]*)?\d{1,4}[\p{L}]?(?:[/-]\d{1,4}){0,2}" +
+        @"(?:[ \t,]+(?:корпус|корп\.|к\.|кв\.|квартира|кватэра|оф\.|офис)[ \t]*\d{1,5}[\p{L}]?){0,3}\b",
+        RegexOptions.IgnoreCase | RegexOptions.NonBacktracking);
+    private const string Surname = @"[А-ЯЁІЎ][а-яёіў'’]+(?:-[А-ЯЁІЎ][а-яёіў'’]+)?";
+    private const string Initials = @"[А-ЯЁІЎ]\.[ \t]*[А-ЯЁІЎ]\.";
+    private static readonly Regex NameWithInitials = new(
+        $@"\b(?:{Surname}[ \t]+{Initials}|{Initials}[ \t]*{Surname}\b)", RegexOptions.NonBacktracking);
+
     // 7. ФИО с характерными отчествами ВО ВСЕХ ПАДЕЖАХ (И.п., Р.п., Д.п., В.п., Т.п., П.п.)
     //    Иванов Иван Иванович, Иванова Ивана Ивановича, Иванову Ивану Ивановичу,
     //    Ивановым Иваном Ивановичем, Петровой Анне Сергеевне, Сидоровой Анной Васильевной
@@ -90,7 +100,7 @@ public static class PrivacyMasker
 
     // 8. Общие ФИО (три последовательных слова с заглавной буквы)
     private static readonly Regex FullNameGeneralPattern = new(
-        @"\b[А-ЯЁ][а-яё]+(?:-[А-ЯЁа-яё][а-яё]+)?\s+[А-ЯЁ][а-яё]+(?:-[А-ЯЁа-яё][а-яё]+)?\s+[А-ЯЁ][а-яё]+\b",
+        $@"\b{Surname}\s+{Surname}\s+{Surname}\b",
         RegexOptions.Compiled);
 
     // 9. Популярные имена и их падежные основы для выявления подозрительных одиночных имён без фамилии
@@ -341,7 +351,7 @@ public static class PrivacyMasker
         });
 
         // Шаг 7. Маскируем белорусские адреса (г. Минск, обл., р-н, ул., пр-т, д., кв.)
-        result = BelarusAddressPattern.Replace(result, match =>
+        string HideAddress(Match match)
         {
             if (match.Length < 6)
                 return match.Value;
@@ -352,23 +362,13 @@ public static class PrivacyMasker
             if (!values.ContainsKey(MaskAddress))
                 values[MaskAddress] = match.Value;
             return ph;
-        });
-
-        result = StreetAddressPattern.Replace(result, match =>
-        {
-            if (match.Length < 6)
-                return match.Value;
-
-            var ph = GetPlaceholder("АДРЕС", ref addressCount);
-            if (!values.ContainsKey(ph))
-                values[ph] = match.Value;
-            if (!values.ContainsKey(MaskAddress))
-                values[MaskAddress] = match.Value;
-            return ph;
-        });
+        }
+        result = CompactAddress.Replace(result, HideAddress);
+        result = BelarusAddressPattern.Replace(result, HideAddress);
+        result = StreetAddressPattern.Replace(result, HideAddress);
 
         // Шаг 8. Маскируем ФИО с характерными отчествами ВО ВСЕХ ПАДЕЖАХ
-        result = FullNameWithPatronymicPattern.Replace(result, match =>
+        string HideName(Match match)
         {
             var ph = GetPlaceholder("ФИО", ref fioCount);
             if (!values.ContainsKey(ph))
@@ -376,18 +376,10 @@ public static class PrivacyMasker
             if (!values.ContainsKey(MaskFullName))
                 values[MaskFullName] = match.Value;
             return ph;
-        });
-
-        // Шаг 9. Маскируем любые оставшиеся три слова с заглавной буквы
-        result = FullNameGeneralPattern.Replace(result, match =>
-        {
-            var ph = GetPlaceholder("ФИО", ref fioCount);
-            if (!values.ContainsKey(ph))
-                values[ph] = match.Value;
-            if (!values.ContainsKey(MaskFullName))
-                values[MaskFullName] = match.Value;
-            return ph;
-        });
+        }
+        result = NameWithInitials.Replace(result, HideName);
+        result = FullNameWithPatronymicPattern.Replace(result, HideName);
+        result = FullNameGeneralPattern.Replace(result, HideName);
 
         // Шаг 10. Адаптивный нечеткий поиск по профилю пользователя (Левенштейн)
         if (profile != null)

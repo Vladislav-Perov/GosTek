@@ -38,7 +38,12 @@ export default {
       }) },
     ];
     const signal = AbortSignal.timeout(env.AI ? 6000 : 12000);
-    const fallback = () => generateWithWorkersAi(env, messages, requestId, payload);
+    const fallback = async () => {
+      if (request.signal.aborted) return error(408, "cancelled");
+      if (env.FALLBACK_LIMIT && !(await env.FALLBACK_LIMIT.limit({ key: ip })).success)
+        return error(429, "fallback_limit", { "Retry-After": "60" });
+      return generateWithWorkersAi(env, messages, requestId, payload);
+    };
     if (!env.GROQ_API_KEY) return fallback();
     try {
       const response = await fetch(groqUrl, {
@@ -79,7 +84,7 @@ export default {
         return env.AI ? fallback() : error(502, "invalid_output");
       }
 
-      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      return successResponse(result, "primary");
     } catch {
       console.warn(JSON.stringify({ requestId, category: signal.aborted ? "timeout" : "provider_error" }));
       return env.AI ? fallback()
@@ -115,7 +120,7 @@ async function generateWithWorkersAi(env, messages, requestId, payload) {
     const result = normalizeResult(raw, payload);
     if (result) {
       console.info(JSON.stringify({ requestId, category: "fallback_success" }));
-      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      return successResponse(result, "fallback");
     }
     return error(502, "invalid_output");
   } catch {
@@ -125,6 +130,10 @@ async function generateWithWorkersAi(env, messages, requestId, payload) {
   }
   console.warn(JSON.stringify({ requestId, category: "fallback_failed" }));
   return error(503, "provider_unavailable");
+}
+
+function successResponse(result, provider) {
+  return Response.json(result, { headers: { "Cache-Control": "no-store", "X-GosTek-Provider": provider } });
 }
 
 function error(status, code, headers = {}) {

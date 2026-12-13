@@ -1757,7 +1757,8 @@ public partial class FieldsPage : ContentPage
     {
         var panel = _panel;
         var chat = panel.Chat;
-        var message = regenerate?.Request.Message ?? chat.Draft.Trim();
+        var repeat = regenerate?.Request ?? chat.Failed;
+        var message = repeat?.Message ?? chat.Draft.Trim();
         var field = _generationField;
         if (string.IsNullOrWhiteSpace(message) || field?.Field.TextGeneration is not { } kind ||
             _chatRequestCts is not null || _consentDialogOpen)
@@ -1768,7 +1769,7 @@ public partial class FieldsPage : ContentPage
             Toast.Show("Завершите текущий запрос перед повторной генерацией.", "alert");
             return;
         }
-        var prompt = regenerate?.Request ?? chat.Compose(IsRevisionRequest(message));
+        var prompt = repeat ?? chat.Compose(IsRevisionRequest(message));
         var description = prompt.Message;
         if (description.Length > TextGenerationService.MaxMessageLength)
         {
@@ -1783,7 +1784,7 @@ public partial class FieldsPage : ContentPage
         _consentDialogOpen = true;
         try
         {
-            batch = Enumerable.Range(0, regenerate is null ? prompt.Options.Count : 1)
+            batch = Enumerable.Range(0, repeat is null ? prompt.Options.Count : 1)
                 .Select(i => service.PrepareRequest(description, kind, previousText, prompt.Options, prompt.Index + i)).ToArray();
             var prepared = batch[0];
             if (GenerationQuality.Clarify(prepared.Payload) is { } clarification)
@@ -1808,6 +1809,8 @@ public partial class FieldsPage : ContentPage
                     preview += $"\n\nСледующая задача{extra.Payload.Message[extra.Payload.OriginalMessage!.Length..]}";
             }
 
+            var available = service.AvailableFor(batch.Length);
+            preview = $"Лимит приложения за минуту: доступно {available} из {GenerationQuota.Limit}. Будет отправлено до {batch.Length}.\n\n" + preview;
             if (!await Dialogs.ConfirmAsync("Запрос к облачному помощнику", preview,
                 firstUse ? "Разрешить и отправить" : "Отправить", DialogKind.Info))
                 return;
@@ -1835,11 +1838,13 @@ public partial class FieldsPage : ContentPage
         TypingIndicator.IsVisible = true;
         SendButton.IsEnabled = false;
         View? replyAnchor = null;
+        var current = 0;
         try
         {
             var received = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < batch.Length; i++)
             {
+                current = i;
                 var result = await service.SendPreparedAsync(batch[i], request.Token);
                 request.Token.ThrowIfCancellationRequested();
                 if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
@@ -1883,6 +1888,12 @@ public partial class FieldsPage : ContentPage
             replyAnchor = null;
             if (request.IsCancellationRequested || !ReferenceEquals(_generationField, field))
                 return;
+            if (ex is GenerationUnavailableException)
+            {
+                chat.RememberFailure(prompt, current);
+                AddErrorMessageBubble(ex.Message + " Можно повторить только этот запрос. Предыдущая отправка могла быть учтена.");
+                return;
+            }
             AddErrorMessageBubble(ex.Message);
         }
         finally
