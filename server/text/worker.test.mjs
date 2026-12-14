@@ -4,8 +4,29 @@ import worker from "./worker.js";
 
 const env = { GROQ_API_KEY: "test-key", GENERATION_LIMIT: { limit: async () => ({ success: true }) } };
 
+for (const allowed of [1, 2]) {
+  test("connection loss respects provider attempt budget " + allowed, async t => {
+    let attempts = 0, backups = 0;
+    const upstream = t.mock.method(globalThis, "fetch", async () => { throw new TypeError("offline"); });
+    const bindings = {
+      ...env,
+      GENERATION_LIMIT: { limit: async () => ({ success: ++attempts <= allowed }) },
+      AI: { run: async () => {
+        backups++;
+        return { response: { text: "Я опоздал из-за автобуса.", question: "" } };
+      } },
+    };
+    const response = await worker.fetch(request({ kind: "explanation", message: "Опоздал из-за автобуса" }), bindings);
+    assert.equal(upstream.mock.callCount(), 1);
+    assert.equal(attempts, 2);
+    assert.equal(backups, allowed - 1);
+    assert.equal(response.status, allowed === 1 ? 429 : 200);
+    if (allowed === 1) assert.equal(response.headers.get("Retry-After"), "60");
+  });
+}
+
 test("writing task reaches the provider with Belarusian and comment instructions", async t => {
-  const message = "Умовы сустрэчы.\n\nЗадача Ліста. Правер лагічныя супярэчнасці.";
+  const message = "Умовы сустрэчы.\n\nЗадача Гостіка. Правер лагічныя супярэчнасці.";
   let messages;
   mockProvider(t, { text: "Яўных супярэчнасцей няма.", question: null }, data => { messages = data.messages; });
   const response = await worker.fetch(request({ kind: "document_text", message }), env);
