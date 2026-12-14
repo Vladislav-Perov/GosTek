@@ -44,4 +44,28 @@ public class RecentDocumentsTests
         await history.RecordAsync("test.pdf");
         Assert.Equal("test.pdf", Assert.Single(await history.LoadAsync()).Name);
     }
+
+    [Fact]
+    public async Task NewExportsKeepDistinctLocationsAndUpgradeNameOnlyEntries()
+    {
+        var storage = new Storage { Value = """[{"Name":"form.docx","SavedAt":"2026-12-14T10:00:00+00:00"}]""" };
+        var history = new RecentDocuments(storage);
+        Assert.False(Assert.Single(await history.LoadAsync()).CanOpen);
+
+        await history.RecordAsync(@"C:\First\form.docx", @"C:\First\form.docx");
+        await history.RecordAsync(@"D:\Second\form.docx", @"D:\Second\form.docx");
+        await history.RecordAsync(@"C:\First\form.docx", @"c:\first\form.docx");
+        await history.RecordAsync(@"C:\First\package.zip", @"C:\First\package.zip");
+
+        var items = await new RecentDocuments(storage).LoadAsync();
+        Assert.Equal([null, @"c:\first\form.docx", @"D:\Second\form.docx"], items.Select(x => x.OpenPath));
+        Assert.Equal(["package.zip", "form.docx", "form.docx"], items.Select(x => x.Name));
+    }
+
+    [Theory]
+    [InlineData("relative.docx")]
+    [InlineData(@"C:\Exports\launch.exe")]
+    [InlineData("https://example.invalid/document.pdf")]
+    public void UnsupportedPathsCannotBeOpened(string path) =>
+        Assert.False(new RecentDocument("document.pdf", DateTimeOffset.UtcNow, path).CanOpen);
 }

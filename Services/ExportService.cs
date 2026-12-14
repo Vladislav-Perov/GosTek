@@ -68,14 +68,14 @@ public static class ExportService
             else fileName = FileSaveService.FreeName(fileName);
         }
         var result = save(fileName, overwrite);
-        await RecentDocuments.Default.RecordAsync(result.Location);
+        await RecentDocuments.Default.RecordAsync(result.Location, OperatingSystem.IsWindows() ? result.FilePath : null);
         return result;
     }
 
     public static Task ShareFileAsync(string path)
         => Share.Default.RequestAsync(new ShareFileRequest { Title = "Документ", File = new ShareFile(path) });
 
-    public static Task OpenFileAsync(string path)
+    public static Task<bool> OpenFileAsync(string path)
         => Launcher.Default.OpenAsync(new OpenFileRequest("Документ", new ReadOnlyFile(path)));
 
     public static Task RevealFileInExplorerAsync(string path)

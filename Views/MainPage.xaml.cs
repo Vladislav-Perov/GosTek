@@ -102,6 +102,34 @@ public partial class MainPage : ContentPage, IQueryAttributable
             await OpenSectionAsync("//TemplatesPage");
     }
 
+    private async void OnOpenRecentClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { IsEnabled: true, CommandParameter: RecentDocument { OpenPath: { } path } } button)
+            return;
+
+        button.IsEnabled = false;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                await Dialogs.AlertAsync("Документ недоступен", "Файл мог быть удалён или перемещён.", DialogKind.Warning);
+                return;
+            }
+
+            if (!await ExportService.OpenFileAsync(path))
+                await Dialogs.AlertAsync("Не удалось открыть документ", "Проверьте, назначено ли приложение для этого типа файлов.", DialogKind.Warning);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning("Recent document open: {0}", ex.GetType().Name);
+            await Dialogs.AlertAsync("Не удалось открыть документ", "Проверьте доступ к файлу и попробуйте ещё раз.", DialogKind.Warning);
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
     private async void OnDashboardHelpRequested(object? sender, EventArgs e)
     {
         if (_recentDraft is not { } draft)

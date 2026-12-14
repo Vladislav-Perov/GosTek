@@ -110,11 +110,17 @@
                         <VerticalStackLayout x:Name="RecentRows" Spacing="12">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="services:RecentDocument">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                                         <Label Text="{Binding Name}" FontSize="14" LineBreakMode="MiddleTruncation"
+                                               VerticalOptions="Center"
                                                TextColor="{DynamicResource TextPrimary}" />
                                         <Label Grid.Column="1" Text="{Binding LocalTime}" FontSize="13"
+                                               VerticalOptions="Center"
                                                TextColor="{DynamicResource TextSecondary}" />
+                                        <Button Grid.Column="2" Text="Открыть" FontSize="13"
+                                                IsVisible="{Binding CanOpen}" CommandParameter="{Binding .}"
+                                                Clicked="OnOpenRecentClicked"
+                                                SemanticProperties.Description="{Binding Name, StringFormat='Открыть {0}'}" />
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
