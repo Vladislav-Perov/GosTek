@@ -22,7 +22,63 @@ public class TextGenerationServiceTests
             service.GenerateAsync("Тестовая формулировка", TextGenerationKind.Explanation, null));
 
         Assert.Contains(reason, error.Message);
+        Assert.True(error.CanRetry);
         Assert.Contains("Поле можно заполнить вручную.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("ул. Якуба Коласа, 12А/2, кв. 7", "АДРЕС")]
+    [InlineData("вул. Янкі Купалы, 3", "АДРЕС")]
+    [InlineData("Иванову Ивану Ивановичу", "ФИО")]
+    [InlineData("Петровой Анне Сергеевне", "ФИО")]
+    public async Task MasksAndRestoresSensitiveValues(string value, string kind)
+    {
+        var token = $"[{kind}_1]";
+        using var handler = new CaptureHandler(JsonSerializer.Serialize(new { text = $"Получатель: {token}." }));
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        var answer = await service.GenerateAsync($"Получатель: {value}", TextGenerationKind.DocumentText, null);
+        using var body = JsonDocument.Parse(handler.Body!);
+        Assert.Equal($"Получатель: {token}", body.RootElement.GetProperty("message").GetString());
+        Assert.Equal($"Получатель: {value}.", answer.Text);
+    }
+
+    [Fact]
+    public async Task InterruptedRequestCanBeResentWithoutAutomaticDuplicate()
+    {
+        using var handler = new IntermittentHandler();
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        Task<TextGenerationResult> Send() => service.GenerateAsync("Задержка 5 мин", TextGenerationKind.DocumentText, null);
+        Assert.True((await Assert.ThrowsAsync<AiAssistantException>(Send)).CanRetry);
+        Assert.Single(handler.Bodies);
+        Assert.Equal("Задержка составила 5 минут.", (await Send()).Text);
+        Assert.Equal(2, handler.Bodies.Count);
+        Assert.Equal(handler.Bodies[0], handler.Bodies[1]);
+    }
+
+    private sealed class IntermittentHandler : HttpMessageHandler
+    {
+        public List<string> Bodies { get; } = [];
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Bodies.Add(await request.Content!.ReadAsStringAsync(token));
+            if (Bodies.Count == 1) throw new IOException("Disconnected");
+            return new HttpResponseMessage { Content = new StringContent(
+                JsonSerializer.Serialize(new { text = "Задержка составила 5 минут." }), Encoding.UTF8, "application/json") };
+        }
+    }
+
+    [Fact]
+    public async Task RateLimitShowsServerDelay()
+    {
+        using var handler = new CaptureHandler("{}", HttpStatusCode.TooManyRequests);
+        using var client = new HttpClient(handler);
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        var error = await Assert.ThrowsAsync<AiAssistantException>(() =>
+            service.GenerateAsync("Задержка 5 мин", TextGenerationKind.DocumentText, null));
+        Assert.Contains("через 60 с", error.Message);
+        Assert.False(error.CanRetry);
     }
 
     private sealed class NetworkFailureHandler(bool timedOut) : HttpMessageHandler
@@ -196,6 +252,7 @@ public class TextGenerationServiceTests
                 Content = new StringContent(response, Encoding.UTF8, "application/json")
             };
             result.Headers.Add("CF-Ray", "abcdef0123456789-FRA");
+            result.Headers.Add("Retry-After", "60");
             return result;
         }
     }

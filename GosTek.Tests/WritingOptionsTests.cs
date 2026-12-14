@@ -56,7 +56,7 @@ public class WritingOptionsTests
         Assert.NotNull(GenerationQuality.Clarify(payload));
         chat.Ask(request);
         chat.Draft = "Из-за автобуса";
-        Assert.DoesNotContain("Задача Ліста", chat.Compose(false).Message);
+        Assert.DoesNotContain("Задача Гостіка", chat.Compose(false).Message);
         Assert.Equal(4000 - chat.Compose(false).Message.Length - chat.Options.Reserved, chat.Remaining);
     }
 

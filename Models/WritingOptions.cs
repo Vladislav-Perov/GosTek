@@ -43,7 +43,7 @@ public sealed record WritingOptions(
             1 => "Измени порядок изложения.",
             _ => "Используй другую лексику."
         });
-        return steps.Count == 0 ? "" : "\n\nЗадача Ліста. " + string.Join(" ", steps);
+        return steps.Count == 0 ? "" : "\n\nЗадача Гостіка. " + string.Join(" ", steps);
     }
 
     public static string Hint(string label, TextGenerationKind kind)

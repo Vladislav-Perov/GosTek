@@ -71,7 +71,12 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             using var response = await client.PostAsync(endpoint, content, cancellationToken);
             if (!response.IsSuccessStatusCode)
-                throw new AiAssistantException(DescribeHttpFailure(response));
+            {
+                var message = DescribeHttpFailure(response);
+                if ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout)
+                    throw new AiAssistantException(message) { CanRetry = true };
+                throw new AiAssistantException(message);
+            }
 
             var result = await response.Content.ReadFromJsonAsync(TextGenerationJsonContext.Default.TextGenerationResult, cancellationToken);
             var text = result?.Text?.Trim();
@@ -90,11 +95,12 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new AiAssistantException("Сервис не ответил вовремя. Поле можно заполнить вручную.");
+            throw new AiAssistantException("Сервис не ответил вовремя. Поле можно заполнить вручную.") { CanRetry = true };
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            throw new AiAssistantException("Не удалось связаться с сервером генерации. Проверьте подключение. Поле можно заполнить вручную.");
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new AiAssistantException("Не удалось связаться с сервером генерации. Проверьте подключение. Поле можно заполнить вручную.") { CanRetry = true };
         }
         catch (JsonException)
         {
@@ -110,7 +116,7 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             HttpStatusCode.BadRequest => "Сервер отклонил запрос. Попробуйте короткое сообщение.",
             HttpStatusCode.Forbidden => "Доступ к серверу генерации отклонён.",
             HttpStatusCode.RequestEntityTooLarge => "Запрос слишком большой. Сократите текст.",
-            HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите попытку позже.",
+            HttpStatusCode.TooManyRequests => RateLimitMessage(response),
             HttpStatusCode.GatewayTimeout => "Сервер не дождался ответа модели. Попробуйте ещё раз.",
             _ => "Генерация текста сейчас недоступна. Поле можно заполнить вручную."
         };
@@ -119,6 +125,15 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         return ray is not null && Regex.IsMatch(ray, @"\A[0-9a-fA-F]{16}-[A-Za-z]{3}\z")
             ? $"{message} HTTP {(int)status}, запрос {ray}."
             : $"{message} HTTP {(int)status}.";
+    }
+
+    private static string RateLimitMessage(HttpResponseMessage response)
+    {
+        var retry = response.Headers.RetryAfter;
+        var wait = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow);
+        return wait is { TotalSeconds: > 0 } duration
+            ? $"Слишком много запросов. Повторите попытку через {Math.Ceiling(duration.TotalSeconds)} с."
+            : "Слишком много запросов. Повторите попытку позже.";
     }
 
     private static string? Restore(string? value, PreparedRequest request)
@@ -144,7 +159,8 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             AllowAutoRedirect = false,
             ConnectCallback = ConnectWithIpv4PreferenceAsync
         };
-        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        // IPv4 (4 с), основная модель (6 с), резервная (10 с) и запас на TLS и передачу.
+        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
     }
 
     private static async ValueTask<Stream> ConnectWithIpv4PreferenceAsync(

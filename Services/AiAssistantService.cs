@@ -129,6 +129,7 @@ public class AiParsedPayload
 public class AiAssistantException : Exception
 {
     public AiAssistantException(string message) : base(message) { }
+    public bool CanRetry { get; init; }
     public AiAssistantException(string message, Exception innerException) : base(message, innerException) { }
 }
 
