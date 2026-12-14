@@ -671,6 +671,7 @@ public static class ThemeService
 
         // 4. Скругление кнопок
         app.Resources["ButtonCornerRadius"] = GetButtonCornerRadius(CornerPreset);
+        app.Resources["ErrorOutline"] = new SolidColorBrush((Color)app.Resources["BadColor"]);
 
         foreach (var window in app.Windows)
         {

@@ -409,7 +409,7 @@ public partial class TemplatesPage : ContentPage
     }
 
     /// <summary>Открыть форму заполнения или оригинал с сайта госоргана.</summary>
-    public static async Task OpenAsync(TemplateItem item)
+    public static async Task OpenAsync(TemplateItem item, string? draftId = null)
     {
         if (item.Id == OfficialForms.ExtractId)
         {
@@ -431,7 +431,7 @@ public partial class TemplatesPage : ContentPage
                     return;
                 }
 
-                await NavigateToFormAsync(item);
+                await NavigateToFormAsync(item, draftId);
                 return;
             }
 
@@ -466,14 +466,31 @@ public partial class TemplatesPage : ContentPage
             return;
         }
 
-        await NavigateToFormAsync(item);
+        await NavigateToFormAsync(item, draftId);
     }
 
-    private static async Task NavigateToFormAsync(TemplateItem item)
+    private static async Task NavigateToFormAsync(TemplateItem item, string? draftId)
     {
         await DraftStore.Recovery.LoadAsync();
+        if (draftId is null)
+        {
+            var existing = DraftStore.Recovery.RecentIds
+                .Where(id => DraftRecovery.TemplateFor(id) == item.Id).ToArray();
+            if (existing.Length > 0)
+            {
+                var choices = existing.Select((id, i) =>
+                    DraftStore.Recovery.EditedAt(id) is { } time
+                        ? $"Черновик {i + 1} · {time.ToLocalTime():dd.MM.yyyy HH:mm:ss}"
+                        : $"Черновик {i + 1}").Append("Создать новый черновик").ToArray();
+                int index = await Dialogs.OptionsAsync(item.Title, choices);
+                if (index < 0 || index > existing.Length) return;
+                draftId = index == existing.Length ? DraftRecovery.NewId(item.Id) : existing[index];
+            }
+            else draftId = DraftRecovery.NewId(item.Id);
+        }
+        if (DraftRecovery.TemplateFor(draftId) != item.Id) return;
         AddRecent(item.Id);
-        await Shell.Current.GoToAsync($"FieldsPage?id={item.Id}");
+        await Shell.Current.GoToAsync($"FieldsPage?id={Uri.EscapeDataString(draftId)}");
     }
 
     // ===== Недавние (хранятся в Preferences) =====

@@ -22,7 +22,7 @@
 
     <Grid RowDefinitions="Auto,*,Auto">
         <BoxView Grid.RowSpan="3" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
-        <vctrl:AppHeader Section="Проверка" IsVisible="{OnPlatform Android=True, Default=False}" />
+        <vctrl:AppHeader IsVisible="{OnPlatform Android=True, Default=False}" />
 
         <!-- ==================== ОСНОВНОЙ КОНТЕНТ СО СКРОЛЛОМ ==================== -->
         <ScrollView Grid.Row="1"
@@ -34,11 +34,8 @@
                                  Spacing="16">
 
                 <!-- Шапка страницы -->
-                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                    <Label Text="Проверка"
-                           FontSize="{OnPlatform Android=28, Default=32}"
-                           FontAttributes="Bold"
-                           TextColor="{DynamicResource TextPrimary}" />
+                <VerticalStackLayout Spacing="8" VerticalOptions="Center">
+                    <Label Text="Проверка" Style="{StaticResource SectionHeading}" />
                     <Label Text="Инспектор оформления документов по ГОСТ"
                            FontSize="15"
                            TextColor="{DynamicResource TextSecondary}" />
@@ -220,7 +217,7 @@
                         Padding="20, 24"
                         Margin="0, 4">
                     <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
-                        <vctrl:MilkMascotView Pose="Inspect"
+                        <vctrl:GostikView Pose="Inspect"
                                               Size="82"
                                               HorizontalOptions="Center" />
 
@@ -579,7 +576,7 @@
                             StrokeShape="RoundRectangle 16"
                             Padding="18, 16">
                         <Grid ColumnDefinitions="Auto, *" ColumnSpacing="14" VerticalOptions="Center">
-                            <vctrl:MilkMascotView Pose="Done"
+                            <vctrl:GostikView Pose="Done"
                                                   Size="64"
                                                   VerticalOptions="Center" />
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">

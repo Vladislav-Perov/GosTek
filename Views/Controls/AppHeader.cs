@@ -28,6 +28,12 @@ public sealed class AppHeader : ContentView
         var section = new Label { FontSize = 13, VerticalOptions = LayoutOptions.Center };
         section.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
         section.SetBinding(Label.TextProperty, new Binding(nameof(Section), source: this));
+        section.IsVisible = divider.IsVisible = !string.IsNullOrWhiteSpace(Section);
+        PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(Section))
+                section.IsVisible = divider.IsVisible = !string.IsNullOrWhiteSpace(Section);
+        };
 
         var row = new HorizontalStackLayout
         {

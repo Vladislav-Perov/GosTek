@@ -49,8 +49,8 @@ public partial class FieldsPage
         {
             var explanation = field.Field.TextGeneration == TextGenerationKind.Explanation;
             AddBotMessageBubble(explanation
-                ? "Я Гостик. Помогу составить объяснительную. Расскажите, что произошло и почему."
-                : "Я Гостик. Помогу подготовить текст для этого поля. Укажите вид документа и опишите ситуацию.");
+                ? "Я Гостік. Помогу составить объяснительную. Расскажите, что произошло и почему."
+                : "Я Гостік. Помогу подготовить текст для этого поля. Укажите вид документа и опишите ситуацию.");
             panel.Messages.Add(ChatCaption(WritingOptions.Hint(GetDisplayLabel(field.Field.Label),
                 field.Field.TextGeneration!.Value)));
             panel.Messages.Add(ChatCaption("Примеры запросов"));
@@ -132,7 +132,7 @@ public partial class FieldsPage
         var chat = _panel.Chat;
         ChatOptionsButton.Text = chat.Options == new WritingOptions() ? "Параметры"
             : $"{Tasks[(int)chat.Options.Mode]} · ×{chat.Options.Count}";
-        ChatInput.Placeholder = chat.Pending is not null ? "Ответьте на вопрос Гостика"
+        ChatInput.Placeholder = chat.Pending is not null ? "Ответьте на вопрос Гостіка"
             : chat.Options.Mode != WritingMode.Compose && chat.Selected is null ? "Введите исходный текст"
             : chat.Selected is not null ? "Что изменить в этом варианте?" : "Опишите ситуацию";
         ChatCounter.Text = chat.Remaining >= 0 ? $"Осталось {chat.Remaining}" : $"Сократите на {-chat.Remaining}";
@@ -166,7 +166,7 @@ public partial class FieldsPage
             var line = v.Text.ReplaceLineEndings(" ");
             return $"{i + 1}. " + (line.Length <= 36 ? line : line[..35] + "…");
         }).ToArray();
-        int index = await Dialogs.OptionsAsync("Варианты Гостика", options);
+        int index = await Dialogs.OptionsAsync("Варианты Гостіка", options);
         if (index >= 0 && ReferenceEquals(panel, _panel) && index < panel.Anchors.Count)
             await ChatScrollView.ScrollToAsync(panel.Anchors[index], ScrollToPosition.Start, true);
     }

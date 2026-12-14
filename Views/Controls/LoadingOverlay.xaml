@@ -41,8 +41,8 @@
                        HorizontalOptions="Center"
                        Margin="0,0,0,4" />
 
-                <!-- Анимированный персонаж «Гостик» при загрузке -->
-                <vctrl:MilkMascotView x:Name="LoadingMascot"
+                <!-- Анимированный персонаж «Гостік» при загрузке -->
+                <vctrl:GostikView x:Name="LoadingMascot"
                                       Pose="Work"
                                       Size="68"
                                       Animate="True"

@@ -65,9 +65,9 @@ public sealed class SettingsPage : ContentPage
             ["Страница целиком", "По ширине"], index => SettingsService.FitPreviewPage = index == 0);
         _format = AddRow(rows, "download", "Формат сохранения", "Формат файла, предложенный по умолчанию.",
             ["PDF", "DOCX"], index => SettingsService.PreferPdf = index == 0);
-        _help = AddRow(rows, "info", "Помощник «Гостик»", "Подсказки о незаполненных полях.",
+        _help = AddRow(rows, "info", "Помощник «Гостік»", "Подсказки о незаполненных полях.",
             ["Включён", "Выключен"], index => SettingsService.ShowFieldHelp = index == 0);
-        _mascotAnim = AddRow(rows, "sliders", "Анимация Гостика", "Плавное движение персонажа на экранах.",
+        _mascotAnim = AddRow(rows, "sliders", "Анимация Гостіка", "Плавное движение персонажа на экранах.",
             ["Включена", "Отключена"], index => SettingsService.MascotAnimationEnabled = index == 0,
             withDivider: false);
 

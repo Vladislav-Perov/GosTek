@@ -1,7 +1,7 @@
 /*
  * ==============================================================================
- * НАЗНАЧЕНИЕ: Лёгкий анимированный компонент персонажа «Гостик» для загрузок, пустых состояний и подсказок
- * СОДЕРЖИМОЕ: MilkMascotView, MilkMascotPose
+ * НАЗНАЧЕНИЕ: Лёгкий анимированный компонент персонажа «Гостік» для загрузок, пустых состояний и подсказок
+ * СОДЕРЖИМОЕ: GostikView, GostikPose
  * ЗАВИСИМОСТИ: Microsoft.Maui.Controls, GosTek.Helpers.AnimationHelper
  * ==============================================================================
  */
@@ -9,7 +9,7 @@ using GosTek.Helpers;
 
 namespace GosTek.Views.Controls;
 
-public enum MilkMascotPose
+public enum GostikPose
 {
     Greet,
     Work,
@@ -18,10 +18,10 @@ public enum MilkMascotPose
 }
 
 /// <summary>
-/// Отображает образ персонажа «Гостик» с плавной ненавязчивой микроанимацией.
+/// Отображает образ персонажа «Гостік» с плавной ненавязчивой микроанимацией.
 /// Автоматически останавливает цикл анимации при скрытии или выгрузке элемента.
 /// </summary>
-public sealed class MilkMascotView : ContentView
+public sealed class GostikView : ContentView
 {
     private readonly Image _image;
     private CancellationTokenSource? _animCts;
@@ -30,30 +30,30 @@ public sealed class MilkMascotView : ContentView
     public static readonly BindableProperty PoseProperty =
         BindableProperty.Create(
             nameof(Pose),
-            typeof(MilkMascotPose),
-            typeof(MilkMascotView),
-            MilkMascotPose.Greet,
-            propertyChanged: (bindable, _, _) => ((MilkMascotView)bindable).UpdateSource());
+            typeof(GostikPose),
+            typeof(GostikView),
+            GostikPose.Greet,
+            propertyChanged: (bindable, _, _) => ((GostikView)bindable).UpdateSource());
 
     public static readonly BindableProperty SizeProperty =
         BindableProperty.Create(
             nameof(Size),
             typeof(double),
-            typeof(MilkMascotView),
+            typeof(GostikView),
             64.0,
-            propertyChanged: (bindable, _, _) => ((MilkMascotView)bindable).UpdateSize());
+            propertyChanged: (bindable, _, _) => ((GostikView)bindable).UpdateSize());
 
     public static readonly BindableProperty AnimateProperty =
         BindableProperty.Create(
             nameof(Animate),
             typeof(bool),
-            typeof(MilkMascotView),
+            typeof(GostikView),
             true,
-            propertyChanged: (bindable, _, _) => ((MilkMascotView)bindable).SyncAnimation());
+            propertyChanged: (bindable, _, _) => ((GostikView)bindable).SyncAnimation());
 
-    public MilkMascotPose Pose
+    public GostikPose Pose
     {
-        get => (MilkMascotPose)GetValue(PoseProperty);
+        get => (GostikPose)GetValue(PoseProperty);
         set => SetValue(PoseProperty, value);
     }
 
@@ -69,7 +69,7 @@ public sealed class MilkMascotView : ContentView
         set => SetValue(AnimateProperty, value);
     }
 
-    public MilkMascotView()
+    public GostikView()
     {
         InputTransparent = true;
         _image = new Image
@@ -115,10 +115,10 @@ public sealed class MilkMascotView : ContentView
     {
         _image.Source = Pose switch
         {
-            MilkMascotPose.Work => "milk_mascot_work.png",
-            MilkMascotPose.Inspect => "milk_mascot_inspect.png",
-            MilkMascotPose.Done => "milk_mascot_done.png",
-            _ => "milk_mascot_greet.png",
+            GostikPose.Work => "gostik_upload.png",
+            GostikPose.Inspect => "gostik_inspect.png",
+            GostikPose.Done => "gostik_done.png",
+            _ => "gostik_greet.png",
         };
         SyncAnimation();
     }
@@ -162,7 +162,7 @@ public sealed class MilkMascotView : ContentView
     {
         try
         {
-            if (Pose == MilkMascotPose.Done)
+            if (Pose == GostikPose.Done)
             {
                 _image.Scale = 0.88;
                 await _image.ScaleToAsync(1.06, 220, Easing.CubicOut);
@@ -172,8 +172,8 @@ public sealed class MilkMascotView : ContentView
 
             while (!token.IsCancellationRequested)
             {
-                double bob = Pose == MilkMascotPose.Work ? -4.5 : -3.0;
-                double tilt = Pose == MilkMascotPose.Greet ? -2.2 : Pose == MilkMascotPose.Inspect ? 1.5 : -1.0;
+                double bob = Pose == GostikPose.Work ? -4.5 : -3.0;
+                double tilt = Pose == GostikPose.Greet ? -2.2 : Pose == GostikPose.Inspect ? 1.5 : -1.0;
 
                 await Task.WhenAll(
                     _image.TranslateToAsync(0, bob, 1100, Easing.SinInOut),

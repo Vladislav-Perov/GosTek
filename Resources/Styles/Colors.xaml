@@ -65,5 +65,6 @@
     <Color x:Key="BadSoftBg">#FBE5E2</Color>
     <Color x:Key="WarnColor">#805003</Color>
     <Color x:Key="WarnSoftBg">#FCEFD6</Color>
+    <SolidColorBrush x:Key="ErrorOutline" Color="{StaticResource BadColor}" />
 
 </ResourceDictionary>

@@ -6,11 +6,54 @@ public class DraftRecoveryTests
 {
     private string? _stored;
 
+    [Fact]
+    public async Task TwoDraftsOfSameTemplateSurviveRestartAndIndependentExport()
+    {
+        const string template = "учёба~заявление";
+        var first = DraftRecovery.NewId(template);
+        var second = DraftRecovery.NewId(template);
+        Assert.NotEqual(first, second);
+        var store = Open();
+        await store.LoadAsync();
+        store.Edit(first, new() { ["text"] = "Первый" });
+        store.Edit(second, new() { ["text"] = "Второй" });
+        Assert.True(await store.FlushAsync());
+        var reopened = Open();
+        await reopened.LoadAsync();
+        Assert.Equal(new[] { second, first }, reopened.RecentIds);
+        Assert.All(reopened.RecentIds, id => Assert.Equal(template, DraftRecovery.TemplateFor(id)));
+        Assert.Equal("Первый", reopened.Restore(first)!["text"]);
+        Assert.True(await reopened.ExportedAsync(first, reopened.Restore(first)!));
+        var afterExport = Open();
+        await afterExport.LoadAsync();
+        Assert.Null(afterExport.Restore(first));
+        Assert.Equal("Второй", afterExport.Restore(second)!["text"]);
+    }
+
     private DraftRecovery Open() => new(() => Task.FromResult(_stored), json =>
     {
         _stored = json;
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public async Task OlderDraftsKeepUnknownTimeUntilEdited()
+    {
+        _stored = """[{"Id":"old","Fields":{"text":"старый"}}]""";
+        var drafts = Open();
+        await drafts.LoadAsync();
+        Assert.Null(drafts.EditedAt("old"));
+        drafts.Edit("new", new() { ["text"] = "новый" });
+        var edited = drafts.EditedAt("new");
+        Assert.NotNull(edited);
+        Assert.True(await drafts.FlushAsync());
+        var restored = Open();
+        await restored.LoadAsync();
+        Assert.Equal(new[] { "new", "old" }, restored.RecentIds);
+        Assert.Equal(edited, restored.EditedAt("new"));
+        Assert.Null(restored.EditedAt("old"));
+        Assert.Equal("старый", restored.Restore("old")!["text"]);
+    }
 
     [Fact]
     public async Task RestartRestoresLatestAndKeepsFormsSeparate()

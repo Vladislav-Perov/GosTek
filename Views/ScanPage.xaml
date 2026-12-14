@@ -30,7 +30,7 @@
         <vctrl:AppHeader Section="Оцифровка" IsVisible="{OnPlatform Android=True, Default=False}" />
         <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto">
             <VerticalStackLayout IsVisible="{OnPlatform WinUI=True, Default=False}" Spacing="8" Padding="38,42,38,22">
-                <Label Text="Оцифровка" FontSize="32" FontAttributes="Bold" />
+                <Label Text="Оцифровка" Style="{StaticResource SectionHeading}" />
                 <Label Text="Извлеките текст из фотографии или скана." FontSize="15" TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
             <Grid IsVisible="{OnPlatform Android=True, Default=False}" Padding="16,12" ColumnDefinitions="Auto,*"
@@ -405,7 +405,7 @@
                         <Grid ColumnDefinitions="*, *">
                             <Border x:Name="TabPreviewBtn"
                                     Grid.Column="0"
-                                    BackgroundColor="{DynamicResource CardBg}"
+                                    BackgroundColor="{DynamicResource ActionBg}"
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 11"
                                     Padding="10, 8">
@@ -413,12 +413,12 @@
                                     <TapGestureRecognizer Tapped="OnTabPreviewTapped" />
                                 </Border.GestureRecognizers>
                                 <HorizontalStackLayout HorizontalOptions="Center" Spacing="6">
-                                    <vctrl:IconView Icon="eye" IconColor="BrandGreen" Size="20" VerticalOptions="Center" />
+                                    <vctrl:IconView x:Name="TabPreviewIcon" Icon="eye" IconColor="ActionText" Size="20" VerticalOptions="Center" />
                                     <Label x:Name="TabPreviewLabel"
                                            Text="Предпросмотр А4"
                                            FontSize="15"
                                            FontAttributes="Bold"
-                                           TextColor="{DynamicResource BrandGreen}"
+                                           TextColor="{DynamicResource ActionText}"
                                            VerticalOptions="Center" />
                                 </HorizontalStackLayout>
                             </Border>
@@ -433,7 +433,7 @@
                                     <TapGestureRecognizer Tapped="OnTabEditTapped" />
                                 </Border.GestureRecognizers>
                                 <HorizontalStackLayout HorizontalOptions="Center" Spacing="6">
-                                    <vctrl:IconView Icon="edit" IconColor="TextSecondary" Size="20" VerticalOptions="Center" />
+                                    <vctrl:IconView x:Name="TabEditIcon" Icon="edit" IconColor="TextSecondary" Size="20" VerticalOptions="Center" />
                                     <Label x:Name="TabEditLabel"
                                            Text="Редактировать текст"
                                            FontSize="15"

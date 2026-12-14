@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace GosTek.Models;
 
-internal sealed record FormSnapshot(string Id, Dictionary<string, string> Fields);
+internal sealed record FormSnapshot(string Id, Dictionary<string, string> Fields, DateTimeOffset? EditedAt = null);
 
 [JsonSerializable(typeof(List<FormSnapshot>))]
 internal partial class DraftJsonContext : JsonSerializerContext { }
@@ -21,6 +21,13 @@ public sealed class DraftRecovery(Func<Task<string?>> read, Func<string?, Task> 
 
     public bool HasDrafts => _forms.Count != 0;
     public string? LatestId => _forms.LastOrDefault()?.Id;
+    public IEnumerable<string> RecentIds => _forms.AsEnumerable().Reverse().Select(form => form.Id);
+    // Старые черновики используют идентификатор шаблона без суффикса.
+    public static string NewId(string templateId) => $"{templateId}~{Guid.NewGuid():N}";
+    public static string TemplateFor(string id) =>
+        id.Length > 33 && id[^33] == '~' && Guid.TryParseExact(id[^32..], "N", out _)
+            ? id[..^33] : id;
+    public DateTimeOffset? EditedAt(string id) => _forms.Find(form => form.Id == id)?.EditedAt;
     public bool Contains(string id) => _forms.Exists(form => form.Id == id);
     public bool HasSessionChanges => _edited.Count != 0;
     public event Action? StorageFailed;
@@ -60,7 +67,7 @@ public sealed class DraftRecovery(Func<Task<string?>> read, Func<string?, Task> 
     public void Edit(string id, Dictionary<string, string> fields)
     {
         _forms.RemoveAll(form => form.Id == id);
-        _forms.Add(new(id, new(fields)));
+        _forms.Add(new(id, new(fields), DateTimeOffset.UtcNow));
         _edited.Add(id);
         _ = SaveAfterPauseAsync(++_version);
     }

@@ -168,11 +168,11 @@ public partial class ProfilePage : ContentPage
         var error = new Label
         {
             FontSize = 12,
-            TextColor = ThemeService.ErrorColor,
             IsVisible = false,
             LineBreakMode = LineBreakMode.WordWrap,
             HorizontalOptions = LayoutOptions.Fill,
         };
+        error.SetDynamicResource(Label.TextColorProperty, "BadColor");
 
         _fields.Add(new FieldUi(spec.Field, entry, box, error));
 

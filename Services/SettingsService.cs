@@ -107,7 +107,7 @@ public static class SettingsService
         set => WriteFlag(KeyFieldHelp, value);
     }
 
-    /// <summary>Показывать плавную анимацию персонажа «Гостик».</summary>
+    /// <summary>Показывать плавную анимацию персонажа «Гостік».</summary>
     public static bool MascotAnimationEnabled
     {
         get

@@ -26,11 +26,10 @@
 
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
         <BoxView Grid.RowSpan="6" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
-        <vctrl:AppHeader Section="Профиль" IsVisible="{OnPlatform Android=True, Default=False}" />
+        <vctrl:AppHeader IsVisible="{OnPlatform Android=True, Default=False}" />
 
-        <VerticalStackLayout Grid.Row="1" Padding="{OnPlatform Android='16,18,16,8', Default='38,32,38,10'}" Spacing="6">
-            <Label Text="Профиль" FontSize="{OnPlatform Android=28, Default=32}" FontAttributes="Bold"
-                   TextColor="{DynamicResource TextPrimary}" SemanticProperties.HeadingLevel="Level1" />
+        <VerticalStackLayout Grid.Row="1" Padding="{OnPlatform Android='16,22,16,8', Default='38,42,38,10'}" Spacing="8">
+            <Label Text="Профиль" Style="{StaticResource SectionHeading}" />
             <Label Text="Данные для автозаполнения шаблонов. Можно создать несколько профилей без паролей." FontSize="15" TextColor="{DynamicResource TextSecondary}" />
         </VerticalStackLayout>
 
@@ -39,10 +38,10 @@
             <controls:ChipBar x:Name="ProfileChips" Grid.ColumnSpan="2" ShowArrows="True"
                               HorizontalScrollBarVisibility="Never" KeepSelectionVisible="True" />
             <HorizontalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="8" HorizontalOptions="Start">
-                <Button Text="Переименовать" FontSize="13" Padding="12,5" MinimumHeightRequest="34"
+                <Button Text="Переименовать" FontSize="13" Padding="12,5" MinimumHeightRequest="{OnPlatform Android=48, Default=40}"
                         Clicked="OnRenameProfileClicked" />
                 <Button x:Name="DeleteProfileButton" Text="Удалить профиль" FontSize="13" Padding="12,5"
-                        MinimumHeightRequest="34" IsVisible="False"
+                        MinimumHeightRequest="{OnPlatform Android=48, Default=40}" IsVisible="False"
                         TextColor="{DynamicResource BadColor}" Clicked="OnDeleteProfileClicked" />
             </HorizontalStackLayout>
         </Grid>

@@ -155,11 +155,11 @@
                                TextColor="{DynamicResource TextPrimary}" />
                         <Label x:Name="PreviewInfo" Grid.Column="{OnPlatform WinUI=1, Default=0}" FontSize="12" VerticalOptions="Center"
                                TextColor="{DynamicResource TextSecondary}" />
-                        <Button x:Name="PreviousPreviewPage" Grid.Column="2" Text="‹" WidthRequest="34"
-                                Padding="0" MinimumHeightRequest="34" IsVisible="False"
+                        <Button x:Name="PreviousPreviewPage" Grid.Column="2" Text="‹" WidthRequest="{OnPlatform Android=48, Default=40}"
+                                Padding="0" MinimumHeightRequest="{OnPlatform Android=48, Default=40}" IsVisible="False"
                                 SemanticProperties.Description="Предыдущая страница" Clicked="OnPreviousPreviewClicked" />
-                        <Button x:Name="NextPreviewPage" Grid.Column="3" Text="›" WidthRequest="34"
-                                Padding="0" MinimumHeightRequest="34" IsVisible="False"
+                        <Button x:Name="NextPreviewPage" Grid.Column="3" Text="›" WidthRequest="{OnPlatform Android=48, Default=40}"
+                                Padding="0" MinimumHeightRequest="{OnPlatform Android=48, Default=40}" IsVisible="False"
                                 SemanticProperties.Description="Следующая страница" Clicked="OnNextPreviewClicked" />
                     </Grid>
                     <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Default">
@@ -328,15 +328,11 @@
                                 WidthRequest="36"
                                 HeightRequest="36"
                                 VerticalOptions="Center">
-                            <vctrl:IconView Icon="chat"
-                                            IconColor="BrandGreen"
-                                            Size="22"
-                                            HorizontalOptions="Center"
-                                            VerticalOptions="Center" />
+                            <Image Source="gostik_help.png" Aspect="AspectFit" WidthRequest="36" HeightRequest="36" />
                         </Border>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="Гостик"
+                            <Label Text="Гостік"
                                    FontSize="18"
                                    FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -412,7 +408,7 @@
                                                Color="{DynamicResource BrandGreen}"
                                                VerticalOptions="Center" />
                             <Label Grid.Column="1"
-                                   Text="Гостик готовит ответ…"
+                                   Text="Гостік готовит ответ…"
                                    FontSize="14"
                                    TextColor="{DynamicResource BrandGreen}"
                                    VerticalOptions="Center" />
@@ -429,7 +425,7 @@
                                     Padding="8, 0">
                                 <Editor x:Name="ChatInput"
                                        Placeholder="Опишите ситуацию"
-                                       SemanticProperties.Description="Запрос для Гостика"
+                                       SemanticProperties.Description="Запрос для Гостіка"
                                        AutoSize="TextChanges" MinimumHeightRequest="46" MaximumHeightRequest="120"
                                        MaxLength="4000"
                                        PlaceholderColor="{DynamicResource TextSecondary}"
@@ -442,7 +438,7 @@
                             </Border>
 
                             <Button x:Name="SendButton" Grid.Column="1" Text="Отправить"
-                                    FontSize="14" Padding="12,0" HeightRequest="46" CornerRadius="14"
+                                    FontSize="14" Padding="12,0" MinimumHeightRequest="48" CornerRadius="{DynamicResource ButtonCornerRadius}"
                                     BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}"
                                     VerticalOptions="End" Clicked="OnSendMessageTapped" />
                         </Grid>

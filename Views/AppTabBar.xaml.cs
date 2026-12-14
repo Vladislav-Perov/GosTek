@@ -52,7 +52,7 @@ public partial class AppTabBar : ContentView
     private readonly List<(string Key, Border Border, IconView Icon, Label Label, BoxView? Indicator)> _tabViews = new();
     private string? _hoveredKey;
 
-    internal const int WindowsRailWidth = 214;
+    internal static int WindowsRailWidthFor(double width) => width is > 0 and < 1000 ? 176 : 214;
 
     public AppTabBar()
     {
@@ -80,8 +80,8 @@ public partial class AppTabBar : ContentView
             SyncActiveTabFromRoute(shell.CurrentItem?.CurrentItem?.Route ?? shell.CurrentState?.Location?.OriginalString);
 
             // Гарантируем установку ширины Flyout при загрузке
-            if (DeviceInfo.Platform == DevicePlatform.WinUI)
-                shell.FlyoutWidth = WindowsRailWidth;
+            if (DeviceInfo.Platform == DevicePlatform.WinUI && shell.FlyoutBehavior == FlyoutBehavior.Locked)
+                shell.FlyoutWidth = WindowsRailWidthFor(shell.Width);
         }
     }
 
@@ -129,6 +129,11 @@ public partial class AppTabBar : ContentView
 
     private void BuildWindowsRailTabs()
     {
+        SizeChanged += (_, _) =>
+        {
+            var inset = Width is > 0 and < 200 ? 6 : 14;
+            WindowsTabsStack.Padding = new Thickness(inset, 23, inset, 12);
+        };
         for (int i = 0; i < WindowsTabList.Length; i++)
         {
             var tab = WindowsTabList[i];
@@ -234,7 +239,7 @@ public partial class AppTabBar : ContentView
         {
             StrokeThickness = 0,
             StrokeShape = new RoundRectangle { CornerRadius = 8 },
-            HeightRequest = 45,
+            MinimumHeightRequest = 45,
             Content = new Grid { Children = { grid, indicator } }
         };
 

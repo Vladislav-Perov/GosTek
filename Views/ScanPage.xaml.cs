@@ -801,13 +801,7 @@ public partial class ScanPage : ContentPage
         A4PreviewSheet.IsVisible = true;
         TextEditorContainer.IsVisible = false;
 
-        TabPreviewBtn.BackgroundColor = (Color)Application.Current!.Resources["CardBg"];
-        TabPreviewLabel.FontAttributes = FontAttributes.Bold;
-        TabPreviewLabel.TextColor = (Color)Application.Current!.Resources["BrandGreen"];
-
-        TabEditBtn.BackgroundColor = Colors.Transparent;
-        TabEditLabel.FontAttributes = FontAttributes.None;
-        TabEditLabel.TextColor = (Color)Application.Current!.Resources["TextSecondary"];
+        SetScanTabs(true);
 
         UpdateA4Preview();
     }
@@ -823,13 +817,22 @@ public partial class ScanPage : ContentPage
         A4PreviewSheet.IsVisible = false;
         TextEditorContainer.IsVisible = true;
 
-        TabEditBtn.BackgroundColor = (Color)Application.Current!.Resources["CardBg"];
-        TabEditLabel.FontAttributes = FontAttributes.Bold;
-        TabEditLabel.TextColor = (Color)Application.Current!.Resources["BrandGreen"];
+        SetScanTabs(false);
+    }
 
-        TabPreviewBtn.BackgroundColor = Colors.Transparent;
-        TabPreviewLabel.FontAttributes = FontAttributes.None;
-        TabPreviewLabel.TextColor = (Color)Application.Current!.Resources["TextSecondary"];
+    private void SetScanTabs(bool preview)
+    {
+        var active = preview ? TabPreviewBtn : TabEditBtn;
+        var inactive = preview ? TabEditBtn : TabPreviewBtn;
+        inactive.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
+        inactive.BackgroundColor = Colors.Transparent;
+        active.SetDynamicResource(VisualElement.BackgroundColorProperty, "ActionBg");
+        TabPreviewLabel.FontAttributes = preview ? FontAttributes.Bold : FontAttributes.None;
+        TabEditLabel.FontAttributes = preview ? FontAttributes.None : FontAttributes.Bold;
+        TabPreviewIcon.IconColor = preview ? "ActionText" : "TextSecondary";
+        TabEditIcon.IconColor = preview ? "TextSecondary" : "ActionText";
+        TabPreviewLabel.SetDynamicResource(Label.TextColorProperty, TabPreviewIcon.IconColor);
+        TabEditLabel.SetDynamicResource(Label.TextColorProperty, TabEditIcon.IconColor);
     }
 
     private void OnRawTextChanged(object? sender, TextChangedEventArgs e)

@@ -20,7 +20,7 @@
 
     <Grid x:Name="TemplatesRootGrid" RowDefinitions="Auto,Auto,*,Auto">
         <BoxView Grid.RowSpan="4" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
-        <vctrl:AppHeader Section="Шаблоны" IsVisible="{OnPlatform Android=True, Default=False}" />
+        <vctrl:AppHeader IsVisible="{OnPlatform Android=True, Default=False}" />
 
         <VerticalStackLayout Grid.Row="1" Spacing="{OnPlatform Android=12, Default=16}"
                              HorizontalOptions="Fill"
@@ -28,8 +28,7 @@
 
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Шаблоны" FontSize="{OnPlatform Android=28, Default=32}" FontAttributes="Bold"
-                           TextColor="{DynamicResource TextPrimary}" />
+                    <Label Text="Шаблоны" Style="{StaticResource SectionHeading}" />
                     <Label Text="Выберите бланк для заполнения." FontSize="15"
                            IsVisible="{OnPlatform WinUI=True, Default=False}"
                            TextColor="{DynamicResource TextSecondary}" />

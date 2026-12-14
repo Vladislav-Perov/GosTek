@@ -24,6 +24,11 @@ namespace GosTek
 #if WINDOWS
             Loaded += (s, e) => HookGlobalEscape();
             Navigated += (s, e) => EnsureFlyoutState(CurrentPage);
+            SizeChanged += (_, _) =>
+            {
+                if (FlyoutBehavior == FlyoutBehavior.Locked)
+                    FlyoutWidth = Views.AppTabBar.WindowsRailWidthFor(Width);
+            };
 #endif
         }
 
@@ -168,7 +173,7 @@ namespace GosTek
             else
             {
                 FlyoutBehavior = FlyoutBehavior.Locked;
-                FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidth;
+                FlyoutWidth = Views.AppTabBar.WindowsRailWidthFor(Width);
             }
 
         }

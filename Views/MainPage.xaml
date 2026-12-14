@@ -8,15 +8,14 @@
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource WorkspaceBrush}">
         <BoxView Grid.RowSpan="3" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
         <Grid IsVisible="{OnPlatform Android=True, Default=False}">
-            <vctrl:AppHeader Section="Главная" />
+            <vctrl:AppHeader />
             <Button Text="Настройки" Clicked="OnSettingsClicked" HorizontalOptions="End"
                     VerticalOptions="Center" FontSize="13" Margin="0,0,12,0" />
         </Grid>
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Padding="{OnPlatform Android='16,22,16,24', Default='38,42,38,28'}" Spacing="22">
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Главная" FontSize="{OnPlatform Android=28, Default=32}" FontAttributes="Bold"
-                           TextColor="{DynamicResource TextPrimary}" />
+                    <Label Text="Главная" Style="{StaticResource SectionHeading}" />
                     <Label Text="Создавайте документы по шаблонам и продолжайте работу с черновиками."
                            FontSize="15" TextColor="{DynamicResource TextSecondary}" />
                 </VerticalStackLayout>
@@ -25,7 +24,7 @@
                         BackgroundColor="{DynamicResource CardBg}" StrokeShape="RoundRectangle 14"
                         Padding="22,22,24,24" MinimumHeightRequest="172">
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="10">
-                        <vctrl:MilkMascotView Pose="Greet" Size="72" VerticalOptions="Start" />
+                        <vctrl:GostikView Pose="Greet" Size="72" VerticalOptions="Start" />
                         <VerticalStackLayout Grid.Column="1" Spacing="8">
                             <Label x:Name="DashboardStatus" Text="Новый документ" FontSize="13"
                                    TextColor="{DynamicResource TextSecondary}" />
@@ -34,14 +33,18 @@
                             <Label x:Name="DashboardHint" Text="Выберите шаблон и сохраните документ."
                                    FontSize="13" Margin="0,7,0,0" TextColor="{DynamicResource TextSecondary}" />
                         </VerticalStackLayout>
-                        <Button Grid.Row="1" Grid.ColumnSpan="2" x:Name="DashboardAction" Text="Создать документ"
-                                Clicked="OnDashboardActionClicked" FontSize="14" HorizontalOptions="End"
+                        <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="8"
+                                             HorizontalOptions="{OnPlatform Android=Fill, Default=Start}">
+                        <Button x:Name="DashboardAction" Text="Создать документ"
+                                Clicked="OnDashboardActionClicked" FontSize="14"
                                 MinimumWidthRequest="164" BackgroundColor="{DynamicResource ActionBg}"
                                 TextColor="{DynamicResource ActionText}" BorderWidth="0" FontAttributes="Bold" />
+                        <Button x:Name="DraftPicker" IsVisible="False" Clicked="OnDraftPickerClicked" />
+                        </VerticalStackLayout>
                     </Grid>
                 </Border>
 
-                <Label Text="Создать или открыть" Margin="0,13,0,0" FontSize="20" FontAttributes="Bold"
+                <Label Text="Инструменты для документов" FontSize="20" FontAttributes="Bold"
                        TextColor="{DynamicResource TextPrimary}" />
                 <Grid ColumnDefinitions="{OnPlatform Android='*', Default='*,*,*'}"
                       RowDefinitions="{OnPlatform Android='Auto,Auto,Auto', Default='Auto'}"

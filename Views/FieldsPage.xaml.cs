@@ -91,6 +91,7 @@ public partial class FieldsPage : ContentPage
     private double _font = 13;
 
     private string _templateId = "";
+    private string _draftId = "";
     private DocumentFormatting? _formatting;
     private DocumentFormatting? _templateFormatting;
     private string? _templateAlignmentLabel;
@@ -127,7 +128,8 @@ public partial class FieldsPage : ContentPage
         get => _templateId;
         set
         {
-            _templateId = value;
+            _draftId = value;
+            _templateId = DraftRecovery.TemplateFor(value);
             BuildForm();
         }
     }
@@ -266,7 +268,7 @@ public partial class FieldsPage : ContentPage
         }
         ResetFormatting();
 
-        var draft = DraftStore.For(_template.Id);
+        var draft = DraftStore.For(_draftId);
         _values = draft;
 
         _previewParas = TemplateEngine.ReadPreview(_template.FilePath);
@@ -287,9 +289,9 @@ public partial class FieldsPage : ContentPage
         _previewIndex = 0;
         InvalidatePreview();
         ApplyLayout();
-        DraftStore.MarkActive(_template.Id);
+        DraftStore.MarkActive(_draftId);
 
-        if (!officialExtract && !DraftStore.Recovery.Contains(_template.Id))
+        if (!officialExtract && !DraftStore.Recovery.Contains(_draftId))
             _ = AutoFillAsync();
         else
             _ = RefreshProfileSelectorAsync();
@@ -603,7 +605,7 @@ public partial class FieldsPage : ContentPage
                 ? SmartInputHelper.FormatDateForStorage(text)
                 : (text ?? "");
             if (!_isProgrammaticFilling && _template is { } template)
-                DraftStore.MarkEdited(template.Id, draft);
+                DraftStore.MarkEdited(_draftId, draft);
             if (!IsEmpty(ui))
             {
                 FieldValidationHelper.Mark(ui.Box, ui.Error, false);
@@ -872,7 +874,7 @@ public partial class FieldsPage : ContentPage
         }
 
         if (updated > 0 && template is not null)
-            DraftStore.MarkEdited(template.Id, _values);
+            DraftStore.MarkEdited(_draftId, _values);
 
         ShowStatus($"Активный профиль: «{entry.Entry.Name}»" + (updated > 0 ? $" (обновлено полей: {updated})" : ""));
     }
@@ -922,7 +924,7 @@ public partial class FieldsPage : ContentPage
 
         int filled = FillFromProfile(profile, onlyEmpty: choice == 0);
         if (filled > 0)
-            DraftStore.MarkEdited(template.Id, _values);
+            DraftStore.MarkEdited(_draftId, _values);
 
         ShowStatus(filled > 0
             ? $"Подставлено из профиля: {filled}"
@@ -1009,7 +1011,7 @@ public partial class FieldsPage : ContentPage
         if (Shell.Current is { } shell)
         {
             shell.FlyoutBehavior = FlyoutBehavior.Locked;
-            shell.FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidth;
+            shell.FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidthFor(shell.Width);
         }
 #endif
     }
@@ -1264,13 +1266,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var templateId = _template.Id;
+            var draftId = _draftId;
             var exported = new Dictionary<string, string>(_values);
             var result = await ExportService.SaveDocxAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
-            await DraftStore.Recovery.ExportedAsync(templateId, exported);
+            await DraftStore.Recovery.ExportedAsync(draftId, exported);
             CloseExport();
             HapticHelper.Success();
             Toast.Show("Документ Word сохранён", "file");
@@ -1290,13 +1292,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var templateId = _template.Id;
+            var draftId = _draftId;
             var exported = new Dictionary<string, string>(_values);
             var result = await ExportService.SaveDocxAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
-            await DraftStore.Recovery.ExportedAsync(templateId, exported);
+            await DraftStore.Recovery.ExportedAsync(draftId, exported);
             CloseExport();
             HapticHelper.Click();
             Toast.Show("Файл готов к отправке", "share");
@@ -1316,13 +1318,13 @@ public partial class FieldsPage : ContentPage
 
         try
         {
-            var templateId = _template.Id;
+            var draftId = _draftId;
             var exported = new Dictionary<string, string>(_values);
             var result = await ExportService.SavePdfAsync(_template, exported, ExportName(), _formatting);
             if (result is null)
                 return;
 
-            await DraftStore.Recovery.ExportedAsync(templateId, exported);
+            await DraftStore.Recovery.ExportedAsync(draftId, exported);
             CloseExport();
             HapticHelper.Success();
             Toast.Show("Документ PDF сохранён", "file");
@@ -1841,11 +1843,11 @@ public partial class FieldsPage : ContentPage
         await SendChatMessageAsync();
     }
 
-    private async Task SendChatMessageAsync(ChatVariant? regenerate = null)
+    private async Task SendChatMessageAsync(ChatVariant? regenerate = null, ChatRequest? retry = null)
     {
         var panel = _panel;
         var chat = panel.Chat;
-        var message = regenerate?.Request.Message ?? chat.Draft.Trim();
+        var message = retry?.Message ?? regenerate?.Request.Message ?? chat.Draft.Trim();
         var field = _generationField;
         if (string.IsNullOrWhiteSpace(message) || field?.Field.TextGeneration is not { } kind ||
             _chatRequestCts is not null || _consentDialogOpen)
@@ -1856,7 +1858,7 @@ public partial class FieldsPage : ContentPage
             Toast.Show("Завершите текущий запрос перед повторной генерацией.", "alert");
             return;
         }
-        var prompt = regenerate?.Request ?? chat.Compose(IsRevisionRequest(message));
+        var prompt = retry ?? regenerate?.Request ?? chat.Compose(IsRevisionRequest(message));
         var description = prompt.Message;
         if (description.Length > TextGenerationService.MaxMessageLength)
         {
@@ -1871,7 +1873,7 @@ public partial class FieldsPage : ContentPage
         _consentDialogOpen = true;
         try
         {
-            batch = Enumerable.Range(0, regenerate is null ? prompt.Options.Count : 1)
+            batch = Enumerable.Range(0, regenerate is null && retry is null ? prompt.Options.Count : 1)
                 .Select(i => service.PrepareRequest(description, kind, previousText, prompt.Options, prompt.Index + i)).ToArray();
             var prepared = batch[0];
             if (GenerationQuality.Clarify(prepared.Payload) is { } clarification)
@@ -1923,11 +1925,13 @@ public partial class FieldsPage : ContentPage
         TypingIndicator.IsVisible = true;
         SendButton.IsEnabled = false;
         View? replyAnchor = null;
+        var failedIndex = prompt.Index;
         try
         {
             var received = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < batch.Length; i++)
             {
+                failedIndex = prompt.Index + i;
                 var result = await service.SendPreparedAsync(batch[i], request.Token);
                 request.Token.ThrowIfCancellationRequested();
                 if (!ReferenceEquals(_generationField, field) || !_fields.Contains(field))
@@ -1947,7 +1951,7 @@ public partial class FieldsPage : ContentPage
                 var variant = chat.Add(prompt with { Index = prompt.Index + i }, text, regenerate);
                 ChatInput.Text = string.Empty;
                 var title = prompt.Options.IsComment ? "Комментарий" : "Вариант";
-                var anchor = ChatCaption($"Гостик · {title} {chat.Variants.Count}");
+                var anchor = ChatCaption($"Гостік · {title} {chat.Variants.Count}");
                 replyAnchor ??= anchor;
                 panel.Anchors.Add(anchor);
                 ChatMessagesStack.Add(anchor);
@@ -1972,6 +1976,26 @@ public partial class FieldsPage : ContentPage
             if (request.IsCancellationRequested || !ReferenceEquals(_generationField, field))
                 return;
             AddErrorMessageBubble(ex.Message);
+            if (ex.CanRetry)
+            {
+                var failed = prompt with { Index = failedIndex };
+                var draft = chat.Draft;
+                var pending = chat.Pending;
+                var count = chat.Variants.Count;
+                var button = new Button { Text = "Повторить запрос", HorizontalOptions = LayoutOptions.Start };
+                button.Clicked += async (_, _) =>
+                {
+                    if (!ReferenceEquals(panel, _panel) || _chatRequestCts is not null || _consentDialogOpen)
+                        return;
+                    if (chat.Draft != draft || chat.Pending != pending || chat.Variants.Count != count)
+                    {
+                        Toast.Show("Чат изменился. Отправьте текущий текст.", "alert");
+                        return;
+                    }
+                    await SendChatMessageAsync(regenerate, failed);
+                };
+                ChatMessagesStack.Add(button);
+            }
         }
         finally
         {
@@ -2116,7 +2140,6 @@ public partial class FieldsPage : ContentPage
         {
             Text = text,
             FontSize = 12.5,
-            TextColor = Color.FromArgb("#EF4444"),
             LineBreakMode = LineBreakMode.WordWrap
         };
 
@@ -2126,11 +2149,12 @@ public partial class FieldsPage : ContentPage
             MaximumWidthRequest = 480,
             Padding = new Thickness(12, 9),
             StrokeThickness = 1,
-            Stroke = new SolidColorBrush(Color.FromArgb("#EF4444")),
-            BackgroundColor = Color.FromArgb("#15EF4444"),
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(14) },
             Content = label
         };
+        label.SetDynamicResource(Label.TextColorProperty, "BadColor");
+        border.SetDynamicResource(Border.StrokeProperty, "ErrorOutline");
+        border.SetDynamicResource(VisualElement.BackgroundColorProperty, "BadSoftBg");
 
         ChatMessagesStack.Children.Add(border);
     }

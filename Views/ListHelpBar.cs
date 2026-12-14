@@ -12,7 +12,7 @@ public sealed class ListHelpBar : ContentView
     {
         var image = new Image
         {
-            Source = "milk_mascot_work.png",
+            Source = "gostik_hint.png",
             Aspect = Aspect.AspectFit,
             WidthRequest = 42,
             HeightRequest = 42,
@@ -23,7 +23,7 @@ public sealed class ListHelpBar : ContentView
 
         var caption = new Label
         {
-            Text = "Гостик",
+            Text = "Гостік",
             FontSize = 15,
             FontAttributes = FontAttributes.Bold,
             VerticalOptions = LayoutOptions.Center
@@ -35,7 +35,7 @@ public sealed class ListHelpBar : ContentView
         _action.BorderWidth = 1;
         _action.FontSize = 13;
         _action.Padding = new Thickness(10, 4);
-        _action.MinimumHeightRequest = 34;
+        _action.MinimumHeightRequest = DeviceInfo.Platform == DevicePlatform.Android ? 48 : 40;
         _action.Clicked += (_, _) => HelpRequested?.Invoke(this, EventArgs.Empty);
 
         var divider = new BoxView { WidthRequest = 1, HeightRequest = 24, VerticalOptions = LayoutOptions.Center };
@@ -57,6 +57,7 @@ public sealed class ListHelpBar : ContentView
 
         var row = new Grid
         {
+            RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) },
             ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
             ColumnSpacing = 10
         };
@@ -64,6 +65,18 @@ public sealed class ListHelpBar : ContentView
         row.Add(divider, 1);
         row.Add(heading, 2);
         row.Add(_action, 3);
+        row.SizeChanged += (_, _) =>
+        {
+            if (row.Width <= 0) return;
+            var stacked = row.Width < 340;
+            divider.IsVisible = row.Width >= 490;
+            description.IsVisible = row.Width >= 490;
+            row.ColumnSpacing = divider.IsVisible ? 10 : 5;
+            row.RowSpacing = stacked ? 6 : 0;
+            Grid.SetRow(_action, stacked ? 1 : 0);
+            Grid.SetColumn(_action, stacked ? 0 : 3);
+            Grid.SetColumnSpan(_action, stacked ? 4 : 1);
+        };
 
         var surface = new Border
         {

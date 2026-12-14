@@ -446,10 +446,10 @@ public static class Dialogs
             TextColor = foreground,
             BorderColor = border,
             BorderWidth = button.Style is DialogButtonStyle.DangerOutline or DialogButtonStyle.Secondary ? 1 : 0,
-            CornerRadius = 8,
-            MinimumHeightRequest = 42,
+            MinimumHeightRequest = DeviceInfo.Platform == DevicePlatform.Android ? 48 : 42,
             Padding = new Thickness(12, 8)
         };
+        control.SetDynamicResource(Button.CornerRadiusProperty, "ButtonCornerRadius");
         control.Clicked += (_, _) => onTap();
         return control;
     }
