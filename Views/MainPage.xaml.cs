@@ -7,6 +7,7 @@
  */
 using GosTek.Models;
 using GosTek.Services;
+using GosTek.Views.Controls;
 
 namespace GosTek.Views;
 
@@ -14,6 +15,7 @@ public partial class MainPage : ContentPage, IQueryAttributable
 {
     private sealed record DraftEntry(string Id, TemplateItem Item);
     private DraftEntry? _recentDraft;
+    private bool _hasRecentDocuments;
 
     public MainPage()
     {
@@ -30,6 +32,10 @@ public partial class MainPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        RecentSection.IsVisible = false;
+        var documents = await RecentDocuments.Default.LoadAsync();
+        BindableLayout.SetItemsSource(RecentRows, documents);
+        RecentSection.IsVisible = _hasRecentDocuments = documents.Length > 0;
         await DraftStore.Recovery.LoadAsync();
         RefreshDraft();
         await Task.Run(TemplateCatalog.Refresh);
@@ -44,16 +50,16 @@ public partial class MainPage : ContentPage, IQueryAttributable
             .OfType<DraftEntry>().ToArray();
     }
 
-    private static string WithEditTime(string title, string id) =>
+    private static string WithEditTime(string title, string id, bool seconds = false) =>
         DraftStore.Recovery.EditedAt(id) is { } edited
-            ? $"{title} · {edited.ToLocalTime():dd.MM.yyyy HH:mm}" : title;
+            ? $"{title} · {edited.ToLocalTime().ToString(seconds ? "dd.MM.yyyy HH:mm:ss" : "dd.MM.yyyy HH:mm")}" : title;
 
     private async void OnDraftPickerClicked(object? sender, EventArgs e)
     {
         var drafts = AvailableDrafts();
         if (drafts.Length == 0) { RefreshDraft(); return; }
         int index = await Dialogs.OptionsAsync("Черновики",
-            drafts.Select((item, i) => WithEditTime($"{i + 1}. {item.Item.Title}", item.Id)).ToArray());
+            drafts.Select((item, i) => WithEditTime($"{i + 1}. {item.Item.Title}", item.Id, seconds: true)).ToArray());
         if (index >= 0 && index < drafts.Length && DraftStore.Recovery.Contains(drafts[index].Id))
             await TemplatesPage.OpenAsync(drafts[index].Item, drafts[index].Id);
     }
@@ -65,6 +71,8 @@ public partial class MainPage : ContentPage, IQueryAttributable
         DraftPicker.Text = $"Все черновики ({drafts.Length})";
         _recentDraft = drafts.FirstOrDefault();
         var template = _recentDraft is { } draft ? TemplateCatalog.Find(draft.Item.Id) : null;
+        DashboardMascot.Pose = template is not null ? GostikPose.Bookmark
+            : _hasRecentDocuments ? GostikPose.Main : GostikPose.Greet;
         if (template is null)
         {
             DashboardStatus.Text = "Новый документ";

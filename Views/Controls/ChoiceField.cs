@@ -15,7 +15,9 @@ public sealed class ChoiceField : Button
     {
         FontFamily = "InterUi";
         FontSize = 14;
-        CornerRadius = 6;
+        SetDynamicResource(CornerRadiusProperty, "ButtonCornerRadius");
+        MinimumHeightRequest = DeviceInfo.Platform == DevicePlatform.Android ? 48 : 40;
+        LineBreakMode = LineBreakMode.WordWrap;
         Padding = new Thickness(12, 6);
         SetDynamicResource(TextColorProperty, "TextPrimary");
         SetDynamicResource(BackgroundColorProperty, "SecondaryAction");

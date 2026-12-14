@@ -17,9 +17,8 @@
               ColumnSpacing="10" RowSpacing="4" Background="{DynamicResource PanelBrush}">
             <Button Text="‹  Шаблоны" Clicked="OnBackTapped" BackgroundColor="Transparent"
                     TextColor="{DynamicResource TextPrimary}" />
-            <BoxView Grid.Column="1" WidthRequest="1" HeightRequest="27"
-                     VerticalOptions="Center" Color="{DynamicResource Divider}"
-                     IsVisible="{OnPlatform WinUI=True, Default=False}" />
+            <BoxView x:Name="DocumentTitleDivider" Grid.Column="1" WidthRequest="1" HeightRequest="27"
+                     VerticalOptions="Center" Color="{DynamicResource Divider}" IsVisible="False" />
             <VerticalStackLayout x:Name="DocumentTitleBlock" Grid.Row="1" Grid.ColumnSpan="3"
                                  Spacing="2" VerticalOptions="Center">
                 <Label x:Name="TitleLabel" Text="Шаблон" FontSize="17" FontAttributes="Bold"
@@ -29,7 +28,7 @@
         </Grid>
         </VerticalStackLayout>
         <Grid x:Name="DocumentTabs" Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12" Padding="15,8,15,0">
-            <Button x:Name="FormTab" Text="Поля" Clicked="OnFormTabClicked" />
+            <Button x:Name="FormTab" Text="Поля" Clicked="OnStageTabClicked" />
             <Button x:Name="PreviewTab" Grid.Column="1" Text="Документ" Clicked="OnPreviewTabClicked" />
         </Grid>
 
@@ -61,7 +60,7 @@
                             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center" JustifyContent="Start">
                                 <Button Text="Заполнить из профиля" Clicked="OnFillTapped" FontSize="13" Margin="0,0,8,6" />
                                 <vctrl:ChoiceField x:Name="ProfileSelector" Title="Профиль" FontSize="13"
-                                                   MinimumHeightRequest="36" Margin="0,0,0,6"
+                                                   MinimumHeightRequest="{OnPlatform Android=48, Default=40}" Margin="0,0,0,6"
                                                    SelectedIndexChanged="OnProfileSelectorChanged" />
                             </FlexLayout>
                     <Label x:Name="OfficialFormHint" IsVisible="False"
@@ -113,17 +112,17 @@
                             </Grid>
                             <Border StyleClass="FieldBox">
                                 <vctrl:ChoiceField x:Name="FormatFont" Title="Шрифт"
-                                        SemanticProperties.Description="Шрифт" FontSize="16" MinimumHeightRequest="44"
+                                        SemanticProperties.Description="Шрифт" FontSize="16" MinimumHeightRequest="{OnPlatform Android=48, Default=44}"
                                         VerticalOptions="Center" SelectedIndexChanged="OnFormattingChanged" />
                             </Border>
                             <Border StyleClass="FieldBox">
                                 <vctrl:ChoiceField x:Name="FormatSpacing" Title="Межстрочный интервал"
-                                        SemanticProperties.Description="Межстрочный интервал" FontSize="16" MinimumHeightRequest="44"
+                                        SemanticProperties.Description="Межстрочный интервал" FontSize="16" MinimumHeightRequest="{OnPlatform Android=48, Default=44}"
                                         VerticalOptions="Center" SelectedIndexChanged="OnFormattingChanged" />
                             </Border>
                             <Border StyleClass="FieldBox">
                                 <vctrl:ChoiceField x:Name="FormatAlignment" Title="Выравнивание"
-                                        SemanticProperties.Description="Выравнивание" FontSize="16" MinimumHeightRequest="44"
+                                        SemanticProperties.Description="Выравнивание" FontSize="16" MinimumHeightRequest="{OnPlatform Android=48, Default=44}"
                                         VerticalOptions="Center" SelectedIndexChanged="OnFormattingChanged" />
                             </Border>
                             <Label x:Name="FormattingError" IsVisible="False" FontSize="14" TextColor="{DynamicResource BadColor}"
@@ -150,9 +149,13 @@
                     Background="{DynamicResource PreviewStageBrush}" Stroke="{DynamicResource CardStroke}"
                     StrokeThickness="1" StrokeShape="RoundRectangle 10">
                 <Grid RowDefinitions="Auto,*,Auto">
+                    <vctrl:FoldLines Grid.RowSpan="3" />
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5" Padding="14,10">
-                        <Label Text="Предпросмотр" IsVisible="{OnPlatform WinUI=True, Default=False}" FontSize="15" FontAttributes="Bold"
-                               TextColor="{DynamicResource TextPrimary}" />
+                        <HorizontalStackLayout Spacing="6" IsVisible="{OnPlatform WinUI=True, Default=False}">
+                            <vctrl:IconView Icon="silhouette_preview" Size="19" />
+                            <Label Text="Предпросмотр" FontSize="15" FontAttributes="Bold" VerticalOptions="Center"
+                                   TextColor="{DynamicResource TextPrimary}" />
+                        </HorizontalStackLayout>
                         <Label x:Name="PreviewInfo" Grid.Column="{OnPlatform WinUI=1, Default=0}" FontSize="12" VerticalOptions="Center"
                                TextColor="{DynamicResource TextSecondary}" />
                         <Button x:Name="PreviousPreviewPage" Grid.Column="2" Text="‹" WidthRequest="{OnPlatform Android=48, Default=40}"
@@ -231,8 +234,11 @@
                     <VerticalStackLayout Padding="{OnPlatform Android='18,7,18,14', Default='22,22,22,22'}" Spacing="12">
                         <BoxView IsVisible="{OnPlatform Android=True, Default=False}" WidthRequest="34" HeightRequest="4"
                                  CornerRadius="2" HorizontalOptions="Center" Color="{DynamicResource SheetStroke}" />
-                        <Label Text="Сохранение" FontSize="23" FontAttributes="Bold"
+                        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                            <vctrl:IconView Icon="silhouette_save" Size="24" VerticalOptions="Center" />
+                            <Label Text="Сохранение" FontSize="23" FontAttributes="Bold"
                                TextColor="{OnPlatform Android={DynamicResource SheetText}, Default={DynamicResource TextPrimary}}" />
+                        </HorizontalStackLayout>
                         <Label Text="Выберите формат файла." FontSize="14" IsVisible="{OnPlatform WinUI=True, Default=False}"
                                TextColor="{DynamicResource TextSecondary}" />
                         <Label x:Name="MobileExportInfo" IsVisible="{OnPlatform Android=True, Default=False}"
@@ -328,7 +334,7 @@
                                 WidthRequest="36"
                                 HeightRequest="36"
                                 VerticalOptions="Center">
-                            <Image Source="gostik_help.png" Aspect="AspectFit" WidthRequest="36" HeightRequest="36" />
+                            <Image x:Name="ChatMascot" Source="gostik_help.png" Aspect="AspectFit" WidthRequest="36" HeightRequest="36" />
                         </Border>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">

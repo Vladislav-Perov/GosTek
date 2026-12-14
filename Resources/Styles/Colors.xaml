@@ -56,6 +56,7 @@
     <Color x:Key="TabActiveBg">#FFF0CD</Color>
     <SolidColorBrush x:Key="RailHoverBrush" Color="#F2F3F0" />
     <SolidColorBrush x:Key="RailIdleBrush" Color="Transparent" />
+    <Color x:Key="TabIdleColor">Transparent</Color>
     <Color x:Key="RailSelectedText">#754900</Color>
     <Color x:Key="RailTextPrimary">#242729</Color>
     <Color x:Key="RailTextSecondary">#55595D</Color>

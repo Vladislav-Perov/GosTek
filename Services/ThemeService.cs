@@ -147,6 +147,8 @@ public static class ThemeService
 
         // Экран «Проверка»: важное замечание (красный), желательное (жёлтый) и их мягкие фоны
         ("BadColor",         "#FFABA4", "#B42318"),
+        ("DangerButtonBg",   "#B42318", "#B42318"),
+        ("DangerButtonText", "#FFFFFF", "#FFFFFF"),
         ("BadSoftBg",        "#4A2625", "#FBE5E2"),
         ("WarnColor",        "#F1C778", "#805003"),
         ("WarnSoftBg",       "#453720", "#FCEFD6"),
@@ -387,8 +389,30 @@ public static class ThemeService
         return 0.2126 * Linear(c.Red) + 0.7152 * Linear(c.Green) + 0.0722 * Linear(c.Blue);
     }
 
+    internal static double Contrast(Color a, Color b)
+    {
+        double x = RelativeLuminance(a), y = RelativeLuminance(b);
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
     public static Color PickContrastingText(Color background)
-        => RelativeLuminance(background) > 0.36 ? Color.FromArgb("#151922") : Colors.White;
+    {
+        var ink = Color.FromArgb("#151922");
+        if (Contrast(ink, background) >= 4.5) return ink;
+        return Contrast(Colors.White, background) >= 4.5 ? Colors.White : Colors.Black;
+    }
+
+    internal static Color ReadableInk(Color ink, Color surface)
+    {
+        if (Contrast(ink, surface) >= 4.5) return ink;
+        var target = PickContrastingText(surface);
+        for (int step = 1; step < 20; step++)
+        {
+            var candidate = MixColors(ink, target, step / 20d);
+            if (Contrast(candidate, surface) >= 4.55) return candidate;
+        }
+        return target;
+    }
 
     public static Color MixColors(Color a, Color b, double weightB)
     {
@@ -632,7 +656,7 @@ public static class ThemeService
                 : Gradient("#FFFFFF", "#FDFCFA", "#F7F7F4");
             app.Resources["RailBrush"] = IsDark
                 ? Gradient("#2D2C30", "#252527", "#202023")
-                : Gradient("#FFFFFF", "#FAFAF8", "#F3F3EF");
+                : new SolidColorBrush(Colors.White);
             app.Resources["WorkspaceLightBrush"] = IsDark
                 ? new RadialGradientBrush(new GradientStopCollection
                 {
@@ -650,8 +674,9 @@ public static class ThemeService
             var accentHex = ResolveAccentHex(AccentPreset, CustomAccentHex, IsDark);
             var accent = Color.FromArgb(accentHex);
             var cardBg = (Color)app.Resources["CardBg"];
-            var readableInk = EnsureReadableAccentInk(accent, IsDark);
-            var railInk = EnsureReadableAccentInk(accent, railIsDark);
+            var readableInk = ReadableInk(EnsureReadableAccentInk(accent, IsDark), (Color)app.Resources["CardHoverBg"]);
+            var railInk = ReadableInk(EnsureReadableAccentInk(accent, railIsDark),
+                surf is null ? (Color)app.Resources["CardHoverBg"] : Color.FromArgb(surf.RailHover));
 
             app.Resources["ActionBg"] = accent;
             app.Resources["ActionHoverBg"] = MixColors(accent, IsDark ? Colors.White : Colors.Black, 0.14);
@@ -668,6 +693,16 @@ public static class ThemeService
             // Для режима «Тёмная панель» со стандартным янтарным акцентом делаем активный текст рельса светлым
             app.Resources["RailSelectedText"] = Color.FromArgb("#FFBE48");
         }
+
+        app.Resources["RailIndicator"] = Color.FromArgb(railIsDark ? "#FFBE48" : "#D69C38");
+        app.Resources["RailFoldColor"] = Color.FromArgb(railIsDark ? "#8FFFBE48" : "#8CD59B38");
+        app.Resources["FoldColor"] = Color.FromArgb(IsDark ? "#B3FFBE48" : "#A8D59B38");
+
+
+        var actionBg = (Color)app.Resources["ActionBg"];
+        app.Resources["DraftActionIcon"] = ImageSource.FromFile(
+            Contrast(actionBg, Color.FromArgb("#322B22")) >= Contrast(actionBg, Color.FromArgb("#FFC45D"))
+                ? "silhouette_draft_light.png" : "silhouette_draft_dark.png");
 
         // 4. Скругление кнопок
         app.Resources["ButtonCornerRadius"] = GetButtonCornerRadius(CornerPreset);

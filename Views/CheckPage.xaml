@@ -28,7 +28,7 @@
         <ScrollView Grid.Row="1"
                     Orientation="Vertical"
                     VerticalScrollBarVisibility="Default">
-            <VerticalStackLayout MaximumWidthRequest="950"
+            <VerticalStackLayout
                                  HorizontalOptions="Fill"
                                  Padding="{OnPlatform Android='16,22,16,24', WinUI='38,42,38,28'}"
                                  Spacing="16">

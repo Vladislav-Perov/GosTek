@@ -47,25 +47,27 @@ public sealed class SettingsPage : ContentPage
         bool desktop = DeviceInfo.Platform == DevicePlatform.WinUI;
         var body = new VerticalStackLayout
         {
-            Padding = desktop ? new Thickness(38, 42, 38, 28) : new Thickness(16, 20, 16, 24),
+            Padding = desktop ? new Thickness(38, 42, 38, 28) : new Thickness(16, 22, 16, 24),
             Spacing = 20
         };
 
-        var heading = new VerticalStackLayout { Spacing = 6 };
-        heading.Add(Text("Настройки", desktop ? 32 : 28, "TextPrimary", bold: true));
+        var heading = new VerticalStackLayout { Spacing = 8 };
+        var title = new Label { Text = "Настройки" };
+        title.SetDynamicResource(StyleProperty, "SectionHeading");
+        heading.Add(title);
         heading.Add(Text("Оформление, цвета интерфейса, помощник и параметры документов.", 15, "TextSecondary"));
         body.Add(heading);
 
         // ===== КАРТОЧКА 1: ОСНОВНЫЕ ПАРАМЕТРЫ =====
         var rows = new VerticalStackLayout();
-        _theme = AddRow(rows, "settings-2", "Тема", "Светлый или тёмный режим интерфейса.",
+        _theme = AddRow(rows, "silhouette_settings", "Тема", "Светлый или тёмный режим интерфейса.",
             ["Белая тема", "Тёмная тема"], index =>
                 ThemeService.SetMode(index == 0 ? ThemeMode.Light : ThemeMode.Dark));
-        _preview = AddRow(rows, "file", "Предпросмотр", "Размер страницы при открытии документа.",
+        _preview = AddRow(rows, "silhouette_preview", "Предпросмотр", "Размер страницы при открытии документа.",
             ["Страница целиком", "По ширине"], index => SettingsService.FitPreviewPage = index == 0);
-        _format = AddRow(rows, "download", "Формат сохранения", "Формат файла, предложенный по умолчанию.",
+        _format = AddRow(rows, "silhouette_save", "Формат сохранения", "Формат файла, предложенный по умолчанию.",
             ["PDF", "DOCX"], index => SettingsService.PreferPdf = index == 0);
-        _help = AddRow(rows, "info", "Помощник «Гостік»", "Подсказки о незаполненных полях.",
+        _help = AddRow(rows, "silhouette_help", "Помощник «Гостік»", "Подсказки о незаполненных полях.",
             ["Включён", "Выключен"], index => SettingsService.ShowFieldHelp = index == 0);
         _mascotAnim = AddRow(rows, "sliders", "Анимация Гостіка", "Плавное движение персонажа на экранах.",
             ["Включена", "Отключена"], index => SettingsService.MascotAnimationEnabled = index == 0,
@@ -159,7 +161,7 @@ public sealed class SettingsPage : ContentPage
         _hexEntry.StyleClass = new[] { "FieldEntry" };
         var hexBox = new Border { StyleClass = new[] { "FieldBox" }, Padding = new Thickness(10, 0), Content = _hexEntry };
 
-        var applyHexBtn = new Button { Text = "Применить HEX", FontSize = 13, Padding = new Thickness(12, 6), MinimumHeightRequest = 38 };
+        var applyHexBtn = new Button { Text = "Применить HEX", FontSize = 13, Padding = new Thickness(12, 6) };
         applyHexBtn.Clicked += (_, _) => ApplyTypedHex();
         _hexEntry.Completed += (_, _) => ApplyTypedHex();
 

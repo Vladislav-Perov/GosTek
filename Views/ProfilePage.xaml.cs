@@ -135,7 +135,15 @@ public partial class ProfilePage : ContentPage
     private void AddSectionLink(string title, View section)
     {
         var wideLink = new Button { Text = title, FontSize = 14 };
-        var compactLink = new Button { Text = title, FontSize = 13, MinimumHeightRequest = 44, Padding = new Thickness(12, 8) };
+        var compactLink = new Button { Text = title, FontSize = 13,
+            MinimumHeightRequest = DeviceInfo.Platform == DevicePlatform.Android ? 48 : 44, Padding = new Thickness(8, 8) };
+        foreach (var link in new[] { wideLink, compactLink })
+        {
+            link.SetDynamicResource(Button.TextColorProperty, "TextPrimary");
+            link.SetDynamicResource(VisualElement.BackgroundColorProperty, "SecondaryAction");
+            link.SetDynamicResource(Button.BorderColorProperty, "CardStroke");
+            link.SetDynamicResource(Button.CornerRadiusProperty, "ButtonCornerRadius");
+        }
         wideLink.Clicked += ScrollToSection;
         compactLink.Clicked += ScrollToSection;
         WideSectionLinks.Children.Add(wideLink);

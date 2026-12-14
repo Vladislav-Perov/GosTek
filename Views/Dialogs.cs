@@ -241,7 +241,7 @@ public static class Dialogs
         head.Add(icon, 0, 0);
         head.Add(new ScrollView
         {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Never,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Default,
             MaximumHeightRequest = Math.Max(120, (page.Height > 0 ? page.Height : 700) * 0.45),
             Content = message,
         }, 1, 0);
@@ -261,7 +261,7 @@ public static class Dialogs
         Button? selectedButton = null;
         foreach (var (button, index) in actions)
         {
-            var control = MakeButton(button, dark, stroke, textPrimary, () => Close(index));
+            var control = MakeButton(button, () => Close(index));
             if (optionsList && button.Style == DialogButtonStyle.Primary)
             {
                 selectedButton = control;
@@ -281,7 +281,7 @@ public static class Dialogs
                 Margin = new Thickness(0, 16, 0, 0)
             };
             content.Add(optionsScroll);
-            var cancel = MakeButton(new DialogButton("Отмена"), dark, stroke, textPrimary, () => Close(-1));
+            var cancel = MakeButton(new DialogButton("Отмена"), () => Close(-1));
             cancel.Margin = new Thickness(0, 10, 0, 0);
             content.Add(cancel);
         }
@@ -304,9 +304,9 @@ public static class Dialogs
             },
             HorizontalOptions = phone ? LayoutOptions.Fill : LayoutOptions.Center,
             VerticalOptions = phone ? LayoutOptions.End : LayoutOptions.Center,
-            WidthRequest = phone ? -1 : width,
+            WidthRequest = phone ? -1 : Math.Min(width, Math.Max(1, page.Width - 32)),
             Margin = phone ? new Thickness(0, 0, 0, -1) : new Thickness(16),
-            Content = content,
+            Content = new ScrollView { Content = content },
             Shadow = new Shadow
             {
                 Brush = new SolidColorBrush(Colors.Black),
@@ -429,26 +429,26 @@ public static class Dialogs
         }
     }
 
-    private static Button MakeButton(DialogButton button, bool dark, Color stroke, Color primaryText, Action onTap)
+    private static Button MakeButton(DialogButton button, Action onTap)
     {
-        var (background, foreground, border) = button.Style switch
+        var (background, foreground) = button.Style switch
         {
-            DialogButtonStyle.Primary => (Res("ActionBg", "#FFC45D"), Res("ActionText", "#282014"), Colors.Transparent),
-            DialogButtonStyle.Danger => (Color.FromArgb("#B42318"), Colors.White, Colors.Transparent),
-            DialogButtonStyle.DangerOutline => (Colors.Transparent, Res("BadColor", dark ? "#FFABA4" : "#B42318"), stroke),
-            _ => (Res("SecondaryAction", dark ? "#37373A" : "#F5F5F2"), primaryText, stroke)
+            DialogButtonStyle.Primary => ("ActionBg", "ActionText"),
+            DialogButtonStyle.Danger => ("DangerButtonBg", "DangerButtonText"),
+            DialogButtonStyle.DangerOutline => (null, "BadColor"),
+            _ => ("SecondaryAction", "TextPrimary")
         };
-
         var control = new Button
         {
             Text = button.Text,
-            BackgroundColor = background,
-            TextColor = foreground,
-            BorderColor = border,
+            LineBreakMode = LineBreakMode.WordWrap,
             BorderWidth = button.Style is DialogButtonStyle.DangerOutline or DialogButtonStyle.Secondary ? 1 : 0,
             MinimumHeightRequest = DeviceInfo.Platform == DevicePlatform.Android ? 48 : 42,
             Padding = new Thickness(12, 8)
         };
+        control.SetDynamicResource(VisualElement.BackgroundColorProperty, background ?? "TabIdleColor");
+        control.SetDynamicResource(Button.TextColorProperty, foreground);
+        control.SetDynamicResource(Button.BorderColorProperty, "CardStroke");
         control.SetDynamicResource(Button.CornerRadiusProperty, "ButtonCornerRadius");
         control.Clicked += (_, _) => onTap();
         return control;

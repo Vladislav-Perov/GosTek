@@ -100,7 +100,7 @@ public static class WindowSizing
 
             try
             {
-                return global::GosTek.Views.AppTabBar.WindowsRailWidthFor(shell.Width);
+                return global::GosTek.Views.AppTabBar.WindowsRailWidthFor(shell.Window?.Width ?? shell.Width);
             }
             catch
             {

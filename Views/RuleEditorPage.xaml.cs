@@ -101,7 +101,7 @@ public partial class RuleEditorPage : ContentPage
         if (Shell.Current is { } shell)
         {
             shell.FlyoutBehavior = FlyoutBehavior.Locked;
-            shell.FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidthFor(shell.Width);
+            shell.FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidthFor(shell.Window?.Width ?? shell.Width);
         }
 #endif
     }

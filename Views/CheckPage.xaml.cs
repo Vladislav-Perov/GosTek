@@ -1022,7 +1022,7 @@ public partial class CheckPage : ContentPage
                     };
                     lbl.GestureRecognizers.Add(tap);
                     lbl.TextDecorations = TextDecorations.Underline;
-                    lbl.TextColor = Color.FromArgb("#16A34A");
+                    lbl.SetDynamicResource(Label.TextColorProperty, "BrandGreen");
                 }
             }
         }

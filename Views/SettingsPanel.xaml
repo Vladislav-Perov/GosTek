@@ -62,7 +62,7 @@
                             HeightRequest="36"
                             InputTransparent="True"
                             VerticalOptions="Center">
-                        <vctrl:IconView Icon="sliders"
+                        <vctrl:IconView Icon="silhouette_settings"
                                         IconColor="BrandGreen"
                                         Size="22"
                                         HorizontalOptions="Center"
@@ -229,7 +229,7 @@
                                                     WidthRequest="34"
                                                     HeightRequest="34"
                                                     VerticalOptions="Center">
-                                                <vctrl:IconView Icon="save"
+                                                <vctrl:IconView Icon="silhouette_save"
                                                                 IconColor="BrandGreen"
                                                                 Size="20"
                                                                 HorizontalOptions="Center"

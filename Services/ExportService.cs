@@ -67,7 +67,9 @@ public static class ExportService
             if (mode == ConflictMode.Overwrite && FileSaveService.SupportsOverwrite) overwrite = true;
             else fileName = FileSaveService.FreeName(fileName);
         }
-        return save(fileName, overwrite);
+        var result = save(fileName, overwrite);
+        await RecentDocuments.Default.RecordAsync(result.Location);
+        return result;
     }
 
     public static Task ShareFileAsync(string path)

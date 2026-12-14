@@ -820,12 +820,25 @@ public partial class ScanPage : ContentPage
         SetScanTabs(false);
     }
 
+    private void OnResultSizeChanged(object? sender, EventArgs e)
+    {
+        double width = ResultPanel.Width;
+        if (width <= 0) return;
+        bool compact = width < 440;
+        TabPreviewLabel.Text = compact ? "Просмотр" : "Предпросмотр А4";
+        TabEditLabel.Text = compact ? "Правка" : "Редактировать текст";
+        TabPreviewIcon.IsVisible = TabEditIcon.IsVisible = width >= 300;
+        Grid.SetColumnSpan(FormattingHeading, compact ? 2 : 1);
+        Grid.SetRow(ResetFormattingLink, compact ? 1 : 0);
+        Grid.SetColumn(ResetFormattingLink, compact ? 0 : 1);
+        Grid.SetColumnSpan(ResetFormattingLink, compact ? 2 : 1);
+    }
+
     private void SetScanTabs(bool preview)
     {
         var active = preview ? TabPreviewBtn : TabEditBtn;
         var inactive = preview ? TabEditBtn : TabPreviewBtn;
-        inactive.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
-        inactive.BackgroundColor = Colors.Transparent;
+        inactive.SetDynamicResource(VisualElement.BackgroundColorProperty, "TabIdleColor");
         active.SetDynamicResource(VisualElement.BackgroundColorProperty, "ActionBg");
         TabPreviewLabel.FontAttributes = preview ? FontAttributes.Bold : FontAttributes.None;
         TabEditLabel.FontAttributes = preview ? FontAttributes.None : FontAttributes.Bold;

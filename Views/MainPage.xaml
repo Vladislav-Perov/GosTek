@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:services="clr-namespace:GosTek.Services"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:GosTek.Views"
              xmlns:vctrl="clr-namespace:GosTek.Views.Controls"
@@ -7,6 +8,7 @@
              SafeAreaEdges="{OnPlatform Android=Container, Default=None}">
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource WorkspaceBrush}">
         <BoxView Grid.RowSpan="3" Background="{DynamicResource WorkspaceLightBrush}" InputTransparent="True" />
+        <vctrl:FoldLines Grid.RowSpan="3" />
         <Grid IsVisible="{OnPlatform Android=True, Default=False}">
             <vctrl:AppHeader />
             <Button Text="Настройки" Clicked="OnSettingsClicked" HorizontalOptions="End"
@@ -24,7 +26,7 @@
                         BackgroundColor="{DynamicResource CardBg}" StrokeShape="RoundRectangle 14"
                         Padding="22,22,24,24" MinimumHeightRequest="172">
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="10">
-                        <vctrl:GostikView Pose="Greet" Size="72" VerticalOptions="Start" />
+                        <vctrl:GostikView x:Name="DashboardMascot" Pose="Greet" Size="72" VerticalOptions="Start" />
                         <VerticalStackLayout Grid.Column="1" Spacing="8">
                             <Label x:Name="DashboardStatus" Text="Новый документ" FontSize="13"
                                    TextColor="{DynamicResource TextSecondary}" />
@@ -33,9 +35,10 @@
                             <Label x:Name="DashboardHint" Text="Выберите шаблон и сохраните документ."
                                    FontSize="13" Margin="0,7,0,0" TextColor="{DynamicResource TextSecondary}" />
                         </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="8"
-                                             HorizontalOptions="{OnPlatform Android=Fill, Default=Start}">
-                        <Button x:Name="DashboardAction" Text="Создать документ"
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="{OnPlatform Android=0, Default=1}"
+                                             Grid.ColumnSpan="{OnPlatform Android=2, Default=1}" Spacing="8"
+                                             HorizontalOptions="{OnPlatform Android=Fill, Default=End}">
+                        <Button x:Name="DashboardAction" ImageSource="{DynamicResource DraftActionIcon}" ContentLayout="Left,6" Text="Создать документ"
                                 Clicked="OnDashboardActionClicked" FontSize="14"
                                 MinimumWidthRequest="164" BackgroundColor="{DynamicResource ActionBg}"
                                 TextColor="{DynamicResource ActionText}" BorderWidth="0" FontAttributes="Bold" />
@@ -55,7 +58,7 @@
                             StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardBg}" Padding="17" MinimumHeightRequest="135">
                         <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
-                            <vctrl:IconView Icon="files" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
+                            <vctrl:IconView Icon="silhouette_templates" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
                             <vctrl:IconView Icon="chevronright" IconColor="TextSecondary" Size="16" Grid.Column="1" />
                             <Label Grid.Row="1" Grid.ColumnSpan="2" Text="Шаблоны" FontSize="17" FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -71,7 +74,7 @@
                             StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardBg}" Padding="17" MinimumHeightRequest="135">
                         <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
-                            <vctrl:IconView Icon="scan-line" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
+                            <vctrl:IconView Icon="silhouette_scan" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
                             <vctrl:IconView Icon="chevronright" IconColor="TextSecondary" Size="16" Grid.Column="1" />
                             <Label Grid.Row="1" Grid.ColumnSpan="2" Text="Оцифровка" FontSize="17" FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -87,7 +90,7 @@
                             StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardBg}" Padding="17" MinimumHeightRequest="135">
                         <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="10">
-                            <vctrl:IconView Icon="clipboard-check" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
+                            <vctrl:IconView Icon="silhouette_check" IconColor="BrandGreen" Size="24" HorizontalOptions="Start" />
                             <vctrl:IconView Icon="chevronright" IconColor="TextSecondary" Size="16" Grid.Column="1" />
                             <Label Grid.Row="1" Grid.ColumnSpan="2" Text="Проверка" FontSize="17" FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -99,8 +102,27 @@
                     </Border>
 
                 </Grid>
-                <views:ListHelpBar x:Name="DashboardHelper" MaximumWidthRequest="528" HorizontalOptions="Start"
-                                   Margin="0,24,0,0" IsVisible="False" HelpRequested="OnDashboardHelpRequested" />
+                <VerticalStackLayout x:Name="RecentSection" IsVisible="False" Spacing="12">
+                    <Label Text="Недавние документы" FontSize="17" FontAttributes="Bold"
+                           TextColor="{DynamicResource TextPrimary}" />
+                    <Border BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}"
+                            StrokeShape="RoundRectangle 14" Padding="16,12">
+                        <VerticalStackLayout x:Name="RecentRows" Spacing="12">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="services:RecentDocument">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <Label Text="{Binding Name}" FontSize="14" LineBreakMode="MiddleTruncation"
+                                               TextColor="{DynamicResource TextPrimary}" />
+                                        <Label Grid.Column="1" Text="{Binding LocalTime}" FontSize="13"
+                                               TextColor="{DynamicResource TextSecondary}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+                <views:ListHelpBar x:Name="DashboardHelper" MaximumWidthRequest="528"
+                                   IsVisible="False" HelpRequested="OnDashboardHelpRequested" />
             </VerticalStackLayout>
         </ScrollView>
         <views:AppTabBar Grid.Row="2" IsVisible="{OnPlatform Android=True, Default=False}" />

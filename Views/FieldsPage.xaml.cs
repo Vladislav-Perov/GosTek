@@ -142,6 +142,12 @@ public partial class FieldsPage : ContentPage
 
     private async void OnPageSizeChanged(object? sender, EventArgs e)
     {
+        if (ChatOverlay.IsVisible && Height > 0)
+        {
+            _originalChatHeight = CompactChatHeight(Height, DeviceInfo.Platform == DevicePlatform.Android);
+            if (!_isChatMaximized)
+                ChatSheet.HeightRequest = _originalChatHeight;
+        }
         int version = ++_layoutVersion;
         await Task.Delay(150);
         if (version != _layoutVersion || Width <= 0)
@@ -158,7 +164,8 @@ public partial class FieldsPage : ContentPage
     private void ApplyLayout()
     {
         bool editing = _stage == DocumentStage.Edit;
-        bool splitVertically = !_isWide && !editing;
+        bool desktopTabs = !_isWide && DeviceInfo.Platform == DevicePlatform.WinUI;
+        bool splitVertically = !_isWide && !editing && !desktopTabs;
         Body.ColumnDefinitions[0].Width = _isWide ? new GridLength(0.41, GridUnitType.Star) : GridLength.Star;
         Body.ColumnDefinitions[1].Width = _isWide ? new GridLength(0.59, GridUnitType.Star) : 0;
         Body.RowDefinitions[0].Height = GridLength.Star;
@@ -177,16 +184,24 @@ public partial class FieldsPage : ContentPage
         Grid.SetRow(ExportSurface, splitVertically ? 1 : 0);
 
         Grid.SetRow(DocumentTitleBlock, _isWide ? 0 : 1);
+        DocumentTitleDivider.IsVisible = _isWide;
         Grid.SetColumn(DocumentTitleBlock, _isWide ? 2 : 0);
         Grid.SetColumnSpan(DocumentTitleBlock, _isWide ? 1 : 3);
-        DocumentTabs.IsVisible = !_isWide && editing;
+        DocumentTabs.IsVisible = desktopTabs || (!_isWide && editing);
+        FormTab.Text = _stage switch
+        {
+            DocumentStage.Review => "Проверка полей",
+            DocumentStage.Export => "Сохранение",
+            _ => "Поля"
+        };
         CompactFormFooter.IsVisible = !_isWide && editing && _template is not null;
         DesktopFormFooter.IsVisible = _isWide;
         FormSurface.IsVisible = editing && (_isWide || !_showDocumentTab);
         FormHelper.IsVisible = SettingsService.ShowFieldHelp;
-        ReviewSurface.IsVisible = _stage == DocumentStage.Review;
-        ExportSurface.IsVisible = _stage == DocumentStage.Export;
-        SidePanel.IsVisible = _isWide || !editing || _showDocumentTab;
+        bool showActions = !desktopTabs || !_showDocumentTab;
+        ReviewSurface.IsVisible = showActions && _stage == DocumentStage.Review;
+        ExportSurface.IsVisible = showActions && _stage == DocumentStage.Export;
+        SidePanel.IsVisible = _isWide || splitVertically || _showDocumentTab;
         SetTabAppearance(FormTab, !_showDocumentTab);
         SetTabAppearance(PreviewTab, _showDocumentTab);
         QueueRender();
@@ -201,6 +216,11 @@ public partial class FieldsPage : ContentPage
     private void OnFormTabClicked(object? sender, EventArgs e)
     {
         _stage = DocumentStage.Edit;
+        OnStageTabClicked(sender, e);
+    }
+
+    private void OnStageTabClicked(object? sender, EventArgs e)
+    {
         _showDocumentTab = false;
         ApplyLayout();
     }
@@ -1011,7 +1031,7 @@ public partial class FieldsPage : ContentPage
         if (Shell.Current is { } shell)
         {
             shell.FlyoutBehavior = FlyoutBehavior.Locked;
-            shell.FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidthFor(shell.Width);
+            shell.FlyoutWidth = global::GosTek.Views.AppTabBar.WindowsRailWidthFor(shell.Window?.Width ?? shell.Width);
         }
 #endif
     }
@@ -1113,6 +1133,7 @@ public partial class FieldsPage : ContentPage
         }
 
         _stage = DocumentStage.Review;
+        _showDocumentTab = false;
         ApplyLayout();
     }
 
@@ -1124,6 +1145,7 @@ public partial class FieldsPage : ContentPage
         ExportDetails.IsVisible = false;
         UpdateExportAppearance();
         _stage = DocumentStage.Export;
+        _showDocumentTab = false;
         ApplyLayout();
     }
 
@@ -1251,6 +1273,7 @@ public partial class FieldsPage : ContentPage
     private void CloseExport()
     {
         _stage = DocumentStage.Review;
+        _showDocumentTab = false;
         ApplyLayout();
     }
 
@@ -1364,7 +1387,7 @@ public partial class FieldsPage : ContentPage
     private async void QueueRender()
     {
         _previewRequest?.Cancel();
-        if (!_pageActive || !SidePanel.IsVisible || _template is not { } template)
+        if (!_pageActive || (!SidePanel.IsVisible && _stage != DocumentStage.Export) || _template is not { } template)
             return;
 
         var request = new CancellationTokenSource();
@@ -1438,6 +1461,9 @@ public partial class FieldsPage : ContentPage
         get
         {
             double ratio = _previewPage is { } page ? page.Width / page.Height : 210.0 / 297;
+            // На вкладке сохранения размер и число страниц нужны до открытия предпросмотра.
+            if (!SidePanel.IsVisible && _stage == DocumentStage.Export)
+                return Math.Max(1, Body.Width - 58);
             double width = SidePanel.Width - 28;
             if (SettingsService.FitPreviewPage || _stage != DocumentStage.Edit)
             {
@@ -1654,14 +1680,20 @@ public partial class FieldsPage : ContentPage
         }
 
         ChatFieldLabel.Text = GetDisplayLabel(field.Field.Label);
-        _originalChatHeight = DeviceInfo.Platform == DevicePlatform.Android
-            ? Math.Min(520, Math.Max(360, (Height > 0 ? Height : 700) * 0.75))
-            : 560;
+        ChatMascot.Source = "gostik_help.png";
+        _originalChatHeight = CompactChatHeight(Height, DeviceInfo.Platform == DevicePlatform.Android);
         ApplyChatCompactLayout();
         ChatOverlay.IsVisible = true;
         ChatSheet.TranslationY = 700;
         _ = ChatSheet.TranslateToAsync(0, 0, 250, Easing.CubicOut);
         ChatInput.Focus();
+    }
+
+    internal static double CompactChatHeight(double height, bool android)
+    {
+        double available = height > 0 ? height : 700;
+        return android ? Math.Min(available, Math.Clamp(available * 0.75, 360, 520))
+            : Math.Clamp(available - 24, 0, 560);
     }
 
     private void ApplyChatCompactLayout()
@@ -1754,7 +1786,7 @@ public partial class FieldsPage : ContentPage
                 double endH = (ChatOverlay.Height > 100 ? ChatOverlay.Height : this.Height) - 28;
 
                 if (endW < 500) endW = 500;
-                if (endH < 560) endH = 560;
+                endH = Math.Max(1, endH);
 
                 ChatSheet.HorizontalOptions = LayoutOptions.End;
                 ChatSheet.VerticalOptions = LayoutOptions.End;
@@ -1843,7 +1875,8 @@ public partial class FieldsPage : ContentPage
         await SendChatMessageAsync();
     }
 
-    private async Task SendChatMessageAsync(ChatVariant? regenerate = null, ChatRequest? retry = null)
+    private async Task SendChatMessageAsync(ChatVariant? regenerate = null, ChatRequest? retry = null,
+        Button? retryButton = null)
     {
         var panel = _panel;
         var chat = panel.Chat;
@@ -1919,10 +1952,13 @@ public partial class FieldsPage : ContentPage
 
         using var request = new CancellationTokenSource();
         _chatRequestCts = request;
+        if (retryButton is not null)
+            panel.Messages.Children.Remove(retryButton);
         ChatInput.IsReadOnly = true;
         AddUserMessageBubble(message);
         RevealReply(panel);
         TypingIndicator.IsVisible = true;
+        ChatMascot.Source = "gostik_create.png";
         SendButton.IsEnabled = false;
         View? replyAnchor = null;
         var failedIndex = prompt.Index;
@@ -1979,20 +2015,18 @@ public partial class FieldsPage : ContentPage
             if (ex.CanRetry)
             {
                 var failed = prompt with { Index = failedIndex };
-                var draft = chat.Draft;
-                var pending = chat.Pending;
-                var count = chat.Variants.Count;
+                var snapshot = chat.RetryState;
                 var button = new Button { Text = "Повторить запрос", HorizontalOptions = LayoutOptions.Start };
                 button.Clicked += async (_, _) =>
                 {
                     if (!ReferenceEquals(panel, _panel) || _chatRequestCts is not null || _consentDialogOpen)
                         return;
-                    if (chat.Draft != draft || chat.Pending != pending || chat.Variants.Count != count)
+                    if (chat.RetryState != snapshot)
                     {
                         Toast.Show("Чат изменился. Отправьте текущий текст.", "alert");
                         return;
                     }
-                    await SendChatMessageAsync(regenerate, failed);
+                    await SendChatMessageAsync(regenerate, failed, button);
                 };
                 ChatMessagesStack.Add(button);
             }
@@ -2001,6 +2035,8 @@ public partial class FieldsPage : ContentPage
         {
             _chatRequestCts = null;
             TypingIndicator.IsVisible = false;
+            if (ReferenceEquals(panel, _panel))
+                ChatMascot.Source = replyAnchor is null ? "gostik_help.png" : "gostik_idea.png";
             ChatInput.IsReadOnly = false;
             RefreshChatControls();
             RevealReply(panel, replyAnchor);
@@ -2167,6 +2203,12 @@ public partial class FieldsPage : ContentPage
             _chatRequestCts?.Cancel();
             ChatOverlay.IsVisible = false;
             ApplyChatCompactLayout();
+            return true;
+        }
+
+        if (!_isWide && _showDocumentTab && DeviceInfo.Platform == DevicePlatform.WinUI)
+        {
+            OnStageTabClicked(null, EventArgs.Empty);
             return true;
         }
 

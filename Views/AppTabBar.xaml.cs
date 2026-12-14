@@ -22,22 +22,18 @@ public partial class AppTabBar : ContentView
 
     private static readonly Tab[] TabList =
     {
-        new("home",      "house",      "Главная",  "//MainPage"),
-        new("templates", "files", "Шаблоны",  "//TemplatesPage"),
-        new("scan",      "scan-line", "Оцифровка",     "//ScanPage"),
-        new("check",     "clipboard-check",     "Проверка", "//CheckPage"),
-        new("profile",   "user-round",   "Профиль",  "//ProfilePage"),
+        new("home",      "silhouette_home",      "Главная",   "//MainPage"),
+        new("templates", "silhouette_templates", "Шаблоны",   "//TemplatesPage"),
+        new("scan",      "silhouette_scan",      "Оцифровка", "//ScanPage"),
+        new("check",     "silhouette_check",     "Проверка",  "//CheckPage"),
+        new("profile",   "silhouette_profile",   "Профиль",   "//ProfilePage"),
     };
 
     private static readonly Tab[] WindowsTabList =
-    {
-        new("home",      "house",           "Главная",   "//MainPage"),
-        new("templates", "files",           "Шаблоны",   "//TemplatesPage"),
-        new("scan",      "scan-line",       "Оцифровка", "//ScanPage"),
-        new("check",     "clipboard-check", "Проверка",  "//CheckPage"),
-        new("profile",   "user-round",      "Профиль",   "//ProfilePage"),
-        new("settings",  "settings-2",      "Настройки", "//SettingsPage"),
-    };
+    [
+        ..TabList,
+        new("settings", "silhouette_settings", "Настройки", "//SettingsPage"),
+    ];
 
     public static readonly BindableProperty ActiveTabProperty = BindableProperty.Create(
         nameof(ActiveTab), typeof(string), typeof(AppTabBar), string.Empty,
@@ -81,7 +77,7 @@ public partial class AppTabBar : ContentView
 
             // Гарантируем установку ширины Flyout при загрузке
             if (DeviceInfo.Platform == DevicePlatform.WinUI && shell.FlyoutBehavior == FlyoutBehavior.Locked)
-                shell.FlyoutWidth = WindowsRailWidthFor(shell.Width);
+                shell.FlyoutWidth = WindowsRailWidthFor(shell.Window?.Width ?? shell.Width);
         }
     }
 
@@ -192,7 +188,7 @@ public partial class AppTabBar : ContentView
         var icon = new IconView
         {
             Icon = tab.IconKey,
-            Size = 20,
+            Size = 24,
             IconColor = "TextSecondary",
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center,
@@ -209,10 +205,10 @@ public partial class AppTabBar : ContentView
         {
             ColumnDefinitions =
             {
-                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(new GridLength(34)),
                 new ColumnDefinition(GridLength.Star),
             },
-            ColumnSpacing = 12,
+            ColumnSpacing = 11,
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Center,
             Children = { icon }
@@ -232,8 +228,8 @@ public partial class AppTabBar : ContentView
             InputTransparent = true,
             IsVisible = false
         };
-        indicator.SetDynamicResource(BoxView.ColorProperty, "AccentGreen");
-        grid.Margin = new Thickness(12, 0);
+        indicator.SetDynamicResource(BoxView.ColorProperty, "RailIndicator");
+        grid.Margin = new Thickness(10, 0, 8, 0);
 
         var border = new Border
         {
@@ -297,13 +293,9 @@ public partial class AppTabBar : ContentView
             {
                 indicator.IsVisible = active;
                 border.SetDynamicResource(VisualElement.BackgroundProperty,
-                    hover ? "RailHoverBrush" : "RailIdleBrush");
-                if (key == "home")
-                    icon.Icon = ThemeService.IsDark ? "house" : "house-filled";
-                var railText = active ? "RailSelectedText" : hover ? "RailTextPrimary" : "RailTextSecondary";
-                label.FontAttributes = active ? FontAttributes.Bold : FontAttributes.None;
-                icon.IconColor = railText;
-                label.SetDynamicResource(Label.TextColorProperty, railText);
+                    !active && hover ? "RailHoverBrush" : "RailIdleBrush");
+                icon.IconColor = "RailTextPrimary";
+                label.SetDynamicResource(Label.TextColorProperty, "RailTextPrimary");
                 continue;
             }
 
@@ -311,8 +303,6 @@ public partial class AppTabBar : ContentView
             {
                 border.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
                 border.BackgroundColor = Colors.Transparent;
-                if (key == "home")
-                    icon.Icon = ThemeService.IsDark ? "house" : "house-filled";
                 icon.IconColor = "BrandGreen";
                 label.SetDynamicResource(Label.TextColorProperty, "BrandGreen");
             }
@@ -326,8 +316,6 @@ public partial class AppTabBar : ContentView
             {
                 border.RemoveDynamicResource(VisualElement.BackgroundColorProperty);
                 border.BackgroundColor = Colors.Transparent;
-                if (key == "home")
-                    icon.Icon = "house";
                 icon.IconColor = "TextSecondary";
                 label.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
             }

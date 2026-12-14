@@ -14,7 +14,9 @@ public enum GostikPose
     Greet,
     Work,
     Inspect,
-    Done
+    Done,
+    Main,
+    Bookmark
 }
 
 /// <summary>
@@ -118,6 +120,8 @@ public sealed class GostikView : ContentView
             GostikPose.Work => "gostik_upload.png",
             GostikPose.Inspect => "gostik_inspect.png",
             GostikPose.Done => "gostik_done.png",
+            GostikPose.Main => "gostik_main.png",
+            GostikPose.Bookmark => "gostik_bookmark.png",
             _ => "gostik_greet.png",
         };
         SyncAnimation();

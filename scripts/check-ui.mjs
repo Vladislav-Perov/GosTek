@@ -15,6 +15,8 @@ function luminance(hex) {
 for (const [ink, surface] of [
   ["TextSecondary", "IconBoxBg"], ["TextSecondary", "CardBg"], ["ActionText", "ActionBg"],
   ["BadColor", "BadSoftBg"], ["BadColor", "CardBg"], ["WarnColor", "WarnSoftBg"],
+  ["DangerButtonText", "DangerButtonBg"], ["WarnColor", "CardBg"],
+  ["TextPrimary", "SecondaryAction"], ["TextSecondary", "CardHoverBg"], ["BrandGreen", "CardBg"],
 ]) {
   const ratios = [0, 1].map(i => {
     const a = luminance(palette.get(ink)[i]), b = luminance(palette.get(surface)[i]);
@@ -37,4 +39,20 @@ for (const file of images) {
   const png = readFileSync(new URL("../Resources/Images/" + file, import.meta.url));
   assert.equal(png.readUInt32BE(16), png.readUInt32BE(20), file);
 }
-console.log("5 section headings, 10 square mascot assets");
+const usages = ["Views/Controls/GostikView.cs", "Views/ListHelpBar.cs", "Views/FieldsPage.xaml",
+  "Views/FieldsPage.xaml.cs"].map(read).join("\n");
+for (const file of images) assert.ok(usages.includes('"' + file + '"'), file);
+assert.ok(read("Views/SettingsPage.cs").includes('SetDynamicResource(StyleProperty, "SectionHeading")'));
+console.log("6 section headings, 10 square mascot assets referenced");
+
+const navigation = read("Views/AppTabBar.xaml.cs");
+for (const name of ["home", "templates", "scan", "check", "profile", "settings", "draft", "save", "preview", "help"]) {
+  for (const mode of ["light", "dark"])
+    assert.match(read(`Resources/Images/silhouette_${name}_${mode}.svg`), /<svg\b/);
+  if (["home", "templates", "scan", "check", "profile", "settings"].includes(name))
+    assert.ok(navigation.includes(`"silhouette_${name}"`), name);
+}
+for (const page of ["AppTabBar", "MainPage", "FieldsPage"])
+  assert.match(read(`Views/${page}.xaml`), /<vctrl:FoldLines\b/);
+assert.match(navigation, /!active && hover \? "RailHoverBrush" : "RailIdleBrush"/);
+console.log("20 silhouette assets, 3 fold surfaces and transparent active row checked");

@@ -50,6 +50,8 @@ public class MultiProfileStorageTests
     {
         var memory = new MemorySecureStorage();
         var previous = ProfileStorage.Provider;
+        var preferences = ProfileRules.PreferencesProvider;
+        ProfileRules.PreferencesProvider = new FakePreferences();
         ProfileStorage.Provider = memory;
         try
         {
@@ -89,6 +91,7 @@ public class MultiProfileStorageTests
         }
         finally
         {
+            ProfileRules.PreferencesProvider = preferences;
             ProfileStorage.Provider = previous;
         }
     }

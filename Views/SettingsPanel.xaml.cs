@@ -368,13 +368,14 @@ public partial class SettingsPanel : ContentView
     private async void OnDeleteAllTapped(object? sender, TappedEventArgs e)
     {
         if (!await Confirm("Удалить все данные?",
-                "Будут удалены профиль, введённые в формы значения, список недавних шаблонов и временные файлы. " +
+                "Будут удалены профиль, введённые в формы значения, списки недавних шаблонов и документов и временные файлы. " +
                 "Уже сохранённые документы останутся на месте.", "Удалить всё"))
             return;
 
         try {
             await ProfileStorage.ClearAsync();
             await DraftStore.ClearAsync();
+            await GosTek.Services.RecentDocuments.Default.ClearAsync();
             TemplatesPage.ClearRecent();
             FileSaveService.ClearTemp();
 

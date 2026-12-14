@@ -24,7 +24,7 @@ namespace GosTek
             var window = new Window(new AppShell());
 #if WINDOWS
             var shell = (AppShell)window.Page;
-            var header = new Views.Controls.AppHeader { Section = "Главная" };
+            var header = new Views.Controls.AppHeader();
             var titleBar = new TitleBar { HeightRequest = 54, LeadingContent = header };
             titleBar.SetDynamicResource(VisualElement.BackgroundProperty, "HeaderBrush");
             titleBar.SetDynamicResource(TitleBar.ForegroundColorProperty, "TextPrimary");
@@ -32,15 +32,21 @@ namespace GosTek
             shell.Navigated += (_, _) => header.Section = shell.CurrentPage switch
             {
                 Views.FieldsPage => "Документ в центре",
-                Views.TemplatesPage => "Шаблоны документов",
-                Views.ScanPage => "Оцифровка",
+                Views.MainPage or Views.TemplatesPage or Views.ScanPage or Views.CheckPage
+                    or Views.ProfilePage or Views.SettingsPage => string.Empty,
                 { } page => page.Title,
-                _ => "Главная"
+                _ => string.Empty
             };
 
             // Минимальные десктопные пропорции окна: 800x600
             window.MinimumWidth = 800;
             window.MinimumHeight = 600;
+            // На WinUI Shell.Width может оставаться -1 даже после изменения размера окна.
+            window.SizeChanged += (_, _) =>
+            {
+                if (shell.FlyoutBehavior == FlyoutBehavior.Locked)
+                    shell.FlyoutWidth = Views.AppTabBar.WindowsRailWidthFor(window.Width);
+            };
             window.Created += (_, _) =>
             {
                 ThemeService.ApplyPlatformTheme(window);

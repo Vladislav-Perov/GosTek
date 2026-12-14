@@ -47,11 +47,22 @@ public static class Toast
             HapticHelper.Click();
 
             var vectorPath = Icons.CreatePath(Icons.ResolvePath(icon), size: 16, strokeColorResource: "BrandGreen");
+            var caption = new Label
+            {
+                Text = message,
+                FontSize = 13.5,
+                FontAttributes = FontAttributes.Bold,
+                VerticalOptions = LayoutOptions.Center,
+                LineBreakMode = LineBreakMode.WordWrap
+            };
+            caption.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+            var row = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 10 };
+            row.Add(vectorPath);
+            row.Add(caption, 1);
 
             var pill = new Border
             {
-                BackgroundColor = Color.FromArgb("#0F172A"),
-                Stroke = new SolidColorBrush(Color.FromArgb("#334155")),
+                MaximumWidthRequest = 520,
                 StrokeThickness = 1,
                 StrokeShape = new RoundRectangle { CornerRadius = 16 },
                 Padding = new Thickness(18, 12),
@@ -69,25 +80,10 @@ public static class Toast
                     Radius = 14,
                     Opacity = 0.35f,
                 },
-                Content = new HorizontalStackLayout
-                {
-                    Spacing = 10,
-                    VerticalOptions = LayoutOptions.Center,
-                    Children =
-                    {
-                        vectorPath,
-                        new Label
-                        {
-                            Text = message,
-                            FontSize = 13.5,
-                            FontAttributes = FontAttributes.Bold,
-                            TextColor = Colors.White,
-                            VerticalOptions = LayoutOptions.Center,
-                            LineBreakMode = LineBreakMode.TailTruncation,
-                        },
-                    },
-                },
+                Content = row,
             };
+            pill.SetDynamicResource(VisualElement.BackgroundColorProperty, "CardBg");
+            pill.SetDynamicResource(Border.StrokeProperty, "CardStroke");
 
             // Растягиваем на всю сетку страницы, чтобы тост центрировался по всему экрану
             Grid.SetRow(pill, 0);

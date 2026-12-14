@@ -5,6 +5,20 @@ namespace GosTek.Tests;
 public class ThemeCustomizationTests
 {
     [Fact]
+    public void CustomAccentsKeepReadableTextAcrossTheColorCube()
+    {
+        var surfaces = new[] { "#303033", "#3C3A3E", "#FFFFFF", "#F2F3F0" }.Select(Color.FromArgb).ToArray();
+        for (int r = 0; r <= 255; r += 17)
+        for (int g = 0; g <= 255; g += 17)
+        for (int b = 0; b <= 255; b += 17)
+        {
+            var accent = Color.FromRgb(r, g, b);
+            Assert.True(ThemeService.Contrast(accent, ThemeService.PickContrastingText(accent)) >= 4.5);
+            foreach (var surface in surfaces)
+                Assert.True(ThemeService.Contrast(surface, ThemeService.ReadableInk(accent, surface)) >= 4.5);
+        }
+    }
+    [Fact]
     public void Defaults_PreserveOriginalAppearance()
     {
         ThemeService.ResetAppearance();

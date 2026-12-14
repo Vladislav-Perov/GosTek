@@ -71,6 +71,7 @@
               Margin="{OnPlatform WinUI='38,0,38,24', Default='16,4'}" ColumnSpacing="20"
               ColumnDefinitions="{OnPlatform WinUI='*,*', Default='*'}">
 
+            <ScrollView IsVisible="{OnPlatform WinUI=True, Default=False}">
             <Border x:Name="DesktopDropZone"
                     IsVisible="{OnPlatform WinUI=True, Default=False}"
                     BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}"
@@ -114,6 +115,7 @@
                 </VerticalStackLayout>
             </Border>
 
+            </ScrollView>
             <Border x:Name="DesktopEmptyResult" Grid.Column="1"
                     IsVisible="{OnPlatform WinUI=True, Default=False}"
                     BackgroundColor="{DynamicResource CardBg}" Stroke="{DynamicResource CardStroke}"
@@ -251,7 +253,7 @@
             </Grid>
 
             <!-- Результат распознавания (панель скролла) -->
-            <ScrollView x:Name="ResultPanel" Grid.Column="{OnPlatform WinUI=1, Default=0}"
+            <ScrollView x:Name="ResultPanel" SizeChanged="OnResultSizeChanged" Grid.Column="{OnPlatform WinUI=1, Default=0}"
                         IsVisible="False" VerticalScrollBarVisibility="Never">
                 <VerticalStackLayout Spacing="14" Padding="{OnPlatform Android='0, 4, 0, 36', WinUI='0, 4, 0, 16'}">
 
@@ -408,39 +410,39 @@
                                     BackgroundColor="{DynamicResource ActionBg}"
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 11"
-                                    Padding="10, 8">
+                                    MinimumHeightRequest="{OnPlatform Android=48, Default=40}" Padding="8, 8">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnTabPreviewTapped" />
                                 </Border.GestureRecognizers>
-                                <HorizontalStackLayout HorizontalOptions="Center" Spacing="6">
-                                    <vctrl:IconView x:Name="TabPreviewIcon" Icon="eye" IconColor="ActionText" Size="20" VerticalOptions="Center" />
-                                    <Label x:Name="TabPreviewLabel"
-                                           Text="Предпросмотр А4"
+                                <Grid ColumnDefinitions="Auto,*" HorizontalOptions="Center" ColumnSpacing="6">
+                                    <vctrl:IconView x:Name="TabPreviewIcon" Icon="silhouette_preview" IconColor="ActionText" Size="20" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" HorizontalTextAlignment="Center" x:Name="TabPreviewLabel"
+                                           Text="{OnPlatform Android=Просмотр, Default='Предпросмотр А4'}"
                                            FontSize="15"
                                            FontAttributes="Bold"
                                            TextColor="{DynamicResource ActionText}"
                                            VerticalOptions="Center" />
-                                </HorizontalStackLayout>
+                                </Grid>
                             </Border>
 
                             <Border x:Name="TabEditBtn"
                                     Grid.Column="1"
-                                    BackgroundColor="Transparent"
+                                    BackgroundColor="{DynamicResource TabIdleColor}"
                                     StrokeThickness="0"
                                     StrokeShape="RoundRectangle 11"
-                                    Padding="10, 8">
+                                    MinimumHeightRequest="{OnPlatform Android=48, Default=40}" Padding="8, 8">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnTabEditTapped" />
                                 </Border.GestureRecognizers>
-                                <HorizontalStackLayout HorizontalOptions="Center" Spacing="6">
+                                <Grid ColumnDefinitions="Auto,*" HorizontalOptions="Center" ColumnSpacing="6">
                                     <vctrl:IconView x:Name="TabEditIcon" Icon="edit" IconColor="TextSecondary" Size="20" VerticalOptions="Center" />
-                                    <Label x:Name="TabEditLabel"
-                                           Text="Редактировать текст"
+                                    <Label Grid.Column="1" HorizontalTextAlignment="Center" x:Name="TabEditLabel"
+                                           Text="{OnPlatform Android=Правка, Default='Редактировать текст'}"
                                            FontSize="15"
                                            FontAttributes="None"
                                            TextColor="{DynamicResource TextSecondary}"
                                            VerticalOptions="Center" />
-                                </HorizontalStackLayout>
+                                </Grid>
                             </Border>
                         </Grid>
                     </Border>
@@ -544,12 +546,12 @@
                                     StrokeShape="RoundRectangle 12"
                                     Padding="12, 10">
                                 <VerticalStackLayout Spacing="10">
-                                    <Grid ColumnDefinitions="*, Auto">
-                                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                            <vctrl:IconView Icon="settings" IconColor="BrandGreen" Size="20" VerticalOptions="Center" />
-                                            <Label Text="Параметры оформления ГОСТ" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
-                                        </HorizontalStackLayout>
-                                        <Label Grid.Column="1"
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                                        <Grid x:Name="FormattingHeading" ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalOptions="Center">
+                                            <vctrl:IconView Icon="silhouette_settings" IconColor="BrandGreen" Size="20" VerticalOptions="Center" />
+                                            <Label Grid.Column="1" Text="Параметры оформления ГОСТ" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                        </Grid>
+                                        <Label x:Name="ResetFormattingLink" Grid.Column="1"
                                                Text="По умолчанию"
                                                FontSize="13"
                                                FontAttributes="Bold"
@@ -692,7 +694,7 @@
                                     <TapGestureRecognizer Tapped="OnExportGostDocxTapped" />
                                 </Border.GestureRecognizers>
                                 <HorizontalStackLayout HorizontalOptions="Center" Spacing="10">
-                                    <vctrl:IconView Icon="download"
+                                    <vctrl:IconView Icon="silhouette_save"
                                                     IconColor="ActionText"
                                                     Size="22"
                                                     VerticalOptions="Center" />

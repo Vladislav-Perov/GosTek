@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vctrl="clr-namespace:GosTek.Views.Controls"
              x:Class="GosTek.Views.AppTabBar">
     <Grid>
         <Border IsVisible="{OnPlatform WinUI=True, Default=False}"
                 StrokeThickness="0" Background="{DynamicResource RailBrush}">
             <Grid>
+                <vctrl:FoldLines Compact="True" LineColor="{DynamicResource RailFoldColor}" />
                 <ScrollView VerticalScrollBarVisibility="Never">
                     <VerticalStackLayout x:Name="WindowsTabsStack" Spacing="8" Padding="14,23,14,12" />
                 </ScrollView>
