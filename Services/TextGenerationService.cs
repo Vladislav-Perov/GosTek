@@ -70,6 +70,7 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             using var content = new ByteArrayContent(payload);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             using var response = await client.PostAsync(endpoint, content, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!response.IsSuccessStatusCode)
             {
                 var message = DescribeHttpFailure(response);
@@ -100,7 +101,14 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new AiAssistantException("Не удалось связаться с сервером генерации. Проверьте подключение. Поле можно заполнить вручную.") { CanRetry = true };
+            var reason = ex switch
+            {
+                HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } => "Не удалось определить адрес сервера.",
+                HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => "Не удалось установить защищённое соединение.",
+                HttpRequestException { HttpRequestError: HttpRequestError.ResponseEnded } or IOException => "Связь прервалась до получения полного ответа.",
+                _ => "Не удалось связаться с сервером генерации."
+            };
+            throw new AiAssistantException($"{reason} Проверьте подключение. Поле можно заполнить вручную.") { CanRetry = true };
         }
         catch (JsonException)
         {
@@ -117,6 +125,7 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             HttpStatusCode.Forbidden => "Доступ к серверу генерации отклонён.",
             HttpStatusCode.RequestEntityTooLarge => "Запрос слишком большой. Сократите текст.",
             HttpStatusCode.TooManyRequests => RateLimitMessage(response),
+            HttpStatusCode.RequestTimeout => "Сервер не получил запрос вовремя. Попробуйте ещё раз.",
             HttpStatusCode.GatewayTimeout => "Сервер не дождался ответа модели. Попробуйте ещё раз.",
             _ => "Генерация текста сейчас недоступна. Поле можно заполнить вручную."
         };
@@ -127,10 +136,10 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
             : $"{message} HTTP {(int)status}.";
     }
 
-    private static string RateLimitMessage(HttpResponseMessage response)
+    internal static string RateLimitMessage(HttpResponseMessage response)
     {
         var retry = response.Headers.RetryAfter;
-        var wait = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow);
+        var wait = retry?.Delta ?? (retry?.Date - (response.Headers.Date ?? DateTimeOffset.UtcNow));
         return wait is { TotalSeconds: > 0 } duration
             ? $"Слишком много запросов. Повторите попытку через {Math.Ceiling(duration.TotalSeconds)} с."
             : "Слишком много запросов. Повторите попытку позже.";
@@ -157,9 +166,11 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
         var handler = new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
+            // Вместе с IPv4 ограничиваем и резервное подключение по IPv6.
+            ConnectTimeout = TimeSpan.FromSeconds(8),
             ConnectCallback = ConnectWithIpv4PreferenceAsync
         };
-        // IPv4 (4 с), основная модель (6 с), резервная (10 с) и запас на TLS и передачу.
+        // Подключение (8 с), модели (6 + 10 с) и запас на передачу.
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
     }
 

@@ -10,8 +10,12 @@ using Xunit;
 
 namespace GosTek.Tests;
 
-public class ProfileRulesTests
+[Collection("ProfileStorageSequential")]
+public class ProfileRulesTests : IDisposable
 {
+    private readonly Microsoft.Maui.Storage.IPreferences? _previous = ProfileRules.PreferencesProvider;
+    public void Dispose() => ProfileRules.PreferencesProvider = _previous;
+
     public ProfileRulesTests()
     {
         ProfileRules.PreferencesProvider = new FakePreferences();

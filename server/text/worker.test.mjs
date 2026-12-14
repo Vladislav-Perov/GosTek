@@ -4,6 +4,33 @@ import worker from "./worker.js";
 
 const env = { GROQ_API_KEY: "test-key", GENERATION_LIMIT: { limit: async () => ({ success: true }) } };
 
+test("timeouts report the failing provider, never the prompt, and stop after two attempts", async t => {
+  const logs = [];
+  t.mock.method(console, "warn", line => logs.push(JSON.parse(line)));
+  const deadlines = [];
+  t.mock.method(AbortSignal, "timeout", ms => {
+    deadlines.push(ms);
+    const controller = new AbortController();
+    queueMicrotask(() => controller.abort());
+    return controller.signal;
+  });
+  t.mock.method(globalThis, "fetch", async (_url, { signal }) => {
+    await Promise.resolve();
+    signal.throwIfAborted();
+  });
+  let units = 0;
+  const bindings = { ...env, GENERATION_LIMIT: { limit: async () => ({ success: ++units <= 2 }) },
+    AI: { run: () => new Promise(() => {}) } };
+  const response = await worker.fetch(request({ kind: "document_text", message: "private example" }), bindings);
+  assert.equal(response.status, 504);
+  assert.deepEqual(deadlines, [6000, 10000]);
+  assert.equal(units, 2);
+  assert.deepEqual(logs.map(x => x.provider), ["groq", "workers_ai"]);
+  assert.equal(logs[0].requestId, logs[1].requestId);
+  assert.ok(logs.every(x => x.category === "timeout" && x.elapsedMs >= 0));
+  assert.doesNotMatch(JSON.stringify(logs), /private example|test-key/);
+});
+
 for (const allowed of [1, 2]) {
   test("connection loss respects provider attempt budget " + allowed, async t => {
     let attempts = 0, backups = 0;

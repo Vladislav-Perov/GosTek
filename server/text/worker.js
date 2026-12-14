@@ -37,6 +37,7 @@ export default {
         previousText: payload.previousText ?? null,
       }) },
     ];
+    const started = Date.now();
     const signal = AbortSignal.timeout(env.AI ? 6000 : 12000);
     const fallback = async () => {
       // The first attempt already consumed one unit. A second provider costs another.
@@ -88,7 +89,8 @@ export default {
 
       return Response.json(result, { headers: { "Cache-Control": "no-store" } });
     } catch {
-      console.warn(JSON.stringify({ requestId, category: signal.aborted ? "timeout" : "provider_error" }));
+      console.warn(JSON.stringify({ requestId, category: signal.aborted ? "timeout" : "provider_error",
+        provider: "groq", elapsedMs: Date.now() - started }));
       return env.AI ? fallback()
         : error(signal.aborted ? 504 : 502, signal.aborted ? "timeout" : "provider_error");
     }
@@ -96,6 +98,7 @@ export default {
 };
 
 async function generateWithWorkersAi(env, messages, requestId, payload) {
+  const started = Date.now();
   const signal = AbortSignal.timeout(10000);
   let onTimeout;
   try {
@@ -126,7 +129,11 @@ async function generateWithWorkersAi(env, messages, requestId, payload) {
     }
     return error(502, "invalid_output");
   } catch {
-    if (signal.aborted) return error(504, "timeout");
+    if (signal.aborted) {
+      console.warn(JSON.stringify({ requestId, category: "timeout", provider: "workers_ai",
+        elapsedMs: Date.now() - started }));
+      return error(504, "timeout");
+    }
   } finally {
     if (onTimeout) signal.removeEventListener("abort", onTimeout);
   }

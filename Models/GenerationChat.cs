@@ -15,6 +15,8 @@ public sealed class GenerationChat
     public string Draft { get; set; } = "";
     public string? Pending { get; private set; }
     public string? Selected { get; private set; }
+    internal (string Draft, string? Pending, string? Selected, WritingOptions Options, int Count) RetryState =>
+        (Draft, Pending, Selected, Options, _variants.Count);
     private string Prefix => Pending is null ? "" : $"{Pending}\nУточнение: ";
     public WritingOptions Options { get; set; } = new();
     public int Remaining => Services.TextGenerationService.MaxMessageLength - Prefix.Length - Draft.Length - Options.Reserved;

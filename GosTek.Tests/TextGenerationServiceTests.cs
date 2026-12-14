@@ -29,6 +29,8 @@ public class TextGenerationServiceTests
     [Theory]
     [InlineData("ул. Якуба Коласа, 12А/2, кв. 7", "АДРЕС")]
     [InlineData("вул. Янкі Купалы, 3", "АДРЕС")]
+    [InlineData("г. Минск, ул. Якуба Коласа, 12А/2, кв. 7", "АДРЕС")]
+    [InlineData("г. Минск, вул. Янкі Купалы, 3", "АДРЕС")]
     [InlineData("Иванову Ивану Ивановичу", "ФИО")]
     [InlineData("Петровой Анне Сергеевне", "ФИО")]
     public async Task MasksAndRestoresSensitiveValues(string value, string kind)
@@ -79,6 +81,33 @@ public class TextGenerationServiceTests
             service.GenerateAsync("Задержка 5 мин", TextGenerationKind.DocumentText, null));
         Assert.Contains("через 60 с", error.Message);
         Assert.False(error.CanRetry);
+    }
+
+    [Theory]
+    [InlineData(408, true)]
+    [InlineData(502, true)]
+    [InlineData(504, true)]
+    [InlineData(403, false)]
+    [InlineData(429, false)]
+    public async Task RetryOnlyForTransientHttpErrors(int status, bool retry)
+    {
+        using var client = new HttpClient(new CaptureHandler("{}", (HttpStatusCode)status));
+        var service = new TextGenerationService(client, new Uri("https://example.com/generate"));
+        var error = await Assert.ThrowsAsync<AiAssistantException>(() =>
+            service.GenerateAsync("Задержка 5 мин", TextGenerationKind.DocumentText, null));
+        Assert.Equal(retry, error.CanRetry);
+        Assert.Contains($"HTTP {status}", error.Message);
+    }
+
+    [Fact]
+    public void AbsoluteRetryTimeUsesServerClock()
+    {
+        using var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        response.Headers.Date = DateTimeOffset.UnixEpoch;
+        response.Headers.RetryAfter = new(DateTimeOffset.UnixEpoch.AddSeconds(42));
+        Assert.Contains("через 42 с", TextGenerationService.RateLimitMessage(response));
+        response.Headers.RetryAfter = new(DateTimeOffset.UnixEpoch);
+        Assert.Contains("позже", TextGenerationService.RateLimitMessage(response));
     }
 
     private sealed class NetworkFailureHandler(bool timedOut) : HttpMessageHandler

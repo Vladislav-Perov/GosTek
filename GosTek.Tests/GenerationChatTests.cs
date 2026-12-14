@@ -6,6 +6,21 @@ namespace GosTek.Tests;
 public class GenerationChatTests
 {
     [Fact]
+    public void PartialReplyRetryExpiresWhenSelectionOrOptionsChange()
+    {
+        var chat = new GenerationChat { Draft = "Задержка 5 мин", Options = new(Count: 3) };
+        var request = chat.Compose(false);
+        chat.Add(request, "Задержка составила 5 минут.");
+        var snapshot = chat.RetryState;
+        chat.Select(chat.Variants[0].Text);
+        Assert.NotEqual(snapshot, chat.RetryState);
+        chat.Select(null);
+        Assert.Equal(snapshot, chat.RetryState);
+        chat.Options = new(Count: 2);
+        Assert.NotEqual(snapshot, chat.RetryState);
+    }
+
+    [Fact]
     public void DraftIsLocalToFieldAndCounterIncludesClarification()
     {
         var chat = new GenerationChat { Draft = "Помоги составить объяснительную" };
