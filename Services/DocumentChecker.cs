@@ -43,7 +43,7 @@ public static class DocumentChecker
     private static readonly string[] StructuralStyleWords =
         { "heading", "заголовок", "title", "toc", "оглавление", "содержание" };
 
-    private static readonly Regex PageField = new(@"\bPAGE\b", RegexOptions.Compiled);
+    private static readonly Regex PageField = new(@"^\s*PAGE\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex> SectionRegexCache = new();
 
@@ -2286,9 +2286,24 @@ public static class DocumentChecker
     private static string HalfPoints(double pt)
         => ((int)Math.Round(pt * 2)).ToString(CultureInfo.InvariantCulture);
 
-    private static bool HasPageField(OpenXmlElement root)
-        => root.Descendants<FieldCode>().Any(f => PageField.IsMatch(f.Text ?? ""))
-        || root.Descendants<SimpleField>().Any(f => PageField.IsMatch(f.Instruction?.Value ?? ""));
+    internal static bool HasPageField(OpenXmlElement root)
+    {
+        if (root.Descendants<SimpleField>().Any(f => PageField.IsMatch(f.Instruction?.Value ?? "")))
+            return true;
+        // Word may split a single instruction into several runs.
+        var code = new System.Text.StringBuilder();
+        foreach (var element in root.Descendants())
+        {
+            if (element is FieldCode part)
+                code.Append(part.Text);
+            else if (element is FieldChar or Paragraph)
+            {
+                if (code.Length > 0 && PageField.IsMatch(code.ToString())) return true;
+                code.Clear();
+            }
+        }
+        return code.Length > 0 && PageField.IsMatch(code.ToString());
+    }
 
     private const long MaxUncompressedBytes = 20 * 1024 * 1024; // 20 MB
     private const int MaxZipEntries = 500;

@@ -10,6 +10,7 @@ namespace GosTek.Services;
 
 public enum DocumentBlockType
 {
+    DataTable,
     HeaderRight,     // Адресат в правом верхнем углу (Кому, от кого, Директору...)
     HeaderLeft,      // Реквизиты бланка слева (Исх. номер, дата, организация)
     Title,           // Название документа (Заявление, Приказ, Акт, Служебная записка...)
@@ -24,7 +25,8 @@ public sealed record AnalyzedBlock(
     string Text,
     string? Col1 = null,
     string? Col2 = null,
-    string? Col3 = null
+    string? Col3 = null,
+    string[][]? Rows = null
 );
 
 public static class UniversalDocumentParser
@@ -45,7 +47,7 @@ public static class UniversalDocumentParser
         @"(руководитель|директор|генеральный|начальник|бухгалтер|декан|заведующий|составил|подпись|исполнитель|секретарь|родител[яь]|студент|заявител[яь]|дата|расшифровка)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    public static List<AnalyzedBlock> Parse(string rawText, bool preserveLineBreaks = false)
+    public static List<AnalyzedBlock> Parse(string rawText, bool preserveLineBreaks = false, bool restoreTables = false)
     {
         var result = new List<AnalyzedBlock>();
         if (string.IsNullOrWhiteSpace(rawText))
@@ -71,7 +73,8 @@ public static class UniversalDocumentParser
             }
         }
 
-        // Если явный заголовок из списка не найден, ищем первое типичное вводное слово
+        bool hasTitle = titleIndex >= 0;
+        // Вводная фраза отделяет адресата от текста, но сама остаётся абзацем.
         if (titleIndex == -1)
         {
             for (int i = 0; i < rawLines.Count; i++)
@@ -111,7 +114,7 @@ public static class UniversalDocumentParser
         }
 
         // 3. ЗОНА 2: ЗАГОЛОВОК
-        if (titleIndex >= 0 && titleIndex < rawLines.Count)
+        if (hasTitle)
         {
             result.Add(new AnalyzedBlock(DocumentBlockType.Title, rawLines[titleIndex]));
             result.Add(new AnalyzedBlock(DocumentBlockType.EmptyLine, string.Empty));
@@ -167,7 +170,38 @@ public static class UniversalDocumentParser
             }
         }
 
-        return result;
+        return restoreTables ? GroupTables(result) : result;
+    }
+
+    private static readonly Regex ColumnGap = new(@"\t| {3,}", RegexOptions.Compiled);
+
+    private static List<AnalyzedBlock> GroupTables(List<AnalyzedBlock> blocks)
+    {
+        static string[] Cells(AnalyzedBlock block) =>
+            block.Type is DocumentBlockType.Paragraph or DocumentBlockType.ListItem
+                ? ColumnGap.Split(block.Text).Select(s => s.Trim()).ToArray() : [];
+        var output = new List<AnalyzedBlock>();
+        for (int i = 0; i < blocks.Count;)
+        {
+            var first = Cells(blocks[i]);
+            if (first.Length is < 2 or > 12)
+            {
+                output.Add(blocks[i++]);
+                continue;
+            }
+            var rows = new List<string[]> { first };
+            while (i + rows.Count < blocks.Count)
+            {
+                var next = Cells(blocks[i + rows.Count]);
+                if (next.Length != first.Length) break;
+                rows.Add(next);
+            }
+            if (rows.Count == 1) output.Add(blocks[i]);
+            else output.Add(new AnalyzedBlock(DocumentBlockType.DataTable,
+                string.Join("\n", rows.Select(row => string.Join("\t", row))), Rows: rows.ToArray()));
+            i += rows.Count;
+        }
+        return output;
     }
 
     private static bool IsTitleLine(string line)
@@ -182,7 +216,8 @@ public static class UniversalDocumentParser
             return true;
 
         // Если это короткая обособленная строка полностью капсом
-        if (clean.Length <= 40 && clean.Equals(clean.ToUpperInvariant(), StringComparison.Ordinal) && !clean.Contains(' '))
+        if (clean.Length <= 40 && clean.All(char.IsLetter) && clean.Any(char.IsUpper)
+            && clean.Equals(clean.ToUpperInvariant(), StringComparison.Ordinal))
             return true;
 
         return false;
@@ -226,6 +261,10 @@ public static class UniversalDocumentParser
         return (line, "__________", string.Empty);
     }
 
+    private static readonly Regex StandaloneRow = new(
+        @"^(?:(?:адрес|телефон|тел\.?|факс|унп|инн|банк|бик|р/с|iban|e-?mail|эл\.?\s*почта|дата|подпись)\s*[:№]|(?:г|ул|д|кв|вул)\.\s+)|\t|\S {3,}\S",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+
     private static List<string> NormalizeParagraphs(List<string> lines)
     {
         var result = new List<string>();
@@ -240,7 +279,7 @@ public static class UniversalDocumentParser
                 continue;
             }
 
-            if (NumberedListRegex.IsMatch(line))
+            if (NumberedListRegex.IsMatch(line) || StandaloneRow.IsMatch(line))
             {
                 if (!string.IsNullOrEmpty(current)) { result.Add(current); current = string.Empty; }
                 result.Add(line);

@@ -207,12 +207,17 @@ function normalizeResult(value, payload) {
   const source = [payload.message, payload.previousText ?? ""].join("\n");
   if ((fragment.match(/\[[^\[\]\r\n]+\]/gu) ?? []).some(marker => !source.includes(marker))) return null;
   if (/(?:уважаем\p{L}*|здравствуй\p{L}*|добрый день|дорог\p{L}*)[,\s]+(?:\[EMAIL_\d+\]|\S+@\S+)/iu.test(fragment)) return null;
-  if (question && (question.match(/\?/g) ?? []).length > 1) return null;
-  if (text) {
+  if (question && ((question.match(/\?/g) ?? []).length > 1 ||
+      /(?<!\p{L})(?:фио|ф\.\s*и\.\s*о|фамили\p{L}*|отчеств\p{L}*|паспорт\p{L}*|номер\s+телефона|адрес\s+проживания|электронн\p{L}*\s+почт\p{L}*)(?!\p{L})/iu.test(question))) return null;
+  {
     const facts = input => input.replace(/\[[^\[\]\r\n]+\]/gu, "").toLowerCase()
       .match(/\d+(?:[.,:/\-–]\d+)*|(?<!\p{L})(?:сегодня|вчера|завтра|позавчера|послезавтра)(?!\p{L})/gu) ?? [];
     const known = new Set(facts(source));
-    if (facts(text).some(fact => !known.has(fact))) return null;
+    if (facts(fragment).some(fact => !known.has(fact))) return null;
+    const dates = input => (input.toLowerCase().match(/(?<!\d)\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?!\p{L})(?:\s+\d{4}\b)?/gu) ?? [])
+      .map(date => date.replace(/\s+/gu, " "));
+    const knownDates = new Set(dates(source));
+    if (dates(fragment).some(date => !knownDates.has(date))) return null;
   }
   return { text, question };
 }

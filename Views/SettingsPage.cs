@@ -266,7 +266,9 @@ public sealed class SettingsPage : ContentPage
             header.Add(back);
             layout.Add(header);
         }
-        layout.Add(new ScrollView { Content = body }, 0, 1);
+        var scroll = new ScrollView { Content = body };
+        layout.Add(scroll, 0, 1);
+        GosTek.Controls.ScrollEdges.Attach(layout, scroll);
         Content = layout;
     }
 

@@ -35,10 +35,14 @@ public static class TemplateImport
 
             return await Task.Run(() =>
             {
-                using (var doc = WordprocessingDocument.Open(temporary, false))
+                try
                 {
-                    if (doc.MainDocumentPart?.Document?.Body is null)
-                        throw new InvalidDataException("В файле отсутствует документ Word.");
+                    if (TemplateEngine.ReadFields(temporary).Length == 0)
+                        throw new InvalidDataException("В документе нет полей для заполнения. Добавьте в Word маркеры {ФИО} или {Текст} и повторите импорт.");
+                }
+                catch (Exception ex) when (ex is OpenXmlPackageException or System.Xml.XmlException or System.IO.FileFormatException)
+                {
+                    throw new InvalidDataException("Не удалось прочитать DOCX. Проверьте, открывается ли файл в Word.", ex);
                 }
 
                 for (var number = 1; ; number++)

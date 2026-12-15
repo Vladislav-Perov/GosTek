@@ -13,6 +13,8 @@ internal static class GenerationQuality
     private static readonly Regex MissingCause = Pattern(
         @"^(?:я\s+)?(?:опоздал[аи]?|пропустил[аи]?|отсутствовал[аи]?)(?:\s+на)?(?:\s+(?:урок|занятие|занятия|работу|работе|лекцию|пару))?(?:\s+на\s+\d+\s+минут[уы]?)?[\s.!?]*$");
     private static readonly Regex Mask = Pattern(@"\[[^\[\]\r\n]+\]");
+    private static readonly Regex PersonalQuestion = Pattern(
+        @"\b(?:фио|ф\.\s*и\.\s*о|фамили\p{L}*|отчеств\p{L}*|паспорт\p{L}*|номер\s+телефона|адрес\s+проживания|электронн\p{L}*\s+почт\p{L}*)\b");
     private static readonly Regex Facts = Pattern(
         @"\d+(?:[.,:/\-–]\d+)*|\b(?:сегодня|вчера|завтра|позавчера|послезавтра|январ[ья]|феврал[ья]|марта?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|августа?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья])\b");
     private static readonly Regex Limit = Pattern(
@@ -25,8 +27,11 @@ internal static class GenerationQuality
         @"(?:\b(?:привет|приветик|сорян|короче|плиз|окей|спс|ребята|извиняюсь)\b|^#{1,6}\s|\*\*|!!!)");
     private static readonly Regex Shorten = Pattern(@"\b(?:сократ\p{L}*|короче|кратко|shorten)\b");
     private static readonly Regex Negative = Pattern(@"\b(?:не|нет|нельзя)\b");
+    private static readonly Regex NegatedWord = Pattern(@"\bне\s+(?<word>\p{L}{3,})\b");
+    private static readonly Regex CalendarDate = Pattern(
+        @"\b(?<day>\d{1,2})\s+(?<month>января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\b(?:\s+(?<year>\d{4})\b)?");
     private static readonly Regex Measurement = Pattern(
-        @"\b(\d+)\s*(мин(?:ут\p{L}*)?|час\p{L}*|ч|дней|день|дня|руб\p{L}*|процент\p{L}*|километр\p{L}*|км|метр\p{L}*)\b");
+        @"\b(\d+(?:[.,]\d+)?)\s*(мин(?:ут\p{L}*)?|час\p{L}*|ч|дней|день|дня|руб\p{L}*|процент\p{L}*|километр\p{L}*|км|метр\p{L}*)\b");
     private static readonly Regex Reason = Pattern(@"\b(?:из[-‑ ]за|по причине|в связи с|ввиду|вследствие|потому что)\s+(?<cause>[^.!?;\n]+)");
     private static readonly Regex Repetition = Pattern(@"\b([\p{L}]{3,})\s+\1\b|задержал\p{L}*[^.!?]{0,80}привел[оаи]?\s+к\s+опозданию");
     private static readonly Regex RequestApology = Pattern(@"\b(?:добавь|включи|напиши)\s+извинени");
@@ -49,6 +54,16 @@ internal static class GenerationQuality
             ? "По какой причине это произошло?" : null;
     }
 
+    public static void ValidateQuestion(GenerationRequest request, string question)
+    {
+        var source = Mask.Replace((request.OriginalMessage ?? request.Message) + "\n" + request.PreviousText, " ");
+        var fragment = Mask.Replace(question, " ");
+        if (question.Count(c => c == '?') > 1 || PersonalQuestion.IsMatch(question) ||
+            !Tokens(Facts, fragment).IsSubsetOf(Tokens(Facts, source)) ||
+            !Dates(fragment).IsSubsetOf(Dates(source)))
+            throw new AiAssistantException("Уточнение не подходит для документа. Опишите событие и цель без личных данных.");
+    }
+
     public static void Validate(GenerationRequest request, string text)
     {
         if (Salutation.IsMatch(text))
@@ -56,15 +71,26 @@ internal static class GenerationQuality
         if (Informal.IsMatch(text))
             throw new AiAssistantException("Ответ не соответствует деловому стилю. Попросите нейтральную формулировку.");
 
-        var instruction = Limit.Replace(request.Message, " ");
+        var instruction = Limit.Replace(request.OriginalMessage ?? request.Message, " ");
         var source = Mask.Replace(instruction + "\n" + request.PreviousText, " ");
         var fragment = Mask.Replace(text, " ");
         var facts = Tokens(Facts, source);
         var generated = Tokens(Facts, fragment);
-        if (!generated.IsSubsetOf(facts))
+        if (!generated.IsSubsetOf(facts) || !Dates(fragment).IsSubsetOf(Dates(source)))
             throw new AiAssistantException("В ответе появились новые числа или даты. Уточните исходные данные.");
         if (!Measurements(fragment).IsSubsetOf(Measurements(source)))
             throw new AiAssistantException("Изменились единицы измерения. Уточните количество и единицы.");
+        if (request.Mode is Models.WritingMode.Proofread or Models.WritingMode.Formalize)
+        {
+            var original = request.PreviousText ?? request.OriginalMessage ?? request.Message;
+            var plain = Mask.Replace(original, " ");
+            if (!Tokens(Facts, plain).IsSubsetOf(generated) ||
+                !Dates(plain).IsSubsetOf(Dates(fragment)) ||
+                !Measurements(plain).IsSubsetOf(Measurements(fragment)) ||
+                !Tokens(Mask, original).SetEquals(Tokens(Mask, text)) ||
+                Negative.IsMatch(plain) != Negative.IsMatch(fragment) || LostNegation(plain, fragment))
+                throw new AiAssistantException("При правке изменились реквизиты, числа или отрицание. Исходный текст сохранён. Повторите запрос.");
+        }
         if (HasNewName(fragment, source))
             throw new AiAssistantException("В ответе появилось возможное имя или название. Уточните, кого следует указать.");
         bool Added(string phrase) => Contains(fragment, phrase) && !Contains(source, phrase);
@@ -74,6 +100,9 @@ internal static class GenerationQuality
         if ((Commitments.Any(Added) && !RequestPromise.IsMatch(request.Message)) ||
             (Apologies.Any(Added) && !RequestApology.IsMatch(request.Message)))
             throw new AiAssistantException("В ответе появились незапрошенные извинения или обязательства. Уточните формулировку.");
+
+        if (request.PreviousText is null && LostNegation(source, fragment))
+            throw new AiAssistantException("В ответе могло исчезнуть отрицание. Проверьте исходную формулировку.");
 
         var sentences = SentenceBreak.Split(text).Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
         if (sentences.Distinct(StringComparer.OrdinalIgnoreCase).Count() != sentences.Length ||
@@ -123,6 +152,19 @@ internal static class GenerationQuality
 
     private static HashSet<string> Tokens(Regex regex, string value) =>
         regex.Matches(value).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static bool LostNegation(string source, string fragment)
+    {
+        var negated = NegatedWord.Matches(source).Select(m => m.Groups["word"].Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (negated.Count == 0) return false;
+        negated.ExceptWith(NegatedWord.Matches(fragment).Select(m => m.Groups["word"].Value));
+        return negated.Overlaps(Word.Matches(fragment).Select(m => m.Value));
+    }
+
+    private static HashSet<string> Dates(string text) => CalendarDate.Matches(text)
+        .Select(m => $"{m.Groups["day"].Value} {m.Groups["month"].Value} {m.Groups["year"].Value}")
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static HashSet<string> Measurements(string text) => Measurement.Matches(text)
         .Select(match =>

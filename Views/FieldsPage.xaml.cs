@@ -138,6 +138,8 @@ public partial class FieldsPage : ContentPage
     public FieldsPage()
     {
         InitializeComponent();
+        GosTek.Controls.ScrollEdges.Attach((Grid)FormScroll.Parent, FormScroll, "CardBg");
+        GosTek.Controls.ScrollEdges.Attach((Grid)ReviewScroll.Parent, ReviewScroll, "CardBg");
         ApplyLayout();
     }
 
@@ -214,8 +216,13 @@ public partial class FieldsPage : ContentPage
         tab.SetDynamicResource(Button.TextColorProperty, active ? "BrandGreen" : "TextSecondary");
     }
 
-    private void OnFormTabClicked(object? sender, EventArgs e)
+    private async void OnFormTabClicked(object? sender, EventArgs e)
     {
+        if (_stage == DocumentStage.Review && _fields.FirstOrDefault(IsMissingRequiredValue) is { } missing)
+        {
+            await FocusFieldAsync(missing);
+            return;
+        }
         _stage = DocumentStage.Edit;
         OnStageTabClicked(sender, e);
     }
@@ -371,7 +378,8 @@ public partial class FieldsPage : ContentPage
 
     private async Task FocusFieldAsync(FieldUi field)
     {
-        OnFormTabClicked(null, EventArgs.Empty);
+        _stage = DocumentStage.Edit;
+        OnStageTabClicked(null, EventArgs.Empty);
 #if WINDOWS
         // Фокус не должен зависеть от завершения прокрутки уже видимого поля.
         await Dispatcher.DispatchAsync(() =>
@@ -379,7 +387,7 @@ public partial class FieldsPage : ContentPage
             if (_pageActive && FormSurface.IsVisible && field.Input.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Control input)
             {
                 input.Focus(Microsoft.UI.Xaml.FocusState.Keyboard);
-                input.StartBringIntoView(new Microsoft.UI.Xaml.BringIntoViewOptions { VerticalAlignmentRatio = 0.5 });
+                (field.Container.Handler?.PlatformView as Microsoft.UI.Xaml.FrameworkElement ?? input).StartBringIntoView(new Microsoft.UI.Xaml.BringIntoViewOptions { VerticalAlignmentRatio = 0.5 });
             }
         });
 #else
@@ -484,6 +492,8 @@ public partial class FieldsPage : ContentPage
                 BackgroundColor = Colors.Transparent,
                 Padding = 0,
                 WidthRequest = 40,
+                BorderWidth = 0,
+                BorderColor = Colors.Transparent,
                 MinimumHeightRequest = 40
             };
             SemanticProperties.SetDescription(calButton, "Выбрать дату");
@@ -512,7 +522,7 @@ public partial class FieldsPage : ContentPage
             Grid.SetColumn(entry, 0);
             Grid.SetColumn(calHost, 1);
 
-            box.Padding = new Thickness(16, 0);
+            box.Padding = new Thickness(4, 0, 2, 0);
             box.Content = hybridGrid;
         }
         else
@@ -1491,7 +1501,7 @@ public partial class FieldsPage : ContentPage
         }
     }
 
-    private bool FitPreview => _fitPreviewOverride ?? (SettingsService.FitPreviewPage || _stage != DocumentStage.Edit);
+    private bool FitPreview => _fitPreviewOverride ?? SettingsService.FitPreviewPage;
 
     private async void OnPreviewZoomClicked(object? sender, EventArgs e)
     {

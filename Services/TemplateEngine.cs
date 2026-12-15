@@ -278,7 +278,7 @@ public static class TemplateEngine
         return fields;
     }
 
-    private static TemplateField[] ReadFields(string file)
+    internal static TemplateField[] ReadFields(string file)
     {
         var list = new List<TemplateField>();
         var isBuiltInExplanation = string.Equals(Path.GetFileName(file),
@@ -287,6 +287,8 @@ public static class TemplateEngine
         using var ms = CopyToMemory(file);
         using var doc = WordprocessingDocument.Open(ms, false);
 
+        if (doc.MainDocumentPart?.Document?.Body is null)
+            throw new InvalidDataException("В файле отсутствует документ Word.");
         foreach (var root in Roots(doc))
             foreach (var p in root.Descendants<Paragraph>()) {
                 foreach (Match m in Rx.Matches(ParagraphText(p))) {

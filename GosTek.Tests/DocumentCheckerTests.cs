@@ -16,6 +16,17 @@ namespace GosTek.Tests;
 
 public class DocumentCheckerTests
 {
+    [Fact]
+    public void PageFieldCanSpanRunsButNotSeparateParagraphs()
+    {
+        var footer = new Footer(new Paragraph(new Run(new FieldCode(" pa")), new Run(new FieldCode("ge "))));
+        Assert.True(DocumentChecker.HasPageField(footer));
+        Assert.False(DocumentChecker.HasPageField(new Footer(
+            new Paragraph(new Run(new FieldCode("PA"))), new Paragraph(new Run(new FieldCode("GE"))))));
+        Assert.False(DocumentChecker.HasPageField(new Footer(
+            new Paragraph(new SimpleField { Instruction = " REF PAGE " }))));
+    }
+
     private static string CreateDocWithSection(Action<Body, SectionProperties> populate)
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"check_doc_{Guid.NewGuid():N}.docx");

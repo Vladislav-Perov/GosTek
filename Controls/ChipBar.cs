@@ -20,7 +20,7 @@ namespace GosTek.Controls;
 /// </summary>
 public sealed class ChipBar : ContentView
 {
-    private const double ScrollStep = 200;
+    private const double EdgeInset = 8;
 
     private readonly ScrollView _scroll;
     private readonly HorizontalStackLayout _host;
@@ -96,8 +96,8 @@ public sealed class ChipBar : ContentView
             Content = _host,
         };
 
-        _leftArrow = CreateArrow("M8,1 L2,8 L8,15", new Thickness(0, 0, 6, 0), "Чипы влево", () => ScrollBy(-ScrollStep));
-        _rightArrow = CreateArrow("M2,1 L8,8 L2,15", new Thickness(6, 0, 0, 0), "Чипы вправо", () => ScrollBy(ScrollStep));
+        _leftArrow = CreateArrow("M8,1 L2,8 L8,15", new Thickness(0, 0, 6, 0), "Чипы влево", () => ScrollBy(-1));
+        _rightArrow = CreateArrow("M2,1 L8,8 L2,15", new Thickness(6, 0, 0, 0), "Чипы вправо", () => ScrollBy(1));
 
         var grid = new Grid {
             ColumnDefinitions = {
@@ -107,11 +107,23 @@ public sealed class ChipBar : ContentView
             },
         };
         Grid.SetColumn(_leftArrow, 0);
-        Grid.SetColumn(_scroll, 1);
+        // Clip the scrolling content and both fades together, leaving the arrows outside.
+        var strip = new Grid { Children = { _scroll } };
+        ScrollEdges.Attach(strip, _scroll, horizontal: true);
+        var viewport = new Border
+        {
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = ScrollEdges.Radius },
+            Padding = 0,
+            BackgroundColor = Colors.Transparent,
+            Content = strip
+        };
+        Grid.SetColumn(viewport, 1);
         Grid.SetColumn(_rightArrow, 2);
         grid.Children.Add(_leftArrow);
-        grid.Children.Add(_scroll);
+        grid.Children.Add(viewport);
         grid.Children.Add(_rightArrow);
+        SizeChanged += (_, _) => UpdateArrows();
         Content = grid;
 
         // Синхронизация темы оформления
@@ -289,7 +301,7 @@ public sealed class ChipBar : ContentView
             IsVisible = false,
             StrokeThickness = 1,
             StrokeShape = new RoundRectangle { CornerRadius = 16 },
-            Padding = new Thickness(12, 4),
+            Padding = new Thickness(12, 8),
             Margin = margin,
             VerticalOptions = LayoutOptions.Center,
             Content = path,
@@ -309,7 +321,7 @@ public sealed class ChipBar : ContentView
 
     private void UpdateArrows()
     {
-        if (!_showArrows) {
+        if (!_showArrows || Width <= 0 || _host.Width <= Width + 1) {
             _leftArrow.IsVisible = false;
             _rightArrow.IsVisible = false;
             return;
@@ -339,10 +351,26 @@ public sealed class ChipBar : ContentView
         }
     }
 
-    private async void ScrollBy(double delta)
+    private double StepTarget(int direction)
+    {
+        return NextOffset(_chips.Select(chip => chip.X), _scroll.ScrollX,
+            _scroll.ContentSize.Width - _scroll.Width, direction);
+    }
+
+    internal static double NextOffset(IEnumerable<double> positions, double left, double overflow, int direction)
+    {
+        double max = Math.Max(0, overflow);
+        var stops = positions.Select(x => x - EdgeInset);
+        double target = direction > 0
+            ? stops.FirstOrDefault(x => x > left + 2, max)
+            : stops.LastOrDefault(x => x < left - 2, 0);
+        return Math.Clamp(target, 0, max);
+    }
+
+    private async void ScrollBy(int direction)
     {
         try {
-            await _scroll.ScrollToAsync(Math.Max(0, _scroll.ScrollX + delta), 0, true);
+            await _scroll.ScrollToAsync(StepTarget(direction), 0, true);
         } catch (Exception ex) {
             System.Diagnostics.Debug.WriteLine($"ChipBar.ScrollBy: {ex}");
         }
@@ -371,7 +399,7 @@ public sealed class ChipBar : ContentView
         if (properties.IsHorizontalMouseWheel)
             return;
 
-        var target = Math.Clamp(viewer.HorizontalOffset - properties.MouseWheelDelta, 0, viewer.ScrollableWidth);
+        var target = StepTarget(-Math.Sign(properties.MouseWheelDelta));
         if (Math.Abs(target - viewer.HorizontalOffset) > 0.5)
             viewer.ChangeView(target, null, null, disableAnimation: true);
         args.Handled = true;

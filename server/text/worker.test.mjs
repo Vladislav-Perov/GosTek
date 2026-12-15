@@ -85,6 +85,9 @@ for (const result of [
   { text: "Я, [ФИО_1], работаю в компании.", question: null },
   { text: "Уважаемый [EMAIL_1], прошу перенести встречу.", question: null },
   { text: null, question: "Что произошло? Где вы работаете?" },
+  { text: null, question: "Какие у вас ФИО?" },
+  { text: null, question: "Вы опоздали на 40 минут?" },
+  { text: "Я опоздал 15 марта.", question: null },
 ]) {
   test("both providers reject " + (result.text ?? result.question), async t => {
     mockProvider(t, result);

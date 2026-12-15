@@ -512,6 +512,7 @@ public partial class ScanPage : ContentPage
         {
             DesktopEmptyResult.IsVisible = !on;
             DesktopRecognizeButton.IsVisible = !on;
+            AppendScanButton.IsVisible = on && !ExtractedSection.IsVisible;
             return;
         }
 
@@ -743,6 +744,7 @@ public partial class ScanPage : ContentPage
     // Показать результат под выбранный тип документа
     private async void ApplyResult(string text)
     {
+        _lastRecognition = text;
         RawTextEditor.Text = text;
 
         var data = DocumentDataExtractor.Extract(text);
@@ -891,13 +893,29 @@ public partial class ScanPage : ContentPage
         A4PreviewSheet.Padding = new Thickness(leftPadding, 20, rightPadding, 20);
 
         // Универсальный структурный парсер
-        var blocks = UniversalDocumentParser.Parse(text, options.PreserveLineBreaks);
+        var blocks = UniversalDocumentParser.Parse(text, options.PreserveLineBreaks, options.RestoreTables);
 
         // Буфер для накопления последовательных строк шапки (адресата)
         VerticalStackLayout? headerContainer = null;
 
         foreach (var block in blocks)
         {
+            if (block.Rows is { } rows)
+            {
+                var table = new Grid { ColumnSpacing = 1, RowSpacing = 1, Padding = 1, BackgroundColor = Colors.Gray };
+                foreach (var _ in rows[0]) table.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                for (int r = 0; r < rows.Length; r++)
+                {
+                    table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                    for (int c = 0; c < rows[r].Length; c++)
+                        table.Add(new Label { Text = rows[r][c], FontFamily = options.FontFamily,
+                            FontSize = Math.Max(10, options.FontSizePt - 3), Padding = 3,
+                            TextColor = Colors.Black, BackgroundColor = Colors.White }, c, r);
+                }
+                A4DocumentContent.Children.Add(table);
+                headerContainer = null;
+                continue;
+            }
             if (block.Type == DocumentBlockType.HeaderRight)
             {
                 if (headerContainer == null)
@@ -1034,6 +1052,7 @@ public partial class ScanPage : ContentPage
     {
         HapticHelper.Click();
         PreserveLinesCheck.IsChecked = true;
+        RestoreTablesCheck.IsChecked = false;
         FontPicker.SelectedIndex = 0;       // Times New Roman
         FontSizePicker.SelectedIndex = 2;   // 14 пт (ГОСТ)
         LineSpacingPicker.SelectedIndex = 2;// 1.5 (ГОСТ)
@@ -1117,7 +1136,11 @@ public partial class ScanPage : ContentPage
 
     private GostFormattingOptions BuildGostFormattingOptions()
     {
-        var options = new GostFormattingOptions { PreserveLineBreaks = PreserveLinesCheck?.IsChecked ?? true };
+        var options = new GostFormattingOptions
+        {
+            PreserveLineBreaks = PreserveLinesCheck?.IsChecked ?? true,
+            RestoreTables = RestoreTablesCheck?.IsChecked ?? false
+        };
 
         // 1. Шрифт
         if (FontPicker?.SelectedItem is string font && !string.IsNullOrWhiteSpace(font))

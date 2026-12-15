@@ -108,8 +108,14 @@
                         <Button x:Name="DesktopRecognizeButton" Text="Распознать текст"
                                 Clicked="OnRecognizeDesktopClicked" Margin="0,0,8,6"
                                 BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
+                        <Button x:Name="AppendScanButton" IsVisible="False" Text="Добавить страницу" Clicked="OnAppendScan" Margin="0,0,8,6"
+                                BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
                         <Button Text="Другое изображение" Clicked="OnChooseDesktopImageClicked" Margin="0,0,8,6" />
-                        <Button Text="Увеличить фото" Clicked="OnDesktopZoomClicked" Margin="0,0,0,6" />
+                        <Button Text="Увеличить фото" Clicked="OnDesktopZoomClicked" Margin="0,0,8,6" />
+                        <Button Text="Обрезать и выровнять" Clicked="OnCropImage" Margin="0,0,8,6" />
+                        <Button Text="Повернуть на 90°" Clicked="OnRotateImage" Margin="0,0,8,6" />
+                        <Button x:Name="ContrastButton" Text="Усилить контраст" Clicked="OnContrastImage" Margin="0,0,8,6" />
+                        <Button x:Name="ResetImageButton" Text="Вернуть оригинал" IsVisible="False" Clicked="OnResetImage" Margin="0,0,8,6" />
                     </FlexLayout>
                     <Label x:Name="DesktopError" IsVisible="False" TextColor="{DynamicResource BadColor}" />
                 </VerticalStackLayout>
@@ -258,7 +264,7 @@
                 <VerticalStackLayout Spacing="14" Padding="{OnPlatform Android='0, 4, 0, 36', WinUI='0, 4, 0, 16'}">
 
                     <!-- Кнопка «Снять заново» в виде аккуратного чипа -->
-                    <HorizontalStackLayout Spacing="8">
+                    <HorizontalStackLayout Spacing="8" IsVisible="{OnPlatform WinUI=False, Default=True}">
                         <Border StyleClass="HoverCard"
                                 Stroke="{DynamicResource CardStroke}"
                                 StrokeThickness="1"
@@ -572,6 +578,13 @@
                                         <Label Grid.Column="1" Text="Сохранять переносы строк" FontSize="14"
                                                VerticalOptions="Center" TextColor="{DynamicResource TextPrimary}" />
                                     </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" IsVisible="{OnPlatform WinUI=True, Default=False}">
+                                        <CheckBox x:Name="RestoreTablesCheck" WidthRequest="32" Color="{DynamicResource BrandGreen}"
+                                                  SemanticProperties.Description="Восстанавливать таблицы в Word"
+                                                  CheckedChanged="OnFormattingOptionChanged" />
+                                        <Label Grid.Column="1" Text="Таблицы в Word · разделитель — табуляция или 3 пробела"
+                                               FontSize="14" VerticalOptions="Center" TextColor="{DynamicResource TextPrimary}" />
+                                    </Grid>
                                     <!-- Строка 1: Шрифт и размер -->
                                     <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
                                         <VerticalStackLayout Spacing="4">
@@ -876,12 +889,30 @@
                     BackgroundColor="{DynamicResource CardBg}" Padding="16">
                 <Grid RowDefinitions="Auto,*" RowSpacing="12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <Label Text="Исходное изображение" FontSize="18" FontAttributes="Bold"
+                        <Label x:Name="ImageHeading" Text="Изображение" FontSize="18" FontAttributes="Bold"
                                TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
                         <Button x:Name="DesktopZoomCloseButton" Grid.Column="1" Text="Закрыть"
                                 Clicked="OnCloseDesktopZoomClicked" />
                     </Grid>
-                    <Image x:Name="DesktopLargeImage" Grid.Row="1" Aspect="AspectFit" />
+                    <Grid Grid.Row="1" RowDefinitions="*,Auto">
+                        <Image x:Name="DesktopLargeImage" Aspect="AspectFit" />
+                        <GraphicsView x:Name="CropCanvas" IsVisible="False" BackgroundColor="Transparent"
+                                      SemanticProperties.Description="Выделение углов документа">
+                            <GraphicsView.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnCropPoint" />
+                            </GraphicsView.GestureRecognizers>
+                        </GraphicsView>
+                        <VerticalStackLayout x:Name="CropTools" Grid.Row="1" IsVisible="False" Spacing="8" Padding="0,10,0,0">
+                            <Label x:Name="CropHint" TextColor="{DynamicResource TextPrimary}" />
+                            <FlexLayout Wrap="Wrap">
+                                <Button Text="Обрезка" Clicked="OnRectangleMode" Margin="0,0,8,4" />
+                                <Button Text="Перспектива" Clicked="OnPerspectiveMode" Margin="0,0,8,4" />
+                                <Button Text="Шаг назад" Clicked="OnUndoPoint" Margin="0,0,8,4" />
+                                <Button x:Name="ApplyCropButton" Text="Применить" Clicked="OnApplyCrop"
+                                        BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" Margin="0,0,0,4" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

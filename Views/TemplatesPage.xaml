@@ -54,8 +54,8 @@
                     </Grid>
                 </Border>
             </Grid>
-            <controls:ChipBar x:Name="CategoryChips" ChipsPadding="0,0,0,4" ShowArrows="True"
-                              HorizontalScrollBarVisibility="Always" KeepSelectionVisible="True" />
+            <controls:ChipBar x:Name="CategoryChips" ChipsPadding="0" ShowArrows="True"
+                              HorizontalScrollBarVisibility="Never" KeepSelectionVisible="True" />
         </VerticalStackLayout>
 
         <!-- ==================== ВИРТУАЛИЗИРОВАННЫЙ КАТАЛОГ ШАБЛОНОВ ==================== -->

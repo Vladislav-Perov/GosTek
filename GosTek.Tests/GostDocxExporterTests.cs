@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using GosTek.Models;
 using GosTek.Services;
+using SkiaSharp;
 using Xunit;
 
 namespace GosTek.Tests;
@@ -14,6 +15,63 @@ namespace GosTek.Tests;
 public class GostDocxExporterTests : IDisposable
 {
     private readonly string _testDir;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TableRecoveryPreservesCellsAndAdjacentText(bool preserve)
+    {
+        var path = Path.Combine(_testDir, "table.docx");
+        GostDocxExporter.ExportToDocx(path,
+            "Поставка.\nТовар   Количество   Единица\nБумага\t2\tпачки\nКарандаш\t\tшт.\nИтого.",
+            new() { RestoreTables = true, PreserveLineBreaks = preserve });
+        using var doc = WordprocessingDocument.Open(path, false);
+        var body = doc.MainDocumentPart!.Document.Body!;
+        var table = Assert.Single(body.Elements<Table>());
+        Assert.Equal(3, table.Elements<TableRow>().Count());
+        Assert.Equal(new[] { "Товар", "Количество", "Единица", "Бумага", "2", "пачки", "Карандаш", "", "шт." },
+            table.Descendants<TableCell>().Select(c => c.InnerText));
+        Assert.Equal(new[] { "Поставка.", "Итого." }, body.Elements<Paragraph>().Select(p => p.InnerText));
+    }
+
+    [Fact]
+    public void InconsistentColumnsStayAsText()
+    {
+        var blocks = UniversalDocumentParser.Parse("Товар   Количество\nБумага   2   шт.", true, true);
+        Assert.All(blocks, b => Assert.Null(b.Rows));
+    }
+
+    private sealed class RussianOcrFactAttribute : FactAttribute
+    {
+        public RussianOcrFactAttribute()
+        {
+            if (!OperatingSystem.IsWindows() ||
+                !Windows.Media.Ocr.OcrEngine.IsLanguageSupported(new Windows.Globalization.Language("ru-RU")))
+                Skip = "Нужен русский языковой пакет Windows OCR.";
+        }
+    }
+
+    [RussianOcrFact]
+    public async Task WindowsOcrFromRotatedScanToWord()
+    {
+        using var bitmap = new SKBitmap(1060, 270);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.White);
+        using var face = SKTypeface.FromFamilyName("Arial");
+        using var font = new SKFont(face, 46);
+        using var paint = new SKPaint { Color = new SKColor(95, 95, 95), IsAntialias = true };
+        string[] lines = ["Первая строка 123", "Вторая строка 456"];
+        for (int i = 0; i < lines.Length; i++)
+            canvas.DrawText(lines[i], 50, 90 + i * 90, SKTextAlign.Left, font, paint);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        var sideways = ScanImage.Render(png.ToArray(), 3, false);
+        using var upright = new MemoryStream(ScanImage.Render(sideways, 1, true));
+        var recognized = await OcrService.RecognizeDocumentAsync(upright);
+        var path = Path.Combine(_testDir, "ocr.docx");
+        GostDocxExporter.ExportToDocx(path, recognized, new());
+        using var word = WordprocessingDocument.Open(path, false);
+        Assert.Equal(lines, word.MainDocumentPart!.Document.Body!.Elements<Paragraph>().Select(p => p.InnerText));
+    }
 
     public GostDocxExporterTests()
     {
@@ -32,6 +90,19 @@ public class GostDocxExporterTests : IDisposable
         {
             // ignore
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ScanKeepsContactAndTableRowsInWord(bool preserve)
+    {
+        string path = Path.Combine(_testDir, "rows.docx");
+        string[] rows = ["Адрес: г. Минск", "Телефон: 1234567", "УНП: 123456789",
+                         "Товар   Количество", "Бумага   2", "Ручки   3"];
+        GostDocxExporter.ExportToDocx(path, string.Join("\r\n", rows), new() { PreserveLineBreaks = preserve });
+        using var doc = WordprocessingDocument.Open(path, false);
+        Assert.Equal(rows, doc.MainDocumentPart!.Document.Body!.Elements<Paragraph>().Select(p => p.InnerText));
     }
 
     [Fact]

@@ -156,6 +156,9 @@ public class TextGenerationServiceTests
     [InlineData("""{"text":"Я, [ФИО_1], работаю в компании","question":null}""")]
     [InlineData("""{"text":"Должность [Название_компании]","question":null}""")]
     [InlineData("""{"text":null,"question":"Уточните [дату]"}""")]
+    [InlineData("""{"text":null,"question":"Какие у вас ФИО?"}""")]
+    [InlineData("""{"text":null,"question":"Что произошло? Где это было?"}""")]
+    [InlineData("""{"text":null,"question":"Вы опоздали на 35 минут?"}""")]
     public async Task GenerateAsync_RejectsAmbiguousServerResponses(string response)
     {
         using var handler = new CaptureHandler(response);

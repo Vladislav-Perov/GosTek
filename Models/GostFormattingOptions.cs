@@ -10,6 +10,7 @@ namespace GosTek.Models;
 public sealed class GostFormattingOptions
 {
     public bool PreserveLineBreaks { get; set; } = true;
+    public bool RestoreTables { get; set; }
     public string FontFamily { get; set; } = "Times New Roman";
     
     // В пунктах (pt), по ГОСТ: 14pt (допускается 12pt)

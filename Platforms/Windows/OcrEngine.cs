@@ -117,7 +117,51 @@ public static partial class OcrService
         using var bitmap = await ToSoftwareBitmapAsync(resized ?? original);
         var result = await engine.RecognizeAsync(bitmap);
         token.ThrowIfCancellationRequested();
-        return string.Join("\n", result.Lines.Select(line => line.Text));
+        return PreserveColumns(result.Lines.Select(line => new ScanLine(line.Text,
+            line.Words.Select(word => new ScanWord(word.Text, word.BoundingRect.X,
+                word.BoundingRect.Width, word.BoundingRect.Height)).ToArray())).ToArray());
+    }
+
+    internal record ScanWord(string Text, double Left, double Width, double Height);
+    internal record ScanLine(string Text, ScanWord[] Words);
+
+    internal static string PreserveColumns(ScanLine[] lines)
+    {
+        // Keep the engine's original punctuation and spacing outside confirmed gaps.
+        var gaps = lines.Select(line =>
+        {
+            var candidates = new List<(int Start, int End, double X, double Height)>();
+            int end = 0;
+            for (int i = 0; i < line.Words.Length; i++)
+            {
+                var word = line.Words[i];
+                int start = line.Text.IndexOf(word.Text, end, StringComparison.Ordinal);
+                if (start < 0) { candidates.Clear(); break; }
+                if (i > 0)
+                {
+                    var previous = line.Words[i-1];
+                    double height = Math.Max(word.Height, previous.Height);
+                    if (height > 0 && word.Left - previous.Left - previous.Width > 2 * height &&
+                        line.Text.AsSpan(end, start - end).Trim().IsEmpty)
+                        candidates.Add((end, start, word.Left, height));
+                }
+                end = start + word.Text.Length;
+            }
+            return candidates;
+        }).ToArray();
+
+        bool Matches(int a, int b) => b >= 0 && b < gaps.Length && gaps[a].Count == gaps[b].Count &&
+            gaps[a].Zip(gaps[b]).All(pair =>
+                Math.Abs(pair.First.X - pair.Second.X) <= Math.Max(pair.First.Height, pair.Second.Height));
+
+        return string.Join("\n", lines.Select((line, i) =>
+        {
+            if (gaps[i].Count is 0 or > 11 || !(Matches(i, i-1) || Matches(i, i+1))) return line.Text;
+            var row = new System.Text.StringBuilder(line.Text);
+            foreach (var gap in gaps[i].AsEnumerable().Reverse())
+                row.Remove(gap.Start, gap.End - gap.Start).Insert(gap.Start, '\t');
+            return row.ToString();
+        }));
     }
 
     private static async Task<SoftwareBitmap> ToSoftwareBitmapAsync(SKBitmap bitmap)

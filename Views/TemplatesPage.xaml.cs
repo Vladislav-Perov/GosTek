@@ -34,6 +34,7 @@ public partial class TemplatesPage : ContentPage
     public TemplatesPage()
     {
         InitializeComponent();
+        GosTek.Controls.ScrollEdges.Attach(TemplatesRootGrid, ResultsList);
 
         CategoryChips.SelectionChanged += OnCategoryChanged;
 
@@ -77,6 +78,16 @@ public partial class TemplatesPage : ContentPage
             await using var source = await file.OpenReadAsync();
             await TemplateImport.SaveAsync(SettingsService.TemplatesFolder, file.FileName, source);
             return ImportOutcome.TemplateAdded;
+        }
+        catch (InvalidDataException ex)
+        {
+            await Dialogs.AlertAsync("Проверьте содержимое файла", ex.Message, DialogKind.Warning);
+            return ImportOutcome.Cancelled;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            await Dialogs.AlertAsync("Нет доступа", "Проверьте права на чтение файла и запись в папку шаблонов.", DialogKind.Warning);
+            return ImportOutcome.Cancelled;
         }
         catch (Exception ex)
         {

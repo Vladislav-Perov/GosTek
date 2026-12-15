@@ -47,19 +47,44 @@ public partial class ProfilePage : ContentPage
     private string _baseline = "";
     private bool _leaving;
     private bool _isUpdatingFields;
-    private bool _isWideProfile;
+    private readonly List<(View Section, Button Wide, Button Compact)> _links = new();
+    private View? _activeSection;
+
+    private void UpdateSection()
+    {
+        if (_links.Count == 0 || ProfileScroll.Height <= 0) return;
+        double offset = ProfileScroll.ScrollY;
+        var current = offset > 0 && offset + ProfileScroll.Height >= ProfileScroll.ContentSize.Height - 2
+            ? _links[^1].Section
+            : _links.LastOrDefault(item => item.Section.Y <= offset + 24).Section ?? _links[0].Section;
+        if (current == _activeSection) return;
+        _activeSection = current;
+        foreach (var (section, wide, compact) in _links)
+        {
+            bool active = section == current;
+            foreach (var link in new[] { wide, compact })
+            {
+                link.SetDynamicResource(Button.BorderColorProperty, active ? "ActionBg" : "CardStroke");
+                link.SetDynamicResource(Button.TextColorProperty, active ? "BrandGreen" : "TextPrimary");
+            }
+        }
+    }
     private bool _switchingProfile;
 
     private void OnProfileSizeChanged(object? sender, EventArgs e)
     {
         bool wide = DeviceInfo.Platform == DevicePlatform.WinUI && Width >= 780;
-        if (wide == _isWideProfile || ProfileLayout is null)
+        bool sidebar = wide && Height >= 515;
+        if (ProfileLayout is null || ProfileActions is null)
             return;
 
-        _isWideProfile = wide;
-        ProfileLayout.ColumnDefinitions[0].Width = wide ? new GridLength(216) : new GridLength(0);
-        WideNavigation.IsVisible = wide;
-        CompactNavigation.IsVisible = !wide;
+        Grid.SetColumnSpan(ProfileChips, wide ? 1 : 2);
+        Grid.SetRow(ProfileActions, wide ? 0 : 1);
+        Grid.SetColumn(ProfileActions, wide ? 1 : 0);
+        Grid.SetColumnSpan(ProfileActions, wide ? 1 : 2);
+        ProfileLayout.ColumnDefinitions[0].Width = sidebar ? new GridLength(216) : new GridLength(0);
+        WideNavigation.IsVisible = sidebar;
+        CompactNavigation.IsVisible = !sidebar;
     }
 
     private string Snapshot() =>
@@ -90,6 +115,9 @@ public partial class ProfilePage : ContentPage
         AddSectionLink("Банк", BankSection);
         AddSectionLink("Дополнительные", CustomSection);
 
+        GosTek.Controls.ScrollEdges.Attach(ProfileLayout, ProfileScroll);
+        ProfileScroll.Scrolled += (_, _) => UpdateSection();
+        ProfileScroll.SizeChanged += (_, _) => UpdateSection();
         ProfileChips.SelectionChanged += OnProfileChipSelected;
 
         // Проверка и прогресс пересчитываются при вводе; Enter переводит на следующее поле
@@ -144,6 +172,7 @@ public partial class ProfilePage : ContentPage
             link.SetDynamicResource(Button.BorderColorProperty, "CardStroke");
             link.SetDynamicResource(Button.CornerRadiusProperty, "ButtonCornerRadius");
         }
+        _links.Add((section, wideLink, compactLink));
         wideLink.Clicked += ScrollToSection;
         compactLink.Clicked += ScrollToSection;
         WideSectionLinks.Children.Add(wideLink);
@@ -152,7 +181,7 @@ public partial class ProfilePage : ContentPage
         async void ScrollToSection(object? sender, EventArgs e)
         {
             HapticHelper.Click();
-            await ProfileScroll.ScrollToAsync(section, ScrollToPosition.Start, animated: true);
+            await ProfileScroll.ScrollToAsync(0, Math.Max(0, section.Y - 16), animated: true);
         }
     }
 

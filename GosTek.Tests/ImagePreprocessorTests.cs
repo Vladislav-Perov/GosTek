@@ -13,6 +13,59 @@ namespace GosTek.Tests;
 
 public class ImagePreprocessorTests
 {
+    [Fact]
+    public void RectangleCropAcceptsReverseCorners()
+    {
+        using var image = new SKBitmap(100, 80);
+        image.Erase(SKColors.White);
+        image.SetPixel(10, 16, SKColors.Red);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var result = SKBitmap.Decode(ScanImage.Crop(png.ToArray(), [new(.7, .8), new(.1, .2)]));
+        Assert.Equal((60, 48), (result.Width, result.Height));
+        Assert.Equal(SKColors.Red, result.GetPixel(0, 0));
+    }
+
+    [Fact]
+    public void PerspectiveKeepsBothEdgesAndRejectsCrossedCorners()
+    {
+        using var image = new SKBitmap(100, 100);
+        using var canvas = new SKCanvas(image);
+        canvas.Clear(SKColors.White);
+        using var paint = new SKPaint { Color = SKColors.Red };
+        canvas.DrawRect(17, 7, 10, 10, paint);
+        paint.Color = SKColors.Blue;
+        canvas.DrawRect(84, 84, 10, 10, paint);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        var bytes = png.ToArray();
+        using var result = SKBitmap.Decode(ScanImage.Crop(bytes,
+            [new(.2, .1), new(.8, .1), new(.9, .9), new(.1, .9)]));
+        Assert.Equal((80, 81), (result.Width, result.Height));
+        Assert.Equal(SKColors.Red, result.GetPixel(2, 2));
+        Assert.Equal(SKColors.Blue, result.GetPixel(78, 79));
+        Assert.Throws<InvalidDataException>(() => ScanImage.Crop(bytes,
+            [new(0, 0), new(1, 1), new(1, 0), new(0, 1)]));
+        Assert.Throws<InvalidDataException>(() => ScanImage.Crop(bytes, [new(.1, .1), new(.1, .1)]));
+    }
+
+    [Fact]
+    public void RotateAndEnhanceKeepsOriginalAndTurnsClockwise()
+    {
+        using var source = new SKBitmap(4, 3);
+        source.Erase(SKColors.White);
+        source.SetPixel(0, 0, new SKColor(80, 80, 80));
+        using var png = source.Encode(SKEncodedImageFormat.Png, 100);
+        var bytes = png.ToArray();
+        using var rotated = SKBitmap.Decode(ScanImage.Render(bytes, 1, true));
+        Assert.Equal((3, 4), (rotated.Width, rotated.Height));
+        Assert.True(rotated.GetPixel(2, 0).Red < 80);
+        Assert.Equal(SKColors.White, rotated.GetPixel(0, 0));
+        Assert.Equal(png.ToArray(), ScanImage.Render(bytes, 4, false));
+    }
+
+    [Fact]
+    public void BrokenImageIsRejectedBeforeReplacingCurrentScan()
+        => Assert.Throws<InvalidDataException>(() => ScanImage.Render([1, 2, 3], 0, false));
+
     private readonly IImagePreprocessor _preprocessor = new ImagePreprocessor();
 
     [Fact]

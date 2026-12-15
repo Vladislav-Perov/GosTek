@@ -57,7 +57,7 @@ public static class ProfileRules
     };
 
     private static readonly Regex NameWord = new(@"^\p{L}[\p{L}\-']*$");
-    private static readonly Regex PhoneChars = new(@"^\+?[\d\s()\-]+$");
+    private static readonly Regex PhoneChars = new(@"\A(?:\+?375|80)[ \u00A0]*(?:\([0-9]{2,5}\)[ \u00A0]*)?[0-9]+(?:[ \u00A0-][0-9]+)*\z");
     private static readonly Regex PassportFormat = new(@"^[A-Z]{2}\d{7}$");
     private static readonly Regex IbanFormat = new(@"^BY\d{2}[A-Z0-9]{4}\d{4}[A-Z0-9]{16}$");
 
@@ -142,7 +142,7 @@ public static class ProfileRules
     private static string? ValidatePhone(string v)
     {
         if (!PhoneChars.IsMatch(v))
-            return "Допустимы цифры, пробелы, +, ( ) и -";
+            return "Проверьте код и скобки. Пример: +375 (29) 123-45-67";
 
         var digits = new string(v.Where(char.IsAsciiDigit).ToArray());
 

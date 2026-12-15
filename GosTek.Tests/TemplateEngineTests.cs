@@ -15,6 +15,26 @@ namespace GosTek.Tests;
 
 public class TemplateEngineTests
 {
+    [Fact]
+    public async Task ImportWithoutFieldsLeavesCatalogEmpty()
+    {
+        var path = CreateTestDocument(body => body.AppendChild(new Paragraph(new Run(new Text("Просто текст")))));
+        var folder = Directory.CreateTempSubdirectory("gostek-empty-");
+        try
+        {
+            await using var source = File.OpenRead(path);
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                GosTek.Services.TemplateImport.SaveAsync(folder.FullName, "Без полей.docx", source));
+            Assert.Contains("{ФИО}", error.Message);
+            Assert.Empty(folder.EnumerateFiles("*", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            File.Delete(path);
+            folder.Delete(true);
+        }
+    }
+
     private static string CreateTestDocument(Action<Body> populateBody)
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"test_in_{Guid.NewGuid():N}.docx");

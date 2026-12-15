@@ -30,6 +30,7 @@ namespace GosTek
                 });
 
             Views.Controls.InputChrome.Configure();
+            Controls.ScrollEdges.Configure();
 
 #if WINDOWS
             Microsoft.Maui.Controls.Handlers.ShellHandler.Mapper.AppendToMapping("FixTopLeftCorner", (handler, view) =>

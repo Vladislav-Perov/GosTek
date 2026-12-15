@@ -42,12 +42,15 @@ public static class GostDocxExporter
         sectionProps.AppendChild(pageMargin);
 
         // Универсальный структурный парсер документа (Зоны 1-4)
-        var blocks = UniversalDocumentParser.Parse(text ?? string.Empty, options.PreserveLineBreaks);
+        var blocks = UniversalDocumentParser.Parse(text ?? string.Empty, options.PreserveLineBreaks, options.RestoreTables);
 
         foreach (var block in blocks)
         {
             switch (block.Type)
             {
+                case DocumentBlockType.DataTable:
+                    AddDataTable(body, block.Rows!, options);
+                    break;
                 case DocumentBlockType.HeaderRight:
                     // Шапка документа: правая половина страницы (отступ слева 8.5 см = 4820 dxa)
                     // Внутри выравнивание по левому краю по ГОСТ
@@ -242,6 +245,27 @@ public static class GostDocxExporter
         if (!string.IsNullOrEmpty(col3))
         {
             AddTableCell(row, col3, JustificationValues.Right, options);
+        }
+    }
+
+    private static void AddDataTable(Body body, string[][] rows, GostFormattingOptions options)
+    {
+        var table = body.AppendChild(new Table());
+        var properties = table.AppendChild(new TableProperties());
+        properties.AppendChild(new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" });
+        properties.AppendChild(new TableBorders(
+            new TopBorder { Val = BorderValues.Single, Size = 4 },
+            new LeftBorder { Val = BorderValues.Single, Size = 4 },
+            new BottomBorder { Val = BorderValues.Single, Size = 4 },
+            new RightBorder { Val = BorderValues.Single, Size = 4 },
+            new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4 },
+            new InsideVerticalBorder { Val = BorderValues.Single, Size = 4 }));
+        var grid = table.AppendChild(new TableGrid());
+        foreach (var _ in rows[0]) grid.AppendChild(new GridColumn());
+        foreach (var values in rows)
+        {
+            var row = table.AppendChild(new TableRow());
+            foreach (var value in values) AddTableCell(row, value, JustificationValues.Left, options);
         }
     }
 

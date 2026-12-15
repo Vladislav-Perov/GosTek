@@ -215,8 +215,8 @@
                                Text="Заполните обязательные поля, чтобы сохранить документ." FontSize="13"
                                TextColor="{OnPlatform Android={DynamicResource SheetText}, Default={DynamicResource BadColor}}" />
                     </VerticalStackLayout>
-                    <ScrollView Grid.Row="1" MaximumHeightRequest="{OnPlatform Android=160, Default=2000}">
-                        <VerticalStackLayout x:Name="ReviewFields" Spacing="{OnPlatform Android=4, Default=0}" />
+                    <ScrollView x:Name="ReviewScroll" Grid.Row="1" MaximumHeightRequest="{OnPlatform Android=160, Default=2000}">
+                        <VerticalStackLayout x:Name="ReviewFields" Padding="{OnPlatform WinUI='0,6,14,6', Default=0}" Spacing="{OnPlatform Android=4, Default=0}" />
                     </ScrollView>
                     <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="13">
                         <BoxView Grid.ColumnSpan="2" HeightRequest="1" Color="{DynamicResource Divider}"

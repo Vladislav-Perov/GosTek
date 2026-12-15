@@ -86,8 +86,10 @@ public sealed class TextGenerationService(HttpClient client, Uri? endpoint)
                 text?.Length > MaxPreviousTextLength || question?.Length > 500)
                 throw new AiAssistantException("Сервис вернул некорректный ответ. Попробуйте ещё раз.");
 
-            if (text is not null)
+            if (!string.IsNullOrEmpty(text))
                 GenerationQuality.Validate(request.Payload, text);
+            else
+                GenerationQuality.ValidateQuestion(request.Payload, question!);
             return new TextGenerationResult(Restore(text, request), Restore(question, request));
         }
         catch (RegexMatchTimeoutException)
