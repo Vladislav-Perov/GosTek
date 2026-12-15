@@ -23,7 +23,8 @@
                                  Spacing="2" VerticalOptions="Center">
                 <Label x:Name="TitleLabel" Text="Шаблон" FontSize="17" FontAttributes="Bold"
                        MaxLines="2" LineBreakMode="TailTruncation" TextColor="{DynamicResource TextPrimary}" />
-                <Label Text="Шаблон GosTek" FontSize="12" TextColor="{DynamicResource TextSecondary}" />
+                <Label x:Name="TemplateSource" FontSize="12" MaxLines="1" LineBreakMode="TailTruncation"
+                       TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
         </Grid>
         </VerticalStackLayout>
@@ -138,7 +139,7 @@
                         <BoxView Grid.ColumnSpan="2" Color="{DynamicResource Divider}" />
                         <Label x:Name="FieldProgress" Grid.Row="1" VerticalOptions="Center" FontSize="13"
                                TextColor="{DynamicResource TextSecondary}" />
-                        <Button Grid.Column="1" Grid.Row="1" Text="Проверить" Clicked="OnBuildTapped"
+                        <Button Grid.Column="1" Grid.Row="1" Text="Проверить поля" Clicked="OnBuildTapped"
                                 MinimumWidthRequest="146" BackgroundColor="{DynamicResource ActionBg}"
                                 TextColor="{DynamicResource ActionText}" />
                     </Grid>
@@ -150,8 +151,8 @@
                     StrokeThickness="1" StrokeShape="RoundRectangle 10">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <vctrl:FoldLines Grid.RowSpan="3" />
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5" Padding="14,10">
-                        <HorizontalStackLayout Spacing="6" IsVisible="{OnPlatform WinUI=True, Default=False}">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="5" Padding="14,6">
+                        <HorizontalStackLayout x:Name="PreviewHeading" Spacing="6" IsVisible="False">
                             <vctrl:IconView Icon="silhouette_preview" Size="19" />
                             <Label Text="Предпросмотр" FontSize="15" FontAttributes="Bold" VerticalOptions="Center"
                                    TextColor="{DynamicResource TextPrimary}" />
@@ -164,8 +165,12 @@
                         <Button x:Name="NextPreviewPage" Grid.Column="3" Text="›" WidthRequest="{OnPlatform Android=48, Default=40}"
                                 Padding="0" MinimumHeightRequest="{OnPlatform Android=48, Default=40}" IsVisible="False"
                                 SemanticProperties.Description="Следующая страница" Clicked="OnNextPreviewClicked" />
+                        <Button x:Name="PreviewZoom" Grid.Column="4" IsVisible="False"
+                                Padding="10,4" FontSize="13" MinimumHeightRequest="36"
+                                Clicked="OnPreviewZoomClicked" />
                     </Grid>
-                    <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Default">
+                    <ScrollView x:Name="PreviewViewport" Grid.Row="1" VerticalScrollBarVisibility="Default"
+                                SizeChanged="OnPanelSizeChanged">
                         <Border x:Name="SideSheet" BackgroundColor="White" Margin="12,0,12,20"
                                 StrokeThickness="0" StrokeShape="RoundRectangle 1" HorizontalOptions="Center">
                             <Border.Shadow>
@@ -213,14 +218,14 @@
                     <ScrollView Grid.Row="1" MaximumHeightRequest="{OnPlatform Android=160, Default=2000}">
                         <VerticalStackLayout x:Name="ReviewFields" Spacing="{OnPlatform Android=4, Default=0}" />
                     </ScrollView>
-                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="13">
-                        <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="{DynamicResource Divider}"
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="13">
+                        <BoxView Grid.ColumnSpan="2" HeightRequest="1" Color="{DynamicResource Divider}"
                                  IsVisible="{OnPlatform WinUI=True, Default=False}" />
-                        <Button Grid.Row="1" Text="Вернуться к полям" Clicked="OnFormTabClicked"
+                        <Button Grid.Row="1" Text="К полям" Padding="12,8" Clicked="OnFormTabClicked"
                                 IsVisible="{OnPlatform WinUI=True, Default=False}" />
-                        <Button x:Name="ReviewContinue" Grid.Row="1" Grid.Column="{OnPlatform Android=0, Default=2}"
-                                Grid.ColumnSpan="{OnPlatform Android=3, Default=1}"
-                                Text="К сохранению" Clicked="OnChooseExportClicked"
+                        <Button x:Name="ReviewContinue" Grid.Row="1" Grid.Column="{OnPlatform Android=0, Default=1}"
+                                Grid.ColumnSpan="{OnPlatform Android=2, Default=1}" Padding="10,8" LineBreakMode="WordWrap"
+                                Clicked="OnReviewContinueClicked"
                                 BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
                     </Grid>
                 </Grid>
@@ -281,7 +286,7 @@
             <BoxView Grid.ColumnSpan="2" Color="{DynamicResource Divider}" />
             <Label x:Name="CompactFieldProgress" Grid.Row="1" VerticalOptions="Center" FontSize="13"
                    TextColor="{DynamicResource TextSecondary}" />
-            <Button Grid.Row="1" Grid.Column="1" Text="Проверить" Clicked="OnBuildTapped"
+            <Button Grid.Row="1" Grid.Column="1" Text="Проверить поля" Clicked="OnBuildTapped"
                     BackgroundColor="{DynamicResource ActionBg}" TextColor="{DynamicResource ActionText}" />
         </Grid>
         <!-- ==================== МОДАЛЬНОЕ ОКНО (ШТОРКА) ИИ-ПОМОЩНИКА ==================== -->

@@ -80,6 +80,7 @@ public partial class FieldsPage : ContentPage
     private readonly SemaphoreSlim _previewGate = new(1, 1);
     private byte[]? _previewPdf;
     private PdfPagePreview.Page? _previewPage;
+    private bool? _fitPreviewOverride;
     private int _previewIndex;
     private bool _pageActive;
     private enum DocumentStage { Edit, Review, Export }
@@ -243,6 +244,7 @@ public partial class FieldsPage : ContentPage
         ChatHost.Content = null;
         ChatInput.Text = string.Empty;
         _template = TemplateCatalog.Find(_templateId);
+        _fitPreviewOverride = null;
         _stage = DocumentStage.Edit;
         _showDocumentTab = false;
         FieldsHost.Children.Clear();
@@ -261,6 +263,7 @@ public partial class FieldsPage : ContentPage
         UpdateExportAppearance();
         TitleLabel.Text = TemplateCatalog.Items.FirstOrDefault(item => item.Id == _template.Id)?.Title
             ?? _template.Title.Replace('_', ' ');
+        TemplateSource.Text = TemplateSourceLabel(_template);
 
         // Подбираем правило ГОСТ для шаблона
         _activeRule = !string.IsNullOrWhiteSpace(_template.FilePath)
@@ -369,8 +372,21 @@ public partial class FieldsPage : ContentPage
     private async Task FocusFieldAsync(FieldUi field)
     {
         OnFormTabClicked(null, EventArgs.Empty);
+#if WINDOWS
+        // Фокус не должен зависеть от завершения прокрутки уже видимого поля.
+        await Dispatcher.DispatchAsync(() =>
+        {
+            if (_pageActive && FormSurface.IsVisible && field.Input.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Control input)
+            {
+                input.Focus(Microsoft.UI.Xaml.FocusState.Keyboard);
+                input.StartBringIntoView(new Microsoft.UI.Xaml.BringIntoViewOptions { VerticalAlignmentRatio = 0.5 });
+            }
+        });
+#else
         await FormScroll.ScrollToAsync(field.Container, ScrollToPosition.Center, true);
-        field.Input.Focus();
+        if (FormSurface.IsVisible && _pageActive)
+            field.Input.Focus();
+#endif
     }
     private FieldUi CreateField(TemplateField field, Dictionary<string, string> draft)
     {
@@ -1072,13 +1088,20 @@ public partial class FieldsPage : ContentPage
         ShowFieldReview(missing);
     }
 
+    internal static string TemplateSourceLabel(TemplateDef template)
+    {
+        if (string.Equals(template.Category, TemplateImport.Category, StringComparison.OrdinalIgnoreCase))
+            return "Мой шаблон · DOCX";
+        return string.IsNullOrWhiteSpace(template.Category) ? "Шаблон DOCX" : $"{template.Category} · DOCX";
+    }
+
     private void ShowFieldReview(IReadOnlyCollection<FieldUi> missing)
     {
         bool canSave = missing.Count == 0;
         bool phone = DeviceInfo.Platform == DevicePlatform.Android;
         ReviewSuccess.IsVisible = canSave;
         ReviewMissingSummary.IsVisible = !canSave;
-        ReviewContinue.IsEnabled = canSave;
+        ReviewContinue.Text = canSave ? "К сохранению" : "Заполнить первое";
         ReviewFields.Children.Clear();
 
         foreach (var field in canSave ? _fields.AsEnumerable() : missing)
@@ -1135,12 +1158,24 @@ public partial class FieldsPage : ContentPage
         _stage = DocumentStage.Review;
         _showDocumentTab = false;
         ApplyLayout();
+#if WINDOWS
+        Dispatcher.Dispatch(() =>
+        {
+            if (ReviewSurface.IsVisible && ReviewContinue.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Button button)
+                button.Focus(Microsoft.UI.Xaml.FocusState.Keyboard);
+        });
+#endif
     }
 
-    private void OnChooseExportClicked(object? sender, EventArgs e)
+    private async void OnReviewContinueClicked(object? sender, EventArgs e)
     {
-        if (_template is null || _fields.Any(IsMissingRequiredValue))
+        if (_template is null)
             return;
+        if (_fields.Any(IsMissingRequiredValue))
+        {
+            await FocusFirstMissingAsync();
+            return;
+        }
         FileNameEntry.Text = ExportService.DefaultFileName(_template);
         ExportDetails.IsVisible = false;
         UpdateExportAppearance();
@@ -1456,6 +1491,15 @@ public partial class FieldsPage : ContentPage
         }
     }
 
+    private bool FitPreview => _fitPreviewOverride ?? (SettingsService.FitPreviewPage || _stage != DocumentStage.Edit);
+
+    private async void OnPreviewZoomClicked(object? sender, EventArgs e)
+    {
+        _fitPreviewOverride = !FitPreview;
+        QueueRender();
+        await PreviewViewport.ScrollToAsync(0, 0, false);
+    }
+
     private double PreviewWidth
     {
         get
@@ -1465,9 +1509,10 @@ public partial class FieldsPage : ContentPage
             if (!SidePanel.IsVisible && _stage == DocumentStage.Export)
                 return Math.Max(1, Body.Width - 58);
             double width = SidePanel.Width - 28;
-            if (SettingsService.FitPreviewPage || _stage != DocumentStage.Edit)
+            if (FitPreview)
             {
-                double fit = Math.Max(0, (SidePanel.Height - 64) * ratio);
+                double height = PreviewViewport.Height > 0 ? PreviewViewport.Height - 20 : SidePanel.Height - 64;
+                double fit = Math.Max(0, height * ratio);
                 width = Math.Min(width, _isWide ? Math.Min(fit, 510) : fit);
             }
             return width;
@@ -1476,6 +1521,7 @@ public partial class FieldsPage : ContentPage
 
     private void OnPanelSizeChanged(object? sender, EventArgs e)
     {
+        PreviewHeading.IsVisible = DeviceInfo.Platform == DevicePlatform.WinUI && SidePanel.Width >= 490;
         double width = PreviewWidth;
         if (width > 0 && Math.Abs(width - _renderedWidth) >= 1)
             QueueRender();
@@ -1483,6 +1529,8 @@ public partial class FieldsPage : ContentPage
 
     private void ShowPdfPage(PdfPagePreview.Page page, double width)
     {
+        PreviewZoom.IsVisible = DeviceInfo.Platform == DevicePlatform.WinUI;
+        PreviewZoom.Text = FitPreview ? "По ширине" : "Весь лист";
         _renderedWidth = width;
         SideSheet.Padding = 0;
         SideSheet.WidthRequest = width;
@@ -1514,6 +1562,7 @@ public partial class FieldsPage : ContentPage
 
     private void ShowTextPreview(double width)
     {
+        PreviewZoom.IsVisible = false;
         _renderedWidth = width;
         _font = Math.Clamp(width / 30, 10, 17);
         PreviewInfo.Text = "Текст шаблона";

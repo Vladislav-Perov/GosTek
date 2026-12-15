@@ -118,6 +118,8 @@ public class TemplateEngineTests
             var templates = TemplateEngine.Scan(folder.FullName);
             Assert.Equal(2, templates.Count);
             Assert.All(templates, template =>
+                Assert.Equal("Мой шаблон · DOCX", GosTek.Views.FieldsPage.TemplateSourceLabel(template)));
+            Assert.All(templates, template =>
                 Assert.Equal(TextGenerationKind.DocumentText, Assert.Single(template.Fields).TextGeneration));
             Assert.Empty(folder.EnumerateFiles("*.tmp", SearchOption.AllDirectories));
         }

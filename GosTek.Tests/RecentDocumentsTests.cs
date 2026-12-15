@@ -7,7 +7,10 @@ public class RecentDocumentsTests
     private sealed class Storage : ISecureStorageProvider
     {
         public string? Value;
-        public Task<string?> GetAsync(string key) => Task.FromResult(Value);
+        public bool FailRead;
+        public Task<string?> GetAsync(string key) => FailRead
+            ? throw new System.Text.Json.JsonException("Storage read failed")
+            : Task.FromResult(Value);
         public Task SetAsync(string key, string value)
         {
             Value = value;
@@ -34,15 +37,62 @@ public class RecentDocumentsTests
     }
 
     [Fact]
-    public async Task DamagedHistoryDoesNotBreakExportOrPreventClearing()
+    public async Task DamagedHistoryRecoversOnNextExport()
     {
         var storage = new Storage { Value = "{" };
         var history = new RecentDocuments(storage);
-        await history.RecordAsync("test.pdf");
         Assert.Empty(await history.LoadAsync());
-        await history.ClearAsync();
+        Assert.Equal("{", storage.Value);
         await history.RecordAsync("test.pdf");
-        Assert.Equal("test.pdf", Assert.Single(await history.LoadAsync()).Name);
+        Assert.Equal("test.pdf", Assert.Single(await new RecentDocuments(storage).LoadAsync()).Name);
+    }
+
+    [Fact]
+    public async Task FailedStorageReadNeverOverwritesHistory()
+    {
+        var storage = new Storage();
+        var history = new RecentDocuments(storage);
+        await history.RecordAsync("first.pdf");
+        storage.FailRead = true;
+        await history.RecordAsync("second.pdf");
+        storage.FailRead = false;
+        Assert.Equal("first.pdf", Assert.Single(await history.LoadAsync()).Name);
+    }
+
+    [Fact]
+    public async Task MovingOneFileKeepsSameNamedFileAvailableAfterRestart()
+    {
+        var root = Directory.CreateTempSubdirectory("GosTek-recent-");
+        try
+        {
+            var storage = new Storage();
+            var history = new RecentDocuments(storage);
+            foreach (var folder in new[] { "first", "second" })
+            {
+                var path = Path.Combine(root.CreateSubdirectory(folder).FullName, "form.txt");
+                await File.WriteAllTextAsync(path, folder);
+                await history.RecordAsync(path, path);
+            }
+
+            var items = await new RecentDocuments(storage).LoadAsync();
+            Assert.Equal(2, items.Length);
+            Assert.Equal("second", await File.ReadAllTextAsync(items[0].OpenPath!));
+            Assert.Equal("first", await File.ReadAllTextAsync(items[1].OpenPath!));
+            File.Move(items[0].OpenPath!, Path.Combine(root.FullName, "moved.txt"));
+
+            var reopened = await new RecentDocuments(storage).LoadAsync();
+            Assert.Equal(items[0].OpenPath, reopened[0].OpenPath);
+            var warning = await Views.MainPage.TryOpenRecentAsync(reopened[0],
+                _ => throw new InvalidOperationException("Missing file must not launch"));
+            Assert.Equal("Документ недоступен", warning?.Title);
+            Assert.Contains("перемещён", warning?.Message);
+            Assert.Null(await Views.MainPage.TryOpenRecentAsync(reopened[1],
+                async path => await File.ReadAllTextAsync(path) == "first"));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 
     [Fact]

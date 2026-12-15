@@ -43,6 +43,7 @@ public class StudentTemplatesTests
 
             foreach (var doc in scanned)
             {
+                Assert.Equal("Учёба · DOCX", GosTek.Views.FieldsPage.TemplateSourceLabel(doc));
                 Assert.Equal("Учёба", doc.Category);
                 Assert.False(string.IsNullOrWhiteSpace(doc.Title));
                 Assert.True(doc.Fields.Length > 0, $"Шаблон {doc.Title} не содержит распознанных полей.");

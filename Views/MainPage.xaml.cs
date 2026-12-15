@@ -102,22 +102,28 @@ public partial class MainPage : ContentPage, IQueryAttributable
             await OpenSectionAsync("//TemplatesPage");
     }
 
+    internal static async Task<(string Title, string Message)?> TryOpenRecentAsync(
+        RecentDocument document, Func<string, Task<bool>> open)
+    {
+        if (document.OpenPath is not { } path || !File.Exists(path))
+            return ("Документ недоступен", "Файл мог быть удалён или перемещён.");
+
+        if (!await open(path))
+            return ("Не удалось открыть документ", "Проверьте, назначено ли приложение для этого типа файлов.");
+
+        return null;
+    }
+
     private async void OnOpenRecentClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { IsEnabled: true, CommandParameter: RecentDocument { OpenPath: { } path } } button)
+        if (sender is not Button { IsEnabled: true, CommandParameter: RecentDocument document } button)
             return;
 
         button.IsEnabled = false;
         try
         {
-            if (!File.Exists(path))
-            {
-                await Dialogs.AlertAsync("Документ недоступен", "Файл мог быть удалён или перемещён.", DialogKind.Warning);
-                return;
-            }
-
-            if (!await ExportService.OpenFileAsync(path))
-                await Dialogs.AlertAsync("Не удалось открыть документ", "Проверьте, назначено ли приложение для этого типа файлов.", DialogKind.Warning);
+            if (await TryOpenRecentAsync(document, ExportService.OpenFileAsync) is { } warning)
+                await Dialogs.AlertAsync(warning.Title, warning.Message, DialogKind.Warning);
         }
         catch (Exception ex)
         {

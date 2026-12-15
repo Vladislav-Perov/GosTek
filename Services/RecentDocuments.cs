@@ -50,7 +50,16 @@ internal sealed class RecentDocuments(ISecureStorageProvider storage)
         {
             var json = await storage.GetAsync(Key);
             var type = RecentDocumentJson.Default.RecentDocumentArray;
-            RecentDocument[] items = json is null ? [] : JsonSerializer.Deserialize(json, type) ?? [];
+            RecentDocument[] items;
+            try
+            {
+                items = json is null ? [] : JsonSerializer.Deserialize(json, type) ?? [];
+            }
+            catch (JsonException)
+            {
+                // Только ошибка разбора допускает замену истории при следующем экспорте.
+                items = [];
+            }
             var recent = items.Where(item => !string.IsNullOrWhiteSpace(item?.Name));
             if (saved is null)
                 return recent.Take(Limit).ToArray();
