@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GosTek — документы по шаблонам и проверка по ГОСТ</title>
+<meta name="description" content="Посмотрите, как GosTek заполняет шаблоны Word, распознаёт текст и проверяет оформление документов на Windows и Android.">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body id="top">
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z" fill="currentColor" stroke-linejoin="round"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke-width="4"/></symbol>
+<symbol id="restart" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+</svg>
+<header><div class="wrap bar">
+<a class="brand" href="#top"><img src="assets/mark.svg" alt="">GosTek</a>
+<nav id="nav" aria-label="Разделы"><a href="#about">О приложении</a><a href="#features">Возможности</a><a href="#tech">Технологии</a><a href="#scan">Оцифровка</a></nav>
+<a class="watch" href="#player"><svg><use href="#play"/></svg>Смотреть</a>
+<button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Меню"><i></i><i></i></button>
+</div></header>
+<main>
+<section class="wrap hero" id="about">
+<div class="intro">
+<h1>Меньше рутины.<br>Больше времени<br>на главное<span>.</span></h1>
+<p>Заполняйте шаблоны Word, проверяйте оформление по ГОСТ и сохраняйте документы в DOCX и PDF.</p>
+<a class="cta" href="#player"><svg><use href="#play"/></svg>Смотреть видео <small>0:44</small></a>
+<div class="platforms">Windows <span>/</span> Android</div>
+</div>
+<div class="art" aria-hidden="true">
+<div class="sheet back"></div><div class="sheet middle"></div>
+<div class="sheet front"><b>Заявление</b><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="badge">Проверка по ГОСТ <span>100%</span><i></i></div>
+</div>
+</section>
+<section class="dark demo" id="demo">
+<div class="wrap">
+<div class="heading"><h2>GosTek в действии</h2><span>Демонстрация &nbsp; / &nbsp; 44 секунды</span></div>
+<div id="player" role="group" aria-label="Видеопрезентация GosTek">
+<div class="screen">
+<video controls playsinline muted preload="none" poster="assets/cover.webp" src="assets/demo.mp4" aria-label="Демонстрация приложения со встроенными субтитрами"></video>
+<button class="center" aria-label="Воспроизвести"><svg><use href="#play"/></svg></button>
+</div>
+<div class="controls">
+<button id="toggle" aria-label="Воспроизвести"><svg><use href="#play"/></svg></button>
+<button id="reset" aria-label="Начать заново"><svg><use href="#restart"/></svg></button>
+<time id="now">0:00</time><input type="range" id="seek" aria-label="Перемотка" min="0" max="44" step="0.05" value="0"><time id="duration">0:44</time>
+<button id="audio" aria-label="Включить звук"><svg><use href="#mute"/></svg></button>
+<input id="volume" type="range" aria-label="Громкость" min="0" max="1" step="0.05" value="1">
+<button id="listen">Смотреть со звуком</button>
+<button id="expand" aria-label="На весь экран"><svg><use href="#full"/></svg></button>
+</div>
+<p role="status" id="notice"></p>
+</div>
+</div></section>
+<section class="wrap features" id="features">
+<h2>От шаблона до документа</h2>
+<div class="steps">
+<div class="list">
+<div><button aria-expanded="false" aria-controls="info1" data-image="catalog"><span>01</span>Шаблоны Word</button><p id="info1" hidden>Выберите готовый бланк или добавьте собственный файл DOCX с полями для заполнения.</p></div>
+<div><button aria-expanded="true" aria-controls="info2" data-image="filled"><span>02</span>Заполнение полей</button><p id="info2">Введите данные один раз. GosTek подставит их в шаблон и покажет, как будет выглядеть документ.</p></div>
+<div><button aria-expanded="false" aria-controls="info3" data-image="fixed"><span>03</span>Проверка по ГОСТ</button><p id="info3" hidden>Инспектор проверит поля страницы, шрифты и интервалы в DOCX. Примените доступные исправления по одному или сразу все.</p></div>
+<div><button aria-expanded="false" aria-controls="info4" data-image="export"><span>04</span>Экспорт в DOCX и PDF</button><p id="info4" hidden>Сохраните документ в Word для дальнейшего редактирования или выберите PDF для печати.</p></div>
+</div>
+<img id="preview" loading="lazy" width="1920" height="1162" src="assets/filled.webp" alt="Заполнение полей в GosTek">
+</div>
+</section>
+<section class="dark">
+<div class="wrap scan" id="scan">
+<div><h2>Бумажный текст<br>становится цифровым.</h2>
+<strong>Windows &nbsp; / &nbsp; Android</strong>
+<p>GosTek распознаёт текст на устройстве. Проверьте результат и перенесите нужные данные в документ.</p>
+<details id="tech"><summary>Как работает распознавание?</summary><p>На Windows выберите изображение JPG или PNG. Приложение использует Windows OCR. На Android сделайте снимок или откройте изображение. Tesseract распознаёт русский и английский текст.</p></details></div>
+<div class="scanner" aria-hidden="true"><div></div><i></i></div>
+</div>
+<footer class="wrap"><a class="brand" href="#top"><img src="assets/mark.svg" alt="">GosTek</a><a href="#top">Наверх ↑</a></footer>
+</section>
+</main></body></html>
+
+
